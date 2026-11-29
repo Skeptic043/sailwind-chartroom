@@ -406,10 +406,14 @@ test("formats passage times", () => {
 });
 
 test("bundles the licensed island catalog and matches location names exactly", () => {
-  assert.equal(ISLAND_CATALOG.length, 92);
-  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 92);
+  assert.equal(ISLAND_CATALOG.length, 93);
+  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 93);
   assert.equal(islandByName("Chronos").region, "Aestrin");
   assert.equal(islandByName("  dead COVE ").id, "emerald/dead_cove");
+  const tamarack = islandByName("Tamarack");
+  assert.equal(tamarack.id, "tamarack-island/tamarack");
+  assert.deepEqual(tamarack.sourceCenter, { lon: 5, lat: 42 });
+  assert.deepEqual(tamarack.shapes.map((shape) => shape.kind), [2, 0, 1]);
   assert.equal(normalizeIslandName("Al’Nilem"), normalizeIslandName("Al'Nilem"));
   assert.equal(islandByName("Dead Cove harbor"), null, "partial names do not create surprising silhouettes");
   const feature = { name: "Dead Cove", showIsland: true };
@@ -437,10 +441,11 @@ test("preserves deliberately blank location and rough-area names", () => {
 });
 
 test("bundles distinct stock and mod boat markers without Leopard's companion cutter", () => {
-  assert.equal(BOAT_CATALOG.length, 20);
+  assert.equal(BOAT_CATALOG.length, 21);
   assert.equal(new Set(BOAT_CATALOG.map((boat) => boat.id)).size, BOAT_CATALOG.length);
   assert.equal(BOAT_CATALOG.filter((boat) => boat.provider === "Vanilla").length, 8);
   assert.equal(boatById("dinghies/cutter").name, "Cutter");
+  assert.equal(boatById("san-juan/san-juan").name, "San Juan");
   assert.equal(BOAT_CATALOG.some((boat) => boat.id === "hms-leopard/cutter"), false);
   assert.equal(new Set(BOAT_CATALOG.map((boat) => JSON.stringify(boat.profile))).size, BOAT_CATALOG.length, "each catalog boat has its own profile");
 });
@@ -449,12 +454,14 @@ test("scales markers by physical length without making the smallest boats illegi
   const cutter = boatMarkerSize(boatById("dinghies/cutter"));
   const dhow = boatMarkerSize(boatById("vanilla/dhow"));
   const happyBay = boatMarkerSize(boatById("happy-bay/boat"));
+  const jong = boatMarkerSize(boatById("vanilla/jong"));
   const clipper = boatMarkerSize(boatById("shattered-seas/clipper"));
   const leopard = boatMarkerSize(boatById("hms-leopard/leopard"));
   assert.ok(cutter.width < dhow.width && dhow.width < happyBay.width);
-  assert.ok(happyBay.width < clipper.width && clipper.width < leopard.width);
-  assert.ok(cutter.width >= 32, "the Cutter remains readable on the chart");
-  assert.ok(leopard.width <= 58, "the Leopard does not overwhelm nearby chart marks");
+  assert.ok(happyBay.width < jong.width && jong.width < clipper.width && clipper.width < leopard.width);
+  assert.ok(jong.width / dhow.width >= 1.5, "a large Jong is clearly larger than a small Dhow");
+  assert.ok(cutter.width >= 20, "the Cutter remains readable on the chart");
+  assert.ok(leopard.width <= 54, "the Leopard does not overwhelm nearby chart marks");
   assert.ok(cutter.height < leopard.height);
 });
 
@@ -1062,4 +1069,24 @@ test("with clearing turned off, a port reached keeps its areas and still becomes
   const marks = discoveredMarks(chart, { ports: [{ port: "Senna", island: 28, lat: 31.2, lon: -2.9 }] }, { clearReached: false });
   assert.deepEqual([marks.cleared, marks.answered], [[], []]);
   assert.deepEqual(marks.features.map((feature) => [feature.name, feature.rangeNm]), [["Senna", 0]]);
+});
+
+test("Voyage Recorder unnumbered landfall at Tamarack charts the full outline once in vanilla or scrambled worlds", async () => {
+  const { discoveredMarks, applyMarks } = await import("../src/discoveries.mjs");
+  const { readVoyageRecorder } = await import("../src/model.mjs");
+  for (const world of [{ kind: "vanilla" }, { kind: "scrambled", seed: 42 }]) {
+    const log = [
+      JSON.stringify({ type: "session", day: 0, hour: 9, game: "g1", world }),
+      JSON.stringify({ type: "landfall", day: 0, hour: 9.2, source: "unnumbered", islandId: "Dalkey Island (Martello Tower)", lat: 41.999, lon: 5.0002, islandLat: 42, islandLon: 5 }),
+      JSON.stringify({ type: "landfall", day: 0, hour: 10.1, source: "unnumbered", islandId: "Dalkey Island (Martello Tower)", lat: 41.98, lon: 4.975, islandLat: 42, islandLon: 5 })
+    ].join("\n");
+    const parsed = readVoyageRecorder(log);
+    const chart = createChart();
+    applyMarks(chart, discoveredMarks(chart, parsed));
+    assert.equal(chart.features.length, 1);
+    assert.equal(chart.features[0].name, "Tamarack");
+    assert.equal(chart.features[0].islandId, "tamarack-island/tamarack");
+    assert.equal(chart.features[0].showIsland, true);
+    assert.deepEqual([chart.features[0].lat, chart.features[0].lon], [42, 5]);
+  }
 });

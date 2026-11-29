@@ -6,30 +6,41 @@ import { clamp } from "./format.mjs";
 import { canvas } from "./dom.mjs";
 import { activeChart, viewLayers } from "./state.mjs";
 
+let cachedSize = { width: 0, height: 0 };
+
+export function updateCanvasSize(rectangle = canvas.getBoundingClientRect()) {
+  cachedSize = { width: rectangle.width, height: rectangle.height };
+  return cachedSize;
+}
+
+export function canvasSize() {
+  return cachedSize.width && cachedSize.height ? cachedSize : updateCanvasSize();
+}
+
 export function worldToScreen(point) {
-  const rectangle = canvas.getBoundingClientRect();
+  const { width, height } = canvasSize();
   const view = activeChart().view;
   return {
-    x: rectangle.width / 2 + (point.lon - view.lon) * view.zoom,
-    y: rectangle.height / 2 - (point.lat - view.lat) * view.zoom
+    x: width / 2 + (point.lon - view.lon) * view.zoom,
+    y: height / 2 - (point.lat - view.lat) * view.zoom
   };
 }
 
 // worldToScreen for drawing many points at once: the canvas size and view are read once, not per point.
 export function projector() {
-  const rectangle = canvas.getBoundingClientRect();
+  const { width, height } = canvasSize();
   const { lat, lon, zoom } = activeChart().view;
-  const x = rectangle.width / 2;
-  const y = rectangle.height / 2;
+  const x = width / 2;
+  const y = height / 2;
   return (point) => ({ x: x + (point.lon - lon) * zoom, y: y - (point.lat - lat) * zoom });
 }
 
 export function screenToWorld(x, y) {
-  const rectangle = canvas.getBoundingClientRect();
+  const { width, height } = canvasSize();
   const view = activeChart().view;
   return {
-    lon: clamp(view.lon + (x - rectangle.width / 2) / view.zoom, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon),
-    lat: clamp(view.lat - (y - rectangle.height / 2) / view.zoom, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat)
+    lon: clamp(view.lon + (x - width / 2) / view.zoom, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon),
+    lat: clamp(view.lat - (y - height / 2) / view.zoom, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat)
   };
 }
 
@@ -69,7 +80,7 @@ const SYMBOLS = Object.freeze({
   waypoint: { full: 5.5, min: 3, max: 5.5 },  // radius of an active route waypoint
   dot: { full: 2, min: 2, max: 3.5 },         // search and bearing origins, saved route waypoints
   wind: { full: 34, min: 10, max: 41 },       // length of a wind arrow
-  boat: { full: 0.4, min: 0.3, max: 1.5 }     // boat marker, as a share of its own marker size
+  boat: { full: 0.52, min: 0.35, max: 1.5 }   // boat marker, as a share of its own marker size
 });
 
 // The two ends on screen of an arrow of this length, centred on a screen point and pointing at a bearing.

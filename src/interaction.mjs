@@ -7,7 +7,7 @@ import { clamp, formatDirection, formatNm } from "./format.mjs";
 import { canvas, context, elements } from "./dom.mjs";
 import { activeChart, commit, host, input, workspace, isSelected, persist, pushUndo, refreshSelection, replaceSelectionState, revealLayer, selectItem, selectedItem, selectedKeys, selectedRefs, selection, selectionKey, setPrimarySelection, viewLayers } from "./state.mjs";
 import { boatRowAt, coordinatePrecision, eventPoint, screenToWorld, worldToScreen } from "./viewport.mjs";
-import { boatColours, drawAreaCircle, drawChart, drawIslandSilhouette, drawLine, drawMeasureLine, drawSearchWedge, drawWindIndicator, labelPill, magnetRing } from "./render.mjs";
+import { boatColours, drawAreaCircle, drawChart, drawIslandSilhouette, drawLine, drawMeasureLine, drawSearchWedge, drawWindIndicator, labelPill, magnetRing, scheduleDraw } from "./render.mjs";
 import { findHit, resetHitCycle, nearestTrackPoint, onSelectedAreaEdge, selectedLineEnd, snapAlongRay, snapPoint } from "./hits.mjs";
 import { addLocation, addNote, addSearch, addWind, answerSearches, reportAnswered, setAnchor } from "./edits.mjs";
 import { openNote } from "./notes.mjs";
@@ -469,7 +469,7 @@ export function movePointer(event) {
   if (!pointerState || pointerState.pointerId !== event.pointerId) {
     canvas.classList.toggle("resize", mode === "select" && onSelectedAreaEdge(screen));
     canvas.classList.toggle("move-end", mode === "select" && Boolean(selectedLineEnd(screen)));
-    if (mode !== "select") drawChart();
+    if (mode !== "select") scheduleDraw();
     return;
   }
   if (pointerState.type === "pan") {
@@ -477,12 +477,12 @@ export function movePointer(event) {
     const dy = screen.y - pointerState.start.y;
     activeChart().view.lon = clamp(pointerState.original.lon - dx / activeChart().view.zoom, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon);
     activeChart().view.lat = clamp(pointerState.original.lat + dy / activeChart().view.zoom, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat);
-    drawChart();
+    scheduleDraw();
   } else if (pointerState.type === "area") {
-    drawChart();
+    scheduleDraw();
   } else if (pointerState.type === "measure") {
     pointerState.moved ||= Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) >= DRAG_THRESHOLD_PX;
-    drawChart();
+    scheduleDraw();
   } else if (pointerState.type === "line-end") {
     if (!pointerState.moved && Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) < DRAG_THRESHOLD_PX) return;
     if (!pointerState.moved) pushUndo();
@@ -492,16 +492,16 @@ export function movePointer(event) {
     Object.assign(pointerState.end === "start" ? item : item.end, { lat: target.lat, lon: target.lon });
     pointerState.target = target;
     renderInspector();
-    drawChart();
+    scheduleDraw();
   } else if (pointerState.type === "search" || pointerState.type === "wind") {
     pointerState.cursor = screen;
     pointerState.free = placesFreely(event);
     pointerState.moved ||= Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) >= 4;
-    drawChart();
+    scheduleDraw();
   } else if (pointerState.type === "marquee") {
     pointerState.cursor = screen;
     pointerState.moved ||= Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) >= DRAG_THRESHOLD_PX;
-    drawChart();
+    scheduleDraw();
   } else if (pointerState.type === "resize-area") {
     if (!pointerState.moved && Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) < DRAG_THRESHOLD_PX) return;
     if (!pointerState.moved) pushUndo();
@@ -509,7 +509,7 @@ export function movePointer(event) {
     item.rangeNm = Math.min(MAX_RANGE_NM, Math.round(distanceNm(item, hoverWorld) * 10) / 10);
     pointerState.moved = true;
     renderInspector();
-    drawChart();
+    scheduleDraw();
   } else if (pointerState.type === "move-items") {
     if (!pointerState.moved && Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) < DRAG_THRESHOLD_PX) return;
     if (!pointerState.moved) {
@@ -531,7 +531,7 @@ export function movePointer(event) {
     pointerState.last = screen;
     renderInspector();
     renderRouteSummary();
-    drawChart();
+    scheduleDraw();
   }
 }
 
@@ -664,12 +664,15 @@ function resolveToLocation(point) {
   setMode("select");
 }
 
+let zoomPersistTimer = 0;
+
 export function zoomAt(event) {
   event.preventDefault();
   const pixels = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
   zoomAround(eventPoint(event), Math.exp(-clamp(pixels, -300, 300) * .0016));
-  persist();
-  drawChart();
+  clearTimeout(zoomPersistTimer);
+  zoomPersistTimer = setTimeout(() => { zoomPersistTimer = 0; persist(); }, 250);
+  scheduleDraw();
 }
 
 // Moves the view by a screen distance, as dragging the chart does. A pinch uses this and zoomAround (touch.mjs).

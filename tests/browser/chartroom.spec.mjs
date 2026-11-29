@@ -180,6 +180,42 @@ for (const shareViewSettings of [false, true]) {
   });
 }
 
+test("overlapping searches hide non-overlapping outer areas by default until Show redundant areas is turned on", async ({ chartroom, page }) => {
+  const search = { lon: 0, bearing: 90, distanceNm: 100, spreadDeg: 33, tolerancePct: 30, label: "Dead Cove" };
+  const searches = [
+    { ...search, id: "south", lat: 19.78, showIsland: false },
+    { ...search, id: "north", lat: 20.22, showIsland: false }
+  ];
+  const overlap = commonSearchOverlap(searches);
+  // Zoomed out enough that both outer wings and the shared overlap sit inside the canvas.
+  const view = { ...overlap, zoom: 180 };
+  await chartroom.open({
+    charts: [{ id: "sea", name: "Sea", view, searches, layers: { labels: false, searchLines: false, searchIslands: false } }]
+  });
+  const toggle = page.locator("#layer-search-redundant");
+  await expect(toggle).not.toBeChecked();
+
+  const picture = () => page.locator("#chart-canvas").evaluate((canvas) => canvas.toDataURL());
+  const hiddenOuter = await picture();
+
+  // Clicking in the outer wing of the north wedge (above the overlap) does not select it while hidden.
+  const box = await page.locator("#chart-canvas").boundingBox();
+  const wingPoint = { x: box.x + box.width / 2, y: box.y + box.height / 2 - 95 };
+  await page.mouse.click(wingPoint.x, wingPoint.y);
+  await expect(page.locator("#search-inspector")).toBeHidden();
+
+  // Turning Show redundant areas on draws the outer wedge outlines without altering search data.
+  await toggle.evaluate((input) => input.click());
+  await expect(toggle).toBeChecked();
+  const shownOuter = await picture();
+  expect(shownOuter).not.toBe(hiddenOuter);
+  expect((await chartroom.chart()).searches).toHaveLength(2);
+
+  // Now clicking the same outer wing selects the search area.
+  await page.mouse.click(wingPoint.x, wingPoint.y);
+  await expect(page.locator("#search-inspector")).toBeVisible();
+});
+
 test("shift-drag selects several items and dragging moves them together", async ({ chartroom }) => {
   await chartroom.open();
   for (const x of [500, 560]) {

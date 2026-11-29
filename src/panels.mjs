@@ -82,6 +82,7 @@ export const LAYER_CONTROLS = Object.freeze([
   ["layer-searches", "searches", []],
   ["layer-search-lines", "searchLines", ["searches"]],
   ["layer-search-islands", "searchIslands", ["searches", "islands"]],
+  ["layer-search-redundant", "searchRedundantAreas", ["searches"]],
   ["layer-winds", "winds", []],
   ["layer-grid", "grid", []],
   ["layer-labels", "labels", []],

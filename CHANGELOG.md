@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.4
+
+#### Added
+- `Show redundant areas` sub-toggle under `View` -> `Search areas` (off by default) to hide the non-overlapping outer sections of overlapping same-name search areas
+- `San Juan` in the boat library
+- `Tamarack` (the Dalkey Islands chain and barrier reef from [Tamarack Island & Dalkey Reef](https://github.com/Dixiecapt/Tamarack-Island)) in `Mod Islands`, with automatic landfall plotting from [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder)
+
+#### Changed
+- Boat markers now scale across a wider size range so larger ships like the `Jong` stand out clearly from smaller boats like the `Dhow`, and ship silhouettes across the library were refined
+- Improved panning, zooming, and pointer responsiveness on charts with many overlapping search areas
+
 ## 0.12.0
 
 #### Added

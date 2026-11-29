@@ -18,6 +18,7 @@ const HULLS = Object.freeze({
   santaMaria: { deckY: 27, points: [[4, 16], [18, 17], [27, 27], [91, 25], [96, 29], [86, 43], [30, 46], [9, 38]] },
   asturias: { deckY: 24, points: [[2, 14], [18, 15], [27, 24], [90, 23], [98, 17], [92, 36], [83, 45], [24, 46], [6, 35]] },
   paraw: { deckY: 35, points: [[5, 34], [24, 36], [94, 31], [85, 39], [27, 41], [10, 38]] },
+  sanJuan: { deckY: 28, points: [[4, 20], [19, 21], [27, 28], [89, 26], [96, 29], [86, 42], [29, 45], [9, 38]] },
   cutter: { deckY: 35, points: [[9, 34], [27, 36], [91, 32], [82, 40], [31, 42], [14, 39]] }
 });
 
@@ -34,26 +35,27 @@ function boat(id, name, provider, size, lengthM, profile) {
 // Listed in library order: the stock boats by home region (Al'Ankh, Emerald, Aestrin), then each mod's
 // boats together, mods alphabetically. Each group runs from small to large.
 export const BOAT_CATALOG = Object.freeze([
-  boat("vanilla/dhow", "Dhow", "Vanilla", "Small", 13.2, { hull: "dhow", rigs: [rig(42, 7, "lateen", 36, 1)], bowsprit: true }),
-  boat("vanilla/sanbuq", "Sanbuq", "Vanilla", "Medium", 24.1, { hull: "sanbuq", rigs: [rig(36, 5, "lateen", 32, 1), rig(68, 10, "lateen", 24, 1)], structures: [[[69, 23], [83, 23], [86, 28], [68, 29]]], bowsprit: true }),
-  boat("vanilla/baghlah", "Baghlah (Bigbuq)", "Vanilla", "Large", 27.8, { hull: "baghlah", rigs: [rig(38, 5, "lateen", 34, 1), rig(69, 9, "lateen", 25, 1)], structures: [[[5, 17], [21, 17], [26, 27], [7, 27]]], bowsprit: true, sternFlag: true }),
-  boat("vanilla/kakam", "Kakam", "Vanilla", "Small", 12.5, { hull: "kakam", rigs: [rig(52, 8, "junk", 25, 1)], structures: [[[11, 27], [37, 27], [34, 31], [13, 31]]] }),
-  boat("vanilla/junk", "Junk", "Vanilla", "Medium", 24.0, { hull: "junk", rigs: [rig(38, 5, "junk", 27, -1), rig(69, 9, "junk", 22, 1)], structures: [[[7, 22], [27, 22], [33, 29], [9, 29]]] }),
-  boat("vanilla/jong", "Jong", "Vanilla", "Large", 31.4, { hull: "jong", rigs: [rig(29, 7, "junk", 23, -1), rig(53, 3, "junk", 28, 1), rig(76, 9, "junk", 20, 1)], structures: [[[6, 20], [27, 20], [33, 28], [8, 28]]] }),
-  boat("vanilla/cog", "Cog", "Vanilla", "Small", 14.6, { hull: "cog", rigs: [rig(48, 5, "square", 30), rig(49, 8, "staysail", 39, 1, { mast: false })], structures: [[[7, 21], [24, 21], [29, 28], [8, 28]]] }),
-  boat("vanilla/brig", "Brig", "Vanilla", "Medium", 29.7, { hull: "brig", rigs: [rig(39, 3, "square", 25, 1, { tiers: 2 }), rig(68, 5, "square", 23, 1, { tiers: 2 })], structures: [[[5, 23], [25, 23], [30, 30], [7, 30]]], bowsprit: true }),
+  boat("vanilla/dhow", "Dhow", "Vanilla", "Small", 13.2, { hull: "dhow", rigs: [rig(52, 7, "lateen", 32, -1)], bowsprit: true }),
+  boat("vanilla/sanbuq", "Sanbuq", "Vanilla", "Medium", 24.1, { hull: "sanbuq", rigs: [rig(32, 11, "lateen", 21, -1), rig(62, 5, "lateen", 29, -1)], structures: [[[6, 22], [22, 22], [26, 29], [8, 29]]], bowsprit: true }),
+  boat("vanilla/baghlah", "Baghlah (Bigbuq)", "Vanilla", "Large", 27.8, { hull: "baghlah", rigs: [rig(34, 10, "lateen", 22, -1), rig(64, 5, "lateen", 30, -1)], structures: [[[5, 17], [21, 17], [26, 27], [7, 27]]], bowsprit: true, sternFlag: true }),
+  boat("vanilla/kakam", "Kakam", "Vanilla", "Small", 12.5, { hull: "kakam", rigs: [rig(58, 7, "junk", 25, -1)], structures: [[[11, 27], [32, 27], [30, 32], [13, 32]]] }),
+  boat("vanilla/junk", "Junk", "Vanilla", "Medium", 24.0, { hull: "junk", rigs: [rig(44, 5, "junk", 25, -1), rig(74, 9, "junk", 21, -1)], structures: [[[7, 22], [25, 22], [30, 29], [9, 29]]] }),
+  boat("vanilla/jong", "Jong", "Vanilla", "Large", 31.4, { hull: "jong", rigs: [rig(32, 7, "junk", 20, -1), rig(58, 2, "junk", 23, -1), rig(81, 8, "junk", 18, -1)], structures: [[[6, 20], [25, 20], [30, 28], [8, 28]]] }),
+  boat("vanilla/cog", "Cog", "Vanilla", "Small", 14.6, { hull: "cog", rigs: [rig(52, 5, "square", 28), rig(53, 8, "staysail", 34, 1, { mast: false })], structures: [[[7, 21], [24, 21], [29, 28], [8, 28]]] }),
+  boat("vanilla/brig", "Brig", "Vanilla", "Medium", 29.7, { hull: "brig", rigs: [rig(40, 3, "square", 24, 1, { tiers: 2 }), rig(69, 5, "square", 22, 1, { tiers: 2 })], structures: [[[5, 23], [24, 23], [29, 30], [7, 30]]], bowsprit: true }),
 
-  boat("age-of-exploration/santa-maria", "Santa Maria", "Age of Exploration", "Medium", null, { hull: "santaMaria", rigs: [rig(31, 7, "square", 19), rig(53, 3, "square", 24, 1, { tiers: 2 }), rig(75, 11, "lateen", 17, 1)], structures: [[[5, 14], [22, 14], [29, 26], [7, 26]]], bowsprit: true, sternFlag: true }),
-  boat("age-of-exploration/asturias", "Asturias", "Age of Exploration", "Large", null, { hull: "asturias", rigs: [rig(26, 6, "square", 18, 1, { tiers: 2 }), rig(46, 2, "square", 23, 1, { tiers: 2 }), rig(65, 3, "square", 21, 1, { tiers: 2 }), rig(81, 10, "lateen", 16, 1)], structures: [[[3, 11], [20, 11], [28, 23], [5, 23]]], bowsprit: true, gunports: 6, sternFlag: true }),
-  boat("dinghies/cutter", "Cutter", "Dinghies", "Small", 7.9, { hull: "cutter", rigs: [rig(53, 9, "gaff", 23, -1), rig(54, 12, "staysail", 31, 1, { mast: false })], bowsprit: true }),
-  boat("happy-bay/boat", "Happy Bay Boat", "Happy Bay Boat", "Medium", 18.6, { hull: "happyBay", rigs: [rig(47, 5, "junk", 25, 1), rig(70, 10, "junk", 20, 1), rig(71, 11, "staysail", 21, 1, { mast: false })], structures: [[[5, 18], [25, 18], [31, 23], [29, 29], [6, 29]]], bowsprit: true }),
+  boat("age-of-exploration/santa-maria", "Santa Maria", "Age of Exploration", "Medium", null, { hull: "santaMaria", rigs: [rig(28, 10, "lateen", 19, -1), rig(53, 3, "square", 24, 1, { tiers: 2 }), rig(76, 7, "square", 19)], structures: [[[5, 14], [22, 14], [28, 26], [7, 26]]], bowsprit: true, sternFlag: true }),
+  boat("age-of-exploration/asturias", "Asturias", "Age of Exploration", "Large", null, { hull: "asturias", rigs: [rig(24, 9, "lateen", 17, -1), rig(44, 3, "square", 20, 1, { tiers: 2 }), rig(63, 2, "square", 22, 1, { tiers: 2 }), rig(81, 6, "square", 18, 1, { tiers: 2 })], structures: [[[3, 11], [20, 11], [27, 23], [5, 23]]], bowsprit: true, gunports: 6, sternFlag: true }),
+  boat("dinghies/cutter", "Cutter", "Dinghies", "Small", 7.9, { hull: "cutter", rigs: [rig(54, 9, "gaff", 23, -1), rig(55, 12, "staysail", 30, 1, { mast: false })], bowsprit: true }),
+  boat("happy-bay/boat", "Happy Bay Boat", "Happy Bay Boat", "Medium", 18.6, { hull: "happyBay", rigs: [rig(47, 5, "junk", 24, -1), rig(71, 9, "junk", 19, -1), rig(72, 11, "staysail", 22, 1, { mast: false })], structures: [[[5, 18], [24, 18], [30, 23], [28, 29], [6, 29]]], bowsprit: true }),
   boat("hms-leopard/leopard", "HMS Leopard", "HMS Leopard", "Large", 53.0, { hull: "leopard", rigs: [rig(30, 2, "square", 21, 1, { tiers: 2 }), rig(52, 1, "square", 24, 1, { tiers: 2 }), rig(74, 4, "square", 20, 1, { tiers: 2 })], structures: [[[3, 12], [20, 12], [28, 24], [5, 24]]], bowsprit: true, gunports: 8, sternFlag: true }),
-  boat("old-chronian/gallus", "Gallus", "Old Chronian", "Small", 13.6, { hull: "gallus", rigs: [rig(52, 6, "gaff", 25, 1)], structures: [[[11, 25], [25, 25], [30, 33], [13, 33]]], bowsprit: true }),
-  boat("old-chronian/caelanor", "Caelanor", "Old Chronian", "Medium", 21.6, { hull: "caelanor", rigs: [rig(39, 5, "square", 23), rig(68, 9, "gaff", 21, 1)], structures: [[[8, 20], [25, 20], [31, 29], [10, 29]]], bowsprit: true }),
-  boat("old-chronian/gloriana", "Gloriana", "Old Chronian", "Large", 35.5, { hull: "gloriana", rigs: [rig(29, 6, "square", 20, 1, { tiers: 2 }), rig(51, 2, "square", 25, 1, { tiers: 2 }), rig(74, 8, "lateen", 19, 1)], structures: [[[4, 14], [21, 14], [28, 26], [6, 26]]], bowsprit: true, sternFlag: true }),
-  boat("old-chronian/aelasyl", "Aelasyl", "Old Chronian", "Large", 43.4, { hull: "aelasyl", rigs: [rig(27, 4, "lateen", 24, -1), rig(51, 1, "square", 25, 1, { tiers: 2 }), rig(75, 5, "lateen", 22, 1)], structures: [[[4, 14], [21, 14], [28, 25], [6, 25]]], bowsprit: true, sternFlag: true }),
-  boat("paraw/paraw", "Paraw", "Paraw", "Small", 14.4, { hull: "paraw", rigs: [rig(49, 6, "crab", 30, 1)], outriggers: true }),
-  boat("shattered-seas/shba", "Sh'ba", "Shattered Seas", "Medium", 19.2, { hull: "shba", rigs: [rig(40, 6, "gaff", 24, -1), rig(69, 10, "lateen", 21, 1)], structures: [[[8, 24], [23, 24], [29, 31], [10, 31]]], bowsprit: true }),
+  boat("old-chronian/gallus", "Gallus", "Old Chronian", "Small", 13.6, { hull: "gallus", rigs: [rig(56, 6, "gaff", 26, -1)], structures: [[[11, 25], [25, 25], [30, 33], [13, 33]]], bowsprit: true }),
+  boat("old-chronian/caelanor", "Caelanor", "Old Chronian", "Medium", 21.6, { hull: "caelanor", rigs: [rig(42, 7, "gaff", 22, -1), rig(69, 5, "square", 22)], structures: [[[8, 20], [24, 20], [30, 29], [10, 29]]], bowsprit: true }),
+  boat("old-chronian/gloriana", "Gloriana", "Old Chronian", "Large", 35.5, { hull: "gloriana", rigs: [rig(29, 8, "lateen", 20, -1), rig(52, 2, "square", 25, 1, { tiers: 2 }), rig(75, 5, "square", 20, 1, { tiers: 2 })], structures: [[[4, 14], [21, 14], [28, 26], [6, 26]]], bowsprit: true, sternFlag: true }),
+  boat("old-chronian/aelasyl", "Aelasyl", "Old Chronian", "Large", 43.4, { hull: "aelasyl", rigs: [rig(29, 6, "lateen", 21, -1), rig(53, 1, "square", 25, 1, { tiers: 2 }), rig(77, 6, "lateen", 21, -1)], structures: [[[4, 14], [21, 14], [28, 25], [6, 25]]], bowsprit: true, sternFlag: true }),
+  boat("paraw/paraw", "Paraw", "Paraw", "Small", 14.4, { hull: "paraw", rigs: [rig(50, 6, "crab", 28, 1)], outriggers: true }),
+  boat("san-juan/san-juan", "San Juan", "San Juan", "Medium", 22.0, { hull: "sanJuan", rigs: [rig(33, 6, "lateen", 24, -1), rig(61, 8, "lateen", 22, -1), rig(62, 11, "staysail", 29, 1, { mast: false })], structures: [[[6, 19], [23, 19], [28, 28], [8, 28]]], bowsprit: true }),
+  boat("shattered-seas/shba", "Sh'ba", "Shattered Seas", "Medium", 19.2, { hull: "shba", rigs: [rig(44, 6, "gaff", 23, -1), rig(72, 9, "lateen", 22, -1)], structures: [[[8, 24], [23, 24], [29, 31], [10, 31]]], bowsprit: true }),
   boat("shattered-seas/clipper", "Clipper", "Shattered Seas", "Large", 39.5, { hull: "clipper", rigs: [rig(30, 3, "square", 22, 1, { tiers: 2 }), rig(52, 2, "square", 24, 1, { tiers: 2 }), rig(74, 5, "square", 20, 1, { tiers: 2 })], structures: [[[4, 21], [21, 21], [27, 30], [6, 30]]], bowsprit: true, sternFlag: true })
 ]);
 
@@ -72,12 +74,12 @@ export function boatMarkerSize(entry) {
   const boatEntry = typeof entry === "string" ? boatById(entry) : entry;
   const fallbackLength = { Small: 12, Medium: 24, Large: 38 }[boatEntry?.size] ?? 20;
   const length = Number.isFinite(boatEntry?.lengthM) && boatEntry.lengthM > 0 ? boatEntry.lengthM : fallbackLength;
-  const minRoot = Math.sqrt(7.9);
-  const span = Math.sqrt(53) - minRoot;
-  const scale = Math.max(0, Math.min(1, (Math.sqrt(length) - minRoot) / span));
+  const minScaled = Math.pow(7.9, 0.75);
+  const span = Math.pow(53, 0.75) - minScaled;
+  const scale = Math.max(0, Math.min(1, (Math.pow(length, 0.75) - minScaled) / span));
   return Object.freeze({
-    width: Math.round(32 + scale * 26),
-    height: Math.round(18 + scale * 12)
+    width: Math.round(20 + scale * 32),
+    height: Math.round(11 + scale * 17)
   });
 }
 
@@ -93,12 +95,12 @@ function polygonPath(context, points, left, top, width, height, close = true) {
 
 function sailPolygon(mast, deckY) {
   const { x, top, type, size, direction } = mast;
-  if (type === "lateen") return [[x, top + 2], [x, deckY - 2], [x + direction * size, top + 8]];
-  if (type === "gaff") return [[x, top + 5], [x, deckY - 2], [x + direction * size * .75, deckY - 8], [x + direction * size, top + 10]];
+  if (type === "lateen") return [[x + direction * size * .65, top], [x - direction * size * .5, deckY - 3], [x + direction * size * .45, deckY - 5]];
+  if (type === "gaff") return [[x, top + 5], [x, deckY - 2], [x + direction * size, deckY - 4], [x + direction * size * .85, top + 1]];
   if (type === "crab") return [[x, top + 2], [x - size * .8, deckY - 3], [x + size, deckY - 5]];
-  if (type === "junk") return [[x, top + 3], [x, deckY - 2], [x + direction * size, deckY - 8], [x + direction * size * .82, top + 8]];
-  if (type === "staysail") return [[x, top + 3], [x, deckY - 2], [x + direction * size, deckY - 3]];
-  return [[x - size * .55, top + 5], [x + size * .55, top + 5], [x + size * .48, top + 15], [x - size * .48, top + 15]];
+  if (type === "junk") return [[x, top + 2], [x, deckY - 2], [x + direction * size, deckY - 5], [x + direction * size * .85, top + 5]];
+  if (type === "staysail") return [[x, top + 3], [x + direction * size, deckY - 2], [x, deckY - 4]];
+  return [[x - size * .55, top + 4], [x + size * .55, top + 4], [x + size * .48, top + 13], [x - size * .48, top + 13]];
 }
 
 export function drawBoatSilhouette(context, entry, bounds, colors = {}) {
@@ -136,9 +138,10 @@ export function drawBoatSilhouette(context, entry, bounds, colors = {}) {
         polygonPath(context, [p1, p2], left, top, width, height, false);
         context.stroke();
       }
-    } else if (mast.type === "square" && mast.tiers > 1 && detail !== "marker") {
+    } else if (mast.type === "square" && mast.tiers > 1) {
+      const step = detail === "marker" ? 9 : 10;
       for (let tier = 1; tier < mast.tiers; tier += 1) {
-        const lower = sail.map(([sx, sy]) => [sx, sy + 11 * tier]);
+        const lower = sail.map(([sx, sy]) => [sx, sy + step * tier]);
         polygonPath(context, lower, left, top, width, height);
         context.fill();
         context.stroke();
@@ -159,7 +162,8 @@ export function drawBoatSilhouette(context, entry, bounds, colors = {}) {
 
   for (const mast of profile.rigs ?? []) {
     if (mast.mast === false) continue;
-    polygonPath(context, [[mast.x, mast.top], [mast.x, hull.deckY]], left, top, width, height, false);
+    const mastTop = mast.type === "lateen" ? mast.top + (hull.deckY - mast.top) * .48 : mast.top;
+    polygonPath(context, [[mast.x, mastTop], [mast.x, hull.deckY]], left, top, width, height, false);
     context.stroke();
   }
   if (profile.bowsprit) {

@@ -58,7 +58,8 @@ export function discoveredMarks(chart, { ports = [], landfalls = [], missions = 
     const island = islandById(terra ? `terra-incognita/${visit.prefab ?? ""}` : visit.source === "piece" ? visit.islandId : islandIdForNumber(visit.islandId));
     const islandId = island?.id ?? "";
     const name = terra ? visit.name || island?.name || visit.islandId : island?.name || visit.name || `Island ${visit.islandId}`;
-    const outline = terra && island ? { lat: visit.islandLat, lon: visit.islandLon } : discoveryOutline(island, visit);
+    const outline = (terra || (visit.source === "piece" && island?.provider)) && island
+      ? { lat: visit.islandLat, lon: visit.islandLon } : discoveryOutline(island, visit);
     const points = [visit, { lat: visit.islandLat, lon: visit.islandLon }];
     if (outline) points.push(outline);
     resolveAreas(name, islandId, points);

@@ -1,6 +1,6 @@
 // Draws the chart canvas and moves its view. Tool previews are drawn by interaction.mjs through setOverlay().
 import { mapPalette, paperTile } from "./theme.mjs";
-import { MAX_ZOOM, MIN_ZOOM, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchIconAnchors, searchNameLabelIds, searchOverlapGroups, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
+import { MAX_ZOOM, MIN_ZOOM, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
 import { VANILLA_MAP, importedMapIslands } from "./scrambled-seas.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
@@ -14,12 +14,21 @@ import { drawNotes, positionNotePopout } from "./notes.mjs";
 import { readingKnowledge } from "./equipment.mjs";
 import { drawComparisons } from "./compare.mjs";
 import { drawExportRange, drawHeatmap } from "./share.mjs";
-import { boatRowAt, chartIsland, chartSearchIsland, featureBoats, centredArrowEnds, islandPixelSpan, projector, screenToWorld, symbolSize, windArrowEnds, worldToScreen } from "./viewport.mjs";
+import { boatRowAt, canvasSize, chartIsland, chartSearchIsland, featureBoats, centredArrowEnds, islandPixelSpan, projector, screenToWorld, symbolSize, updateCanvasSize, windArrowEnds, worldToScreen } from "./viewport.mjs";
 
 let visibleChartLabels = new Set();
+let pendingDraw = 0;
+
+export function scheduleDraw() {
+  if (pendingDraw) return;
+  pendingDraw = requestAnimationFrame(() => {
+    pendingDraw = 0;
+    drawChart();
+  });
+}
 
 export function resizeCanvas() {
-  const rectangle = canvas.getBoundingClientRect();
+  const rectangle = updateCanvasSize(canvas.getBoundingClientRect());
   const scale = Math.min(window.devicePixelRatio || 1, 3);
   canvas.width = Math.max(1, Math.round(rectangle.width * scale));
   canvas.height = Math.max(1, Math.round(rectangle.height * scale));
@@ -38,8 +47,7 @@ function labelVisible(kind, id) {
 function chartLabelCandidates(chart, layers) {
   const candidates = [];
   const searches = shownItems(chart, "search", layers);
-  const namedSearchLabels = searchNameLabelIds(searches);
-  const searchAnchors = searchIconAnchors(searches);
+  const { namedLabels: namedSearchLabels, anchors: searchAnchors } = searchOverlapLayout(searches);
   context.font = LABEL_FONT;
   // below is how far under its point a label's top edge is drawn; a search's name sits above its centre.
   const add = (kind, id, name, point, selected = false, priority = 10, below = 12) => {
@@ -91,9 +99,11 @@ export function setOverlay(draw) {
 }
 
 export function drawChart() {
-  const rectangle = canvas.getBoundingClientRect();
-  const width = rectangle.width;
-  const height = rectangle.height;
+  if (pendingDraw) {
+    cancelAnimationFrame(pendingDraw);
+    pendingDraw = 0;
+  }
+  const { width, height } = canvasSize();
   if (!width || !height) return;
   const palette = mapPalette();
   const chart = activeChart();
@@ -584,62 +594,79 @@ export function drawAreaCircle(center, rangeNm, selected, palette) {
 
 function drawSearches(palette, chart, layers) {
   const searches = shownItems(chart, "search", layers);
-  const namedLabels = searchNameLabelIds(searches);
-  const groups = searchOverlapGroups(searches);
-  const overlapping = new Set(groups.flatMap((group) => group.map((search) => search.id)));
-  const anchors = searchIconAnchors(searches);
+  const { groups, namedLabels, anchors, overlapCentres, overlapById } = searchOverlapLayout(searches);
   // The shared island is whichever one the group's searches show, whoever carries the name.
   const sharedIslands = new Map(groups.flatMap((group) => {
     const island = group.map((search) => chartSearchIsland(search, layers)).find(Boolean) ?? null;
     return group.map((search) => [search.id, island]);
   }));
-  for (const group of groups) drawSearchOverlap(group);
+  for (const group of groups) drawSearchOverlap(group, palette, layers.searchRedundantAreas);
   for (const search of searches) {
     const selected = isSelected("search", search.id);
-    drawSearchWedge(search, selected, palette, searchEvidenceOpacity(overlapping.has(search.id)), namedLabels.has(search.id) || selected, labelVisible("search", search.id), anchors.get(search.id), sharedIslands.get(search.id), layers.searchLines, layers);
+    const overlapping = overlapById.has(search.id);
+    const hideOuter = overlapping && !layers.searchRedundantAreas && !selected;
+    drawSearchWedge(search, selected, palette, searchEvidenceOpacity(overlapping), namedLabels.has(search.id) || selected, labelVisible("search", search.id), anchors.get(search.id), sharedIslands.get(search.id), layers.searchLines, layers, !hideOuter, hideOuter ? overlapCentres.get(search.id) : null);
   }
 }
 
 function traceSearchPath(search) {
   const { nearNm, farNm, fromDeg, toDeg } = searchExtent(search);
   const steps = Math.max(2, Math.ceil((toDeg - fromDeg) / 2));
+  const project = projector();
   const arc = (nm, reverse) => Array.from({ length: steps + 1 }, (_, index) => {
     const degrees = reverse ? toDeg - (toDeg - fromDeg) * index / steps : fromDeg + (toDeg - fromDeg) * index / steps;
-    return worldToScreen(destinationPoint(search, degrees, nm));
+    return project(destinationPoint(search, degrees, nm));
   });
   context.beginPath();
   [...arc(farNm, false), ...arc(nearNm, true)].forEach((point, index) => (index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y)));
   context.closePath();
 }
 
-function drawSearchOverlap(group) {
+function drawSearchOverlap(group, palette = mapPalette(), showRedundant = true) {
   context.save();
   for (const search of group) {
     traceSearchPath(search);
     context.clip();
   }
-  context.fillStyle = `rgba(${mapPalette().searchRgb},.34)`;
-  const rectangle = canvas.getBoundingClientRect();
-  context.fillRect(0, 0, rectangle.width, rectangle.height);
+  context.fillStyle = `rgba(${palette.searchRgb},.34)`;
+  const { width, height } = canvasSize();
+  context.fillRect(0, 0, width, height);
   context.restore();
+  if (showRedundant) return;
+  const groupSelected = group.some((search) => isSelected("search", search.id));
+  for (const search of group) {
+    context.save();
+    for (const other of group) {
+      if (other === search) continue;
+      traceSearchPath(other);
+      context.clip();
+    }
+    traceSearchPath(search);
+    context.strokeStyle = groupSelected ? palette.select : palette.bearing;
+    context.lineWidth = groupSelected ? 2 : 1.4;
+    context.stroke();
+    context.restore();
+  }
 }
 
 // iconAt moves the island and name off the search's own centre, to where overlapping searches for the
 // same place meet; null leaves them to the search that carries them.
-export function drawSearchWedge(search, selected, palette, evidenceOpacity = .12, showName = true, showLabel = true, iconAt = undefined, sharedIsland = null, showLine = true, layers = viewLayers()) {
+export function drawSearchWedge(search, selected, palette, evidenceOpacity = .12, showName = true, showLabel = true, iconAt = undefined, sharedIsland = null, showLine = true, layers = viewLayers(), showWedge = true, lineTarget = null) {
   const { nearNm, farNm, fromDeg, toDeg, centre } = searchExtent(search);
   const shared = iconAt !== undefined;
   const previewIsland = iconAt === null ? null : shared ? sharedIsland : chartSearchIsland(search, layers);
-  const far = worldToScreen(destinationPoint(search, search.bearing, farNm));
+  const far = worldToScreen(lineTarget ?? destinationPoint(search, search.bearing, farNm));
   const origin = worldToScreen(search);
   const middle = worldToScreen(iconAt ?? centre);
   context.save();
-  traceSearchPath(search);
-  context.fillStyle = `rgba(${palette.searchRgb},${evidenceOpacity})`;
-  context.fill();
-  context.strokeStyle = selected ? palette.select : palette.bearing;
-  context.lineWidth = selected ? 2 : 1.4;
-  context.stroke();
+  if (showWedge) {
+    traceSearchPath(search);
+    context.fillStyle = `rgba(${palette.searchRgb},${evidenceOpacity})`;
+    context.fill();
+    context.strokeStyle = selected ? palette.select : palette.bearing;
+    context.lineWidth = selected ? 2 : 1.4;
+    context.stroke();
+  }
   // The line from where the search was heard, ending at the point it was heard from.
   if (showLine) {
     context.lineWidth = 1;
@@ -1180,7 +1207,14 @@ export function fitData() {
       points.push({ lat: bounds.minLat, lon: bounds.minLon }, { lat: bounds.maxLat, lon: bounds.maxLon });
     }
   }
-  for (const search of shownItems(chart, "search", layers)) {
+  const visibleSearches = shownItems(chart, "search", layers);
+  const { overlapCentres } = searchOverlapLayout(visibleSearches);
+  for (const search of visibleSearches) {
+    if (!layers.searchRedundantAreas && overlapCentres.has(search.id)) {
+      if (layers.searchLines) points.push(search);
+      points.push(overlapCentres.get(search.id));
+      continue;
+    }
     const extent = searchExtent(search);
     // Without its search line, a search is just its area, from the near edge out.
     const edges = layers.searchLines ? [extent.farNm] : [extent.nearNm, extent.farNm];

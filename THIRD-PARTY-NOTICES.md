@@ -56,6 +56,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Tamarack Island & Dalkey Reef
+
+The Tamarack Island and Dalkey Barrier Reef outline is traced from the elevation grid and reef coordinates shipped with [Dixiecapt/Tamarack-Island](https://github.com/Dixiecapt/Tamarack-Island) (`v0.22.19-beta`), licensed under the MIT License (Copyright (c) Dixiecapt). Tamarack's underlying terrain derives from Geological Survey Ireland's 25 cm surface model of Dalkey Island (2021), containing Irish Public Sector Data licensed under CC BY 4.0.
+
 ## Sailwind theme paper and scroll
 
 The files in `assets/sailwind` were cropped, resized, rotated and darkened from these images, both

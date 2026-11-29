@@ -1,9 +1,9 @@
 // Finds what is under the pointer and where drawing clicks snap to.
-import { destinationPoint, milesPerDegree, insideSearch, legPieces, searchExtent, searchIconAnchors, itemShown, shownItems, summarizeRoute } from "./model.mjs";
+import { destinationPoint, milesPerDegree, insideSearch, legPieces, searchExtent, searchOverlapLayout, itemShown, shownItems, summarizeRoute } from "./model.mjs";
 import { islandById, islandContains } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
 import { clamp } from "./format.mjs";
-import { activeChart, input, selectedItem, selection, viewLayers } from "./state.mjs";
+import { activeChart, input, isSelected, selectedItem, selection, viewLayers } from "./state.mjs";
 import { boatRowAt, chartIsland, chartSearchIsland, featureBoats, insideBounds, islandPixelSpan, screenToWorld, windArrowEnds, worldToScreen } from "./viewport.mjs";
 
 // A finger is less exact than a mouse pointer, so its targets and snapping reach about twice as far.
@@ -51,7 +51,7 @@ function findHits(x, y) {
     }
   }
   const searches = shownItems(chart, "search", layers);
-  const iconAnchors = searchIconAnchors(searches);
+  const { anchors: iconAnchors, overlapById: overlapGroups } = searchOverlapLayout(searches);
   for (const search of searches) {
     let insideBoat = false;
     if (layers.boats) {
@@ -61,8 +61,10 @@ function findHits(x, y) {
     }
     const searchOrigin = worldToScreen(search);
     const originDistance = Math.hypot(searchOrigin.x - x, searchOrigin.y - y);
+    const group = !layers.searchRedundantAreas && !isSelected("search", search.id) ? overlapGroups.get(search.id) : null;
+    const hitArea = group ? group.every((other) => insideSearch(other, world)) : insideSearch(search, world);
     if (insideBoat || (layers.searchLines && originDistance <= reach(13))) consider("search", search.id, search, insideBoat ? 0 : originDistance);
-    else if (insideSearch(search, world)) consider("search", search.id, search, 12, true);
+    else if (hitArea) consider("search", search.id, search, 12, true);
   }
   // A wind arrow is clickable along its whole drawn length.
   for (const wind of shownItems(chart, "wind", layers)) {

@@ -1,4 +1,5 @@
 import { islandById } from "./islands.mjs";
+import { modIslandByRootName } from "./mod-islands.mjs";
 import { lagoonGroup, scrambledIslands } from "./scrambled-seas.mjs";
 import { clockText, parseDayTime } from "./gametime.mjs";
 import { isLocationIcon } from "./icons.mjs";
@@ -94,7 +95,7 @@ const LAYER_DEFAULTS = Object.freeze({
   routes: true, routeDistances: true, savedRoutes: true,
   measure: true, redLines: true, blueLines: true, greenLines: true,
   areas: true, areaIslands: true,
-  searches: true, searchLines: true, searchIslands: true,
+  searches: true, searchLines: true, searchIslands: true, searchRedundantAreas: false,
   deadReckoning: true,
   notes: true,
   winds: true,
@@ -674,7 +675,21 @@ function segmentIntersectionPoint(a, b, c, d) {
   return { lat: a.lat + r.y * t, lon: a.lon + r.x * t };
 }
 
+function searchBounds(search) {
+  const radiusDeg = (search.distanceNm * (1 + search.tolerancePct / 100)) / milesPerDegree;
+  return {
+    minLat: search.lat - radiusDeg,
+    maxLat: search.lat + radiusDeg,
+    minLon: search.lon - radiusDeg,
+    maxLon: search.lon + radiusDeg
+  };
+}
+
 export function searchAreasOverlap(first, second) {
+  const aBounds = searchBounds(first);
+  const bBounds = searchBounds(second);
+  if (aBounds.maxLat < bBounds.minLat || bBounds.maxLat < aBounds.minLat
+    || aBounds.maxLon < bBounds.minLon || bBounds.maxLon < aBounds.minLon) return false;
   const a = searchPolygon(first);
   const b = searchPolygon(second);
   if (a.some((point) => insideSearch(second, point)) || b.some((point) => insideSearch(first, point))) return true;
@@ -764,6 +779,33 @@ export function searchOverlapGroups(searches) {
 
 export function searchEvidenceOpacity(hasOverlap) {
   return hasOverlap ? 0 : 0.12;
+}
+
+let cachedOverlapKey = "";
+let cachedOverlapLayout = null;
+
+// Memoizes overlap groups, shared anchors and visible names so panning, zooming and pointer moves
+// do not re-run polygon intersections every frame when the search areas themselves have not changed.
+export function searchOverlapLayout(searches) {
+  const list = searches ?? [];
+  const key = `${milesPerDegree}|` + list.map((s) => `${s?.id ?? ""}:${cleanText(s?.label, 100).toLowerCase()}:${s?.lat}:${s?.lon}:${s?.bearing}:${s?.distanceNm}:${s?.spreadDeg}:${s?.tolerancePct}`).join(";");
+  if (cachedOverlapLayout && key === cachedOverlapKey) return cachedOverlapLayout;
+  const namedLabels = searchNameLabelIds(list);
+  const groups = searchOverlapGroups(list);
+  const overlapCentres = new Map();
+  const anchors = new Map();
+  const overlapById = new Map();
+  for (const group of groups) {
+    const centre = commonSearchOverlap(group);
+    for (const search of group) {
+      overlapCentres.set(search.id, centre);
+      anchors.set(search.id, namedLabels.has(search.id) ? centre : null);
+      overlapById.set(search.id, group);
+    }
+  }
+  cachedOverlapKey = key;
+  cachedOverlapLayout = { groups, namedLabels, anchors, overlapCentres, overlapById };
+  return cachedOverlapLayout;
 }
 
 export function chartItemFocusPoint(kind, item) {
@@ -1421,7 +1463,10 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
       if (t !== null && Number.isFinite(record.hour) && hours >= 0 && hours < 24 &&
           Number.isFinite(record.lat) && Number.isFinite(record.lon) && isFiniteCoordinate(record.lat, record.lon)) {
         // Reaching any part of a Fire Fish Lagoon island with islets charts the whole island.
-        for (const identity of lagoonGroup(record, vanilla) ?? [record]) {
+        // Unnumbered mod islands with a known root name (such as Tamarack) map directly to their mod outline.
+        const modMatch = record.source === "unnumbered" ? modIslandByRootName(record.islandId) : null;
+        const resolved = lagoonGroup(record, vanilla) ?? (modMatch ? [{ source: "piece", islandId: modMatch.id, islandLat: record.islandLat, islandLon: record.islandLon }] : [record]);
+        for (const identity of resolved) {
           const landfall = sanitizeDiscovery(identity);
           if (!landfall) continue;
           const offset = landfall.source !== "terra-incognita" && Number.isFinite(identity.offsetLat) && Number.isFinite(identity.offsetLon)
