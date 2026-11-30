@@ -3,7 +3,7 @@
 ## 0.12.4
 
 #### Added
-- `Show redundant areas` sub-toggle under `View` -> `Search areas` (off by default) to hide the non-overlapping outer sections of overlapping same-name search areas
+- `Show redundant areas` sub-toggle under `View` -> `Search areas` (off by default) to show the overlapping outer sections of same-name search areas
 - `San Juan` in the boat library
 - `Tamarack` (the Dalkey Islands chain and barrier reef from [Tamarack Island & Dalkey Reef](https://github.com/Dixiecapt/Tamarack-Island)) in `Mod Islands`, with automatic landfall plotting from [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder)
 
