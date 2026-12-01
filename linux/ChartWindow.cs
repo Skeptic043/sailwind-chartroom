@@ -147,15 +147,17 @@ internal sealed partial class ChartWindow
         using var ms = new MemoryStream();
         stream.CopyTo(ms);
         byte[] bytes = ms.ToArray();
+        string contentType = WebResources.ContentType(path);
         var input = Gio.MemoryInputStream.NewFromBytes(GLib.Bytes.New(bytes));
         var response = URISchemeResponse.New(input, bytes.Length);
         response.SetStatus(200, "OK");
-        response.SetContentType(WebResources.ContentType(path));
         var headers = Soup.MessageHeaders.New(Soup.MessageHeadersType.Response);
+        headers.Append("Content-Type", contentType);
         headers.Append("Cache-Control", "no-store");
         headers.Append("Content-Security-Policy", WebResources.ContentSecurityPolicy);
         headers.Append("X-Content-Type-Options", "nosniff");
         response.SetHttpHeaders(headers);
+        response.SetContentType(contentType);
         request.FinishWithResponse(response);
     }
 
