@@ -74,20 +74,31 @@ internal sealed class SmokeTest
             {
                 if (finished) return;
                 await Task.Delay(100);
-                var poll = await webView.EvaluateJavascriptAsync("window.__smokeDone ? JSON.stringify(window.__smokeDone) : ''");
+                var poll = await webView.EvaluateJavascriptAsync("window.__smokeDone ? JSON.stringify({ done: window.__smokeDone, errors: window.__smokeErrors || [] }) : ''");
                 string text = poll?.ToString() ?? "";
                 if (text.Length == 0) continue;
 
                 using var doc = JsonDocument.Parse(text);
-                bool ok = doc.RootElement.TryGetProperty("ok", out var okProp) && okProp.ValueKind == JsonValueKind.True;
+                if (doc.RootElement.TryGetProperty("errors", out var errs) && errs.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var errItem in errs.EnumerateArray())
+                    {
+                        if (errItem.ValueKind == JsonValueKind.String && errItem.GetString() is { Length: > 0 } msg)
+                        {
+                            PageErrors.Add(msg);
+                        }
+                    }
+                }
+                var done = doc.RootElement.GetProperty("done");
+                bool ok = done.TryGetProperty("ok", out var okProp) && okProp.ValueKind == JsonValueKind.True;
                 if (ok)
                 {
-                    string? result = doc.RootElement.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+                    string? result = done.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
                     Finish(result, result is null ? "The test script must return text." : null);
                 }
                 else
                 {
-                    string err = doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString()! : "The test script failed.";
+                    string err = done.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString()! : "The test script failed.";
                     Finish(null, err);
                 }
                 return;

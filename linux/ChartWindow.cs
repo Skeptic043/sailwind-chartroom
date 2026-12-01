@@ -58,14 +58,20 @@ internal sealed partial class ChartWindow
             if (!string.IsNullOrEmpty(text)) OnWebMessage(text);
         };
 
-        // Forward uncaught page errors during smoke tests so CI catches them.
+        // Capture uncaught page errors during smoke tests so CI surfaces them.
         if (options.IsSmoke)
         {
-            contentManager.RegisterScriptMessageHandler("chartroomError", null);
-            contentManager.OnScriptMessageReceived += (_, args) =>
-            {
-                // Handled below via signal detail when available; errors also captured by SmokeTest wrapper.
-            };
+            var errorCapture = UserScript.New(
+                """
+                window.__smokeErrors = [];
+                window.addEventListener("error", (e) => window.__smokeErrors.push(String(e.message || e.error || e)));
+                window.addEventListener("unhandledrejection", (e) => window.__smokeErrors.push(String(e.reason && e.reason.stack || e.reason || e)));
+                """,
+                UserContentInjectedFrames.AllFrames,
+                UserScriptInjectionTime.Start,
+                null,
+                null);
+            contentManager.AddScript(errorCapture);
         }
 
         webView = WebView.NewWithProperties([

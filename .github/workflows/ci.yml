@@ -84,7 +84,7 @@ jobs:
 
   linux-tests:
     name: Linux host tests and WebKit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -100,7 +100,7 @@ jobs:
 
   linux-flatpak:
     name: Linux Flatpak package and smoke test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,13 +117,13 @@ jobs:
           flatpak install --user -y flathub org.gnome.Platform//48 org.gnome.Sdk//48
       - name: Build Flatpak bundle
         run: bash linux/scripts/package-flatpak.sh "" "$RUNNER_TEMP/flatpak" "$RUNNER_TEMP/linux-publish"
-      - name: Launch, relaunch and recovery smoke test
-        run: node linux/scripts/smoke.mjs "$RUNNER_TEMP/linux-publish/SailwindChartroom.Linux" "$RUNNER_TEMP/linux-smoke"
       - name: Upload Flatpak bundle
         uses: actions/upload-artifact@v4
         with:
           name: linux-flatpak
           path: ${{ runner.temp }}/flatpak/*.flatpak
+      - name: Launch, relaunch and recovery smoke test
+        run: node linux/scripts/smoke.mjs "$RUNNER_TEMP/linux-publish/SailwindChartroom.Linux" "$RUNNER_TEMP/linux-smoke"
       - name: Upload Linux smoke reports
         if: always()
         uses: actions/upload-artifact@v4
