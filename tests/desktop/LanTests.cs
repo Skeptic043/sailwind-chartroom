@@ -105,7 +105,18 @@ public sealed class LanServerTests : IDisposable
     public void Dispose()
     {
         server.Dispose();
-        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        for (int attempt = 0; attempt < 5 && Directory.Exists(folder); attempt++)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(25);
+            }
+        }
     }
 
     private sealed class Events : ILanEvents

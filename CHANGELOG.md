@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+#### New
+- Chartroom is now offered as a Linux flatpak alongside it's Windows and MacOS releases. Please report any issues you run into, as this is the first Linux release
+
 ## 0.13.0
 
 #### Added

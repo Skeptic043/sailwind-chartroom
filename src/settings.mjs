@@ -49,7 +49,8 @@ function openSettings() {
 
 // The system choice is named for the system the app runs on.
 function appearanceChoices() {
-  return host.platform === "mac" ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: "Match macOS" } : choice) : APPEARANCES;
+  const systemLabel = host.platform === "mac" ? "Match macOS" : host.platform === "linux" ? "Match system" : null;
+  return systemLabel ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: systemLabel } : choice) : APPEARANCES;
 }
 
 function applySettings({ shortcuts, checkForUpdates, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar }) {
@@ -88,7 +89,7 @@ export function stepInterfaceSize(direction) {
   workspace.settings.interfaceSize = next;
   persist();
   applyInterfaceSize();
-  showToast(next ? `Interface size ${next}%` : host.platform === "mac" ? "Interface size 100%" : `Interface size matches Windows (${host.textScale}%)`);
+  showToast(next ? `Interface size ${next}%` : (host.platform === "mac" || host.platform === "linux") ? "Interface size 100%" : `Interface size matches Windows (${host.textScale}%)`);
 }
 
 function effectiveSize() {

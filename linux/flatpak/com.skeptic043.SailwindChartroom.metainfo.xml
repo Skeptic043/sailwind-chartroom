@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.skeptic043.SailwindChartroom</id>
+  <name>Sailwind Chartroom</name>
+  <summary>A charting desk for Sailwind</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>
+      A charting desk for Sailwind. Mark islands, plot and save routes, narrow down islands from mission
+      directions, navigate by dead reckoning, follow your boat live with Voyage Recorder or Coordinate Viewer,
+      and sync charts to a phone or tablet on your local network.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.skeptic043.SailwindChartroom.desktop</launchable>
+  <url type="homepage">https://github.com/Skeptic043/sailwind-chartroom</url>
+  <url type="bugtracker">https://github.com/Skeptic043/sailwind-chartroom/issues</url>
+  <developer id="com.skeptic043">
+    <name>skeptic043</name>
+  </developer>
+  <content_rating type="oars-1.1" />
+</component>

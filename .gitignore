@@ -1,7 +1,13 @@
 # Build output and local deployment
+core/bin/
+core/obj/
 desktop/bin/
-macos/.build/
 desktop/obj/
+linux/bin/
+linux/obj/
+macos/.build/
+.flatpak-builder/
+*.flatpak
 tests/**/bin/
 tests/**/obj/
 dist/

@@ -26,13 +26,21 @@ Chartroom needs 64-bit Windows 10 or 11. It is not code-signed, so Windows may w
 
 Steps 3 and 4 are only needed the first time. Chartroom needs macOS 13 or later and runs on Apple silicon or Intel.
 
+### Linux (Beta)
+
+1. Download `SailwindChartroom-linux-x64-<version>.flatpak` from the [latest release](https://github.com/Skeptic043/sailwind-chartroom/releases/latest).
+2. Double-click the file to install it with your software center (such as Discover on SteamOS/KDE), or install it from a terminal with `flatpak install --user ./SailwindChartroom-linux-x64-<version>.flatpak`.
+3. Open `Sailwind Chartroom` from your application launcher.
+
+Linux support is currently in beta and has been tested on SteamOS (Steam Deck Desktop Mode), not yet on desktop Linux distributions. Chartroom uses Flatpak with the Flathub GNOME 48 runtime and requests read-only access to Steam, Proton prefixes, and common mod manager folders so it can find Voyage Recorder logs and Scrambled Seas worlds.
+
 ## Updating
 
-Chartroom checks for new versions when it starts and can update itself. You can also choose `Help` > `Check for updates`, or turn off automatic checks in `File` > `Settings`.
+Chartroom checks for new versions when it starts and can update itself on Windows and macOS (on Linux, it opens the GitHub release page so you can install the new `.flatpak`). You can also choose `Help` > `Check for updates`, or turn off automatic checks in `File` > `Settings`.
 
 ## Saved charts
 
-Charts are saved automatically in `%APPDATA%\Sailwind Chartroom` on Windows and `~/Library/Application Support/Sailwind Chartroom` on macOS, along with a copy from your previous launch. Choose `File` > `Back up all charts` to save another copy.
+Charts are saved automatically in `%APPDATA%\Sailwind Chartroom` on Windows, `~/Library/Application Support/Sailwind Chartroom` on macOS, and `~/.var/app/com.skeptic043.SailwindChartroom/data/Sailwind Chartroom` on Linux (Flatpak), along with a copy from your previous launch. Choose `File` > `Back up all charts` to save another copy.
 
 ## Mobile device link
 

@@ -1,7 +1,5 @@
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
-using QRCoder;
 using SailwindChartroom.Lan;
 
 namespace SailwindChartroom;
@@ -61,12 +59,12 @@ internal sealed partial class MainForm : ILanEvents
                 if (!enable.Enabled) StopLan();
                 break;
             case HostMessage.DevicesPair pair when lan is not null:
-                var addresses = LocalAddresses();
+                var addresses = LanHostHelper.LocalAddresses();
                 string address = addresses.Contains(pair.Address) ? pair.Address : addresses.FirstOrDefault() ?? "";
                 if (address.Length == 0) break;
                 string code = devices.StartPairing(DateTime.UtcNow);
                 string url = $"http://{address}:{lan.Port}/#pair={code}";
-                pairingShown = (code, url, address, DateTime.UtcNow + DeviceStore.CodeLifetime, QrImage(url));
+                pairingShown = (code, url, address, DateTime.UtcNow + DeviceStore.CodeLifetime, LanHostHelper.QrImage(url));
                 break;
             case HostMessage.DevicesPairStop:
                 devices.StopPairing();
@@ -102,29 +100,10 @@ internal sealed partial class MainForm : ILanEvents
             running = lan is not null,
             error = lanError,
             port = LanServer.DefaultPort,
-            addresses = LocalAddresses(),
+            addresses = LanHostHelper.LocalAddresses(),
             devices = devices.Devices.Select(device => new { id = device.Id, name = device.Name, lastSeen = device.LastSeen.ToString("o"), connected = connected.Contains(device.Id) }),
             pairing = pairingShown is { } pairing ? new { code = pairing.Code, url = pairing.Url, address = pairing.Address, expires = pairing.Expires.ToString("o"), qr = pairing.Qr } : null
         });
-    }
-
-    // The IPv4 addresses a device on the same network could reach, those with a gateway first.
-    private static List<string> LocalAddresses() =>
-        NetworkInterface.GetAllNetworkInterfaces()
-            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up && adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .Select(adapter => adapter.GetIPProperties())
-            .OrderByDescending(properties => properties.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork))
-            .SelectMany(properties => properties.UnicastAddresses)
-            .Select(unicast => unicast.Address)
-            .Where(address => address.AddressFamily == AddressFamily.InterNetwork && LanServer.IsLocalNetwork(address) && !System.Net.IPAddress.IsLoopback(address) && address.GetAddressBytes()[0] != 169)
-            .Select(address => address.ToString())
-            .Distinct()
-            .ToList();
-
-    private static string QrImage(string text)
-    {
-        byte[] png = PngByteQRCodeHelper.GetQRCode(text, QRCodeGenerator.ECCLevel.M, 8);
-        return "data:image/png;base64," + Convert.ToBase64String(png);
     }
 
     // After a reload the page learns of every connected device again, and so sends each of them the charts.

@@ -90,4 +90,38 @@ public sealed class ScrambledSeasFolderTests : IDisposable
             Path.Combine(root, "c"),
             Path.Combine(root, "d")));
     }
+
+    [Fact]
+    public void DiscoversLinuxSteamLibraryAndR2ModmanScrambledSeas()
+    {
+        var home = Path.Combine(root, "home");
+        var extraLib = Path.Combine(root, "sd-card");
+        var steamDir = Path.Combine(home, ".local", "share", "Steam", "steamapps");
+        var extraPlugins = Path.Combine(extraLib, "steamapps", "common", "Sailwind", "BepInEx", "plugins", "ScrambledSeas");
+        var r2Plugins = Path.Combine(home, ".config", "r2modmanPlus-local", "Sailwind", "profiles", "Deck", "BepInEx", "plugins", "NANDbrew-ScrambledSeas");
+        Directory.CreateDirectory(steamDir);
+        Directory.CreateDirectory(extraPlugins);
+        Directory.CreateDirectory(r2Plugins);
+        File.WriteAllText(Path.Combine(steamDir, "libraryfolders.vdf"), $$"""
+            "libraryfolders"
+            {
+                "1" { "path" "{{extraLib.Replace("\\", "\\\\")}}" }
+            }
+            """);
+
+        var steamXml = Path.Combine(extraPlugins, "scramble_1.xml");
+        var r2Xml = Path.Combine(r2Plugins, "scramble_2.xml");
+        File.WriteAllText(steamXml, "<ScrambledSeasSaveContainer/>");
+        File.WriteAllText(r2Xml, "<ScrambledSeasSaveContainer/>");
+        File.SetLastWriteTimeUtc(steamXml, DateTime.UtcNow.AddMinutes(-5));
+        File.SetLastWriteTimeUtc(r2Xml, DateTime.UtcNow);
+
+        Assert.Equal(r2Plugins, ScrambledSeasFolder.FindLinux(home));
+        var files = ScrambledSeasFolder.DiscoverImportFilesLinux(home);
+        Assert.Equal(2, files.Count);
+        Assert.Equal("scramble_2.xml", files[0].Name);
+        Assert.Equal("r2modman (Deck)", files[0].Place);
+        Assert.Equal("scramble_1.xml", files[1].Name);
+        Assert.Equal("Steam", files[1].Place);
+    }
 }

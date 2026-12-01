@@ -9,7 +9,9 @@
 ## Layout
 
 - `index.html`, `styles.css` and `src/` are the chart page. `src/app.mjs` is its entry point and `src/model.mjs` holds the chart data rules.
-- `desktop/` is the Windows host. It embeds the page in the exe, serves it to WebView2 and owns the saved workspace file.
+- `core/` is the shared cross-platform .NET 10 library (`SailwindChartroom.Core`) used by both the Windows and Linux hosts. It embeds the chart page and owns the host message parser, workspace store, track follower, Scrambled Seas discovery, LAN sync server, and update checker.
+- `desktop/` is the Windows host. It serves the embedded page to WebView2 and handles Windows-specific dialogs and self-updating.
+- `linux/` is the Linux host (`SailwindChartroom.Linux`). It serves the embedded page to GTK4 + WebKitGTK 6.0 via `GirCore` and packages as a Flatpak bundle. See Linux below.
 - `macos/` is the macOS host, a Swift package. It serves the same page to a WKWebView and owns the same workspace file format. See macOS below.
 - `src/island-catalog.generated.mjs` holds the island outlines. See Island catalog below.
 - `src/terra-incognita-islands.generated.mjs` holds Fluffy's Terra Incognita island outlines. See Terra Incognita island catalog below.
@@ -60,6 +62,19 @@ bash macos/scripts/package.sh 0.6.0-rc.1
 `node macos/scripts/smoke.mjs <app> <work folder>` launches a packaged app three times: it adds a location, imports a chart and exports a backup, then checks that a relaunch restores the charts and that a damaged workspace file is recovered from the previous launch's copy. `bash macos/scripts/update-test.sh <work folder>` builds three versions with a throwaway key and updates one into the next from a feed served on the same machine. Both skip the save and open panels and the update window, so they prove the files and the updater, not those windows.
 
 The app updates itself with [Sparkle](https://sparkle-project.org) from an appcast, separately from the Windows updater. Updates are signed with an Ed25519 key: the public key is in `package.sh` and the private key is the repository's `SPARKLE_PRIVATE_KEY` secret. (`node macos/scripts/make-update-key.mjs <private key file>` creates a new pair.) Release candidates are published on the appcast's `rc` channel, which only release candidate builds follow. Pushing a tag such as `mac-v0.6.0-rc.1` runs the macOS release workflow: it packages and tests that version, checks the signing key against the app, and leaves a draft prerelease with the ZIP and a workflow artifact with the updated `appcast.xml`. The candidate goes live when the draft is published and that `appcast.xml` is pushed to the `appcast` branch. Pushing a release tag such as `v0.6.0` runs the same workflow for the release itself, which must already exist as a draft holding the Windows ZIP so GitHub shows it as released by you (the workflow stops with an error otherwise; re-run it once the draft exists): the ZIP is added to that version's release beside the Windows ZIP, and the appcast lists it for every build, so release candidates update to it too. Sparkle ignores the `-rc` suffix when it orders versions, so `package.sh` also gives each build a number, `<major>.<minor>.<patch × 1000 + candidate>`, using 999 for the release itself: `0.6.0-rc.1` is build `0.6.1` and `0.6.0` is build `0.6.999`.
+
+## Linux
+
+The Linux app needs .NET 10, GTK4, WebKitGTK 6.0, `flatpak`, and `flatpak-builder` (with the Flathub `org.gnome.Platform//48` and `org.gnome.Sdk//48` runtimes) to package. It builds as a self-contained `linux-x64` Flatpak bundle (`com.skeptic043.SailwindChartroom`).
+
+```bash
+dotnet test tests/desktop
+bash linux/scripts/package-flatpak.sh
+```
+
+`package-flatpak.sh` reads `<Version>` from `desktop/SailwindChartroom.csproj` (or takes a version on the command line), publishes `linux/SailwindChartroom.Linux.csproj` for `linux-x64`, and writes `artifacts/SailwindChartroom-linux-x64-<version>.flatpak`. `node linux/scripts/smoke.mjs <binary> <work folder>` runs the same three-phase launch, relaunch, and backup-recovery check as macOS under `xvfb-run`.
+
+Pushing a release tag (`vX.Y.Z`) runs `.github/workflows/linux-release.yml`, which builds and smoke-tests the Flatpak bundle and uploads it to the existing draft release beside the Windows and macOS ZIPs.
 
 ## Chart files
 

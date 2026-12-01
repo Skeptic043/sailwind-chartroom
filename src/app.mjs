@@ -52,6 +52,8 @@ if (host.platform === "mac") {
     kbd.textContent = kbd.textContent.replace(/^Ctrl$/, "Option").replace("Ctrl Y", "⇧⌘Z").replace("Ctrl ", "⌘");
   }
   elements["zoom-reset"].firstChild.textContent = "Default text size ";
+} else if (host.platform === "linux") {
+  elements["zoom-reset"].firstChild.textContent = "Default text size ";
 }
 
 // Header, panels and dialogs

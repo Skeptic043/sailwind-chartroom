@@ -1,0 +1,70 @@
+name: Linux release
+
+# Builds and smoke-tests the Linux Flatpak bundle for a pushed tag, then attaches it to the release.
+# Nothing is public until the draft release is published.
+#
+#   linux-v0.13.1-rc.1  a release candidate: creates a draft prerelease with the Flatpak bundle
+#   v0.13.1             a release: joins the draft release already created for the Windows ZIP
+on:
+  push:
+    tags: ["linux-v*-rc.*", "v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Read the version from the tag
+        run: |
+          version=${GITHUB_REF_NAME#linux-}
+          version=${version#v}
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [[ $version == *-rc.* ]]; then
+            echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV"
+            echo "TITLE=Sailwind Chartroom $version for Linux" >> "$GITHUB_ENV"
+          else
+            echo "TITLE=Sailwind Chartroom $version" >> "$GITHUB_ENV"
+          fi
+      - name: Install Flatpak and WebKitGTK runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder xvfb libgtk-4-1 libwebkitgtk-6.0-4
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.gnome.Platform//48 org.gnome.Sdk//48
+      - name: Build Flatpak bundle
+        run: bash linux/scripts/package-flatpak.sh "$VERSION" "$RUNNER_TEMP/flatpak" "$RUNNER_TEMP/linux-publish"
+      - name: Launch, relaunch and recovery smoke test
+        run: node linux/scripts/smoke.mjs "$RUNNER_TEMP/linux-publish/SailwindChartroom.Linux" "$RUNNER_TEMP/linux-smoke"
+      - name: Keep the Flatpak bundle and smoke reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/flatpak/*.flatpak
+            ${{ runner.temp }}/linux-smoke/*.json
+      - name: Add the Flatpak to the release
+        run: |
+          bundle="$RUNNER_TEMP/flatpak/SailwindChartroom-linux-x64-$VERSION.flatpak"
+          # A release joins the draft release already made for its Windows ZIP. The workflow never starts
+          # one itself, or GitHub would show github-actions as the releaser; an RC gets its draft here.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$bundle" --clobber
+          elif [[ -n ${PRERELEASE:-} ]]; then
+            gh release create "$GITHUB_REF_NAME" "$bundle" --draft $PRERELEASE --verify-tag --title "$TITLE" --notes "Draft."
+          else
+            echo "::error::No $GITHUB_REF_NAME release yet. Create it as a draft with the Windows ZIP, then re-run this job."
+            exit 1
+          fi
