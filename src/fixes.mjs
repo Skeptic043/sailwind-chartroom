@@ -3,7 +3,7 @@
 // latitude, is a short line of latitude; a chronometer fix, only a longitude, is a short meridian. Drawing and
 // clicking both use these shapes.
 import { worldToScreen } from "./viewport.mjs";
-import { fullyKnown } from "./equipment.mjs";
+import { fullyKnown, hasExactClockAt, roughTimeOfDay } from "./equipment.mjs";
 import { formatDegreesMinutes } from "./format.mjs";
 
 // How far the navigator's coordinates could be off, past their error, from rounding to a quarter degree.
@@ -82,4 +82,20 @@ export function fixFocus(chart, fix) {
 // What a fix read, as the navigator reported it: "34° 15′ N", "6° 45′ E" or both.
 export function fixReading(fix) {
   return [Number.isFinite(fix.lat) ? formatDegreesMinutes(fix.lat, "lat") : "", Number.isFinite(fix.lon) ? formatDegreesMinutes(fix.lon, "lon") : ""].filter(Boolean).join(" ");
+}
+
+// Compact day and time tag for a fix: "D-143 @ 14:32" with a chronometer (or equipment gating off),
+// or "D-143 around noon" / "D-143 sometime during day" without one.
+export function fixDateTime(chart, fix) {
+  const day = fix.day !== "" && fix.day !== undefined && fix.day !== null
+    ? String(fix.day)
+    : Number.isFinite(fix.t) ? String(Math.floor(fix.t / 24)) : "";
+  const dayTag = day ? `D-${day}` : "";
+  const exact = hasExactClockAt(chart, fix.t) || fix.tool === "chronometer" || fix.tool === "chronocompass";
+  if (exact) {
+    if (dayTag && fix.time) return `${dayTag} @ ${fix.time}`;
+    return dayTag || fix.time || "";
+  }
+  const rough = fix.sky || roughTimeOfDay(chart, { t: fix.t, lat: fix.lat ?? chart?.view?.lat, lon: fix.lon ?? chart?.view?.lon });
+  return [dayTag, rough].filter(Boolean).join(" ");
 }

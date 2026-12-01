@@ -41,9 +41,9 @@ export function initSettings() {
 }
 
 function openSettings() {
-  const { shortcuts, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar } = workspace.settings;
+  const { shortcuts, checkForUpdates, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar } = workspace.settings;
   const tools = CHART_TOOLS.map(({ mode, label }) => ({ mode, label, key: shortcuts[mode] }));
-  host.openSettings({ tools, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
+  host.openSettings({ tools, checkForUpdates, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
     CHART_TOOLS.map(({ mode, label, key }) => ({ mode, label, key })));
 }
 
@@ -52,7 +52,7 @@ function appearanceChoices() {
   return host.platform === "mac" ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: "Match macOS" } : choice) : APPEARANCES;
 }
 
-function applySettings({ shortcuts, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar }) {
+function applySettings({ shortcuts, checkForUpdates, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar }) {
   try {
     workspace.settings.shortcuts = validateShortcuts(shortcuts);
   } catch (error) {
@@ -61,6 +61,8 @@ function applySettings({ shortcuts, checkForUpdates, clearReachedAreas, interfac
   }
   workspace.settings.checkForUpdates = checkForUpdates !== false;
   workspace.settings.clearReachedAreas = clearReachedAreas !== false;
+  if (typeof navigatorFixLimitEnabled === "boolean") workspace.settings.navigatorFixLimitEnabled = navigatorFixLimitEnabled;
+  if (Number.isFinite(Number(navigatorFixLimit))) workspace.settings.navigatorFixLimit = Math.max(1, Math.min(50, Math.round(Number(navigatorFixLimit))));
   if (INTERFACE_SIZES.includes(interfaceSize)) workspace.settings.interfaceSize = interfaceSize;
   if (THEME_IDS.includes(theme)) workspace.settings.theme = theme;
   if (APPEARANCE_IDS.includes(appearance)) workspace.settings.appearance = appearance;
@@ -103,18 +105,25 @@ function initDeviceSettings() {
   const fill = (select, choices, value) => select.replaceChildren(...choices.map(({ id, label }) => new Option(label, id, false, id === value)));
   elements["open-settings"].hidden = false;
   elements["open-settings"].addEventListener("click", () => {
-    const { theme, appearance, iconSize, shareViewSettings, seasonCalendar } = workspace.settings;
+    const { theme, appearance, iconSize, shareViewSettings, seasonCalendar, navigatorFixLimitEnabled, navigatorFixLimit } = workspace.settings;
     fill(elements["device-theme"], THEMES, theme);
     fill(elements["device-appearance"], APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: "Match this device" } : choice), appearance);
     fill(elements["device-icon-size"], ICON_SIZE_CHOICES, iconSize);
     fill(elements["device-season-calendar"], SEASON_CALENDARS, seasonCalendar);
     elements["device-share-view"].checked = shareViewSettings;
+    elements["device-fix-limit-enabled"].checked = navigatorFixLimitEnabled;
+    elements["device-fix-limit"].value = String(navigatorFixLimit);
+    elements["device-fix-limit"].disabled = !navigatorFixLimitEnabled;
     elements["device-settings-dialog"].showModal();
   });
   elements["device-settings-form"].addEventListener("change", () => {
     const settings = workspace.settings;
+    const limitEnabled = elements["device-fix-limit-enabled"].checked;
+    elements["device-fix-limit"].disabled = !limitEnabled;
     applySettings({
       shortcuts: settings.shortcuts, checkForUpdates: settings.checkForUpdates, clearReachedAreas: settings.clearReachedAreas,
+      navigatorFixLimitEnabled: limitEnabled,
+      navigatorFixLimit: elements["device-fix-limit"].valueAsNumber || settings.navigatorFixLimit,
       interfaceSize: settings.interfaceSize,
       theme: elements["device-theme"].value,
       appearance: elements["device-appearance"].value,

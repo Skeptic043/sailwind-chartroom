@@ -1,12 +1,23 @@
 # Changelog
 
+## 0.13.0
+
+#### Added
+- Navigator fix labels include a day and time tag (`D-143 @ 14:32` with a chronometer, or a rough time such as `D-143 around noon` or `D-143 sometime during day` without one, following the sun height and sky conditions recorded by [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder)) (thanks StormCleric on Discord for the suggestion)
+- Opt-in `Only show this many navigator fixes per tool` setting in `Settings` to show only the most recent fixes of each tool type on the chart
+- Individual `Show label on chart` toggle in the navigator fix panel to hide a fix's text label while keeping its line or icon visible
+
+#### Changed
+- Overlapping navigator fix labels give way to each other, and the selected fix box shows a compact `±` spread
+- `Seasons` in `Settings` sits under a `Mods` heading
+
 ## 0.12.12
 
 #### Added
-- Recorded wind arrows are coloured by the time of year, and the `Key` panel can show or hide any season's wind (Thank you StormCleric on Discord for the suggestion)
+- Recorded wind arrows are coloured by the time of year, and the `Key` panel can show or hide any season's wind (thank you StormCleric on Discord for the suggestion)
 - `Seasons` in `Settings` can be set to follow [Climate](https://github.com/bryon82/SailwindClimate)'s calendar or [Realistic Skies](https://github.com/KingCam77/Realistic-Skies)'s calendar
 - `Climate winds` under `View` shows Climate's seasonal winds, coloured and sized by strength (with a `Colourblind colours` option), with a slider to move through the year. A new `Winds` button on the top bar shows and hides the panel, and normal trade winds are removed in the vanilla area with `Climate Winds` enabled
-- `Navigator fixes` under `View` shows your [Virtual Crew](https://github.com/JohnGilb/SailwindVirtualCrew) navigator's position readings from [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) as the reading they gave, and how far off it could be when you select one. (Thank you StormCleric on Discord for the suggestion)
+- `Navigator fixes` under `View` shows your [Virtual Crew](https://github.com/JohnGilb/SailwindVirtualCrew) navigator's position readings from [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) as the reading they gave, and how far off it could be when you select one (thank you StormCleric on Discord for the suggestion)
 
 #### Changed
 - The recorded track panel was reworked to show more information and be more readable at a glance

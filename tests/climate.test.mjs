@@ -207,3 +207,35 @@ test("a deleted navigator fix stays deleted when the recording is read again", a
   const old = { t: 5, tool: "quadrant", lat: 30, error: 1 };
   assert.equal(sanitizeChart({ navigatorFixes: [old] }).navigatorFixes[0].id, sanitizeChart({ navigatorFixes: [old] }).navigatorFixes[0].id);
 });
+
+test("navigator fix per-tool limit keeps only the N most recent fixes for each tool", async () => {
+  const { recentNavigatorFixes, shownItems, defaultSettings } = await import("../src/model.mjs");
+  const chart = createChart();
+  chart.navigatorFixes = [
+    { id: "q1", t: 10, tool: "quadrant", lat: 30, error: 1 },
+    { id: "q2", t: 20, tool: "quadrant", lat: 31, error: 1 },
+    { id: "q3", t: 30, tool: "quadrant", lat: 32, error: 1 },
+    { id: "q4", t: 40, tool: "quadrant", lat: 33, error: 1 },
+    { id: "c1", t: 15, tool: "chronometer", lon: -4, error: 1 },
+    { id: "c2", t: 25, tool: "chronometer", lon: -5, error: 1 },
+    { id: "c3", t: 35, tool: "chronometer", lon: -6, error: 1 },
+    { id: "s1", t: 12, tool: "sun-compass", lat: 30, error: 1 }
+  ];
+  const off = defaultSettings();
+  assert.equal(shownItems(chart, "fix", chart.layers, off).length, 8);
+  const on = { ...off, navigatorFixLimitEnabled: true, navigatorFixLimit: 2 };
+  const shown = shownItems(chart, "fix", chart.layers, on);
+  assert.deepEqual(shown.map((f) => f.id), ["q3", "q4", "c2", "c3", "s1"]);
+  assert.equal(recentNavigatorFixes(chart.navigatorFixes, 3).length, 7);
+});
+
+test("navigator fix showLabel: false persists through chart sanitization", () => {
+  const chart = sanitizeChart({
+    navigatorFixes: [
+      { id: "f1", t: 10, tool: "quadrant", lat: 30, error: 1, showLabel: false },
+      { id: "f2", t: 20, tool: "quadrant", lat: 31, error: 1 }
+    ]
+  });
+  assert.equal(chart.navigatorFixes[0].showLabel, false);
+  assert.equal("showLabel" in chart.navigatorFixes[1], false);
+});

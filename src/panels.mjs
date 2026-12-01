@@ -466,6 +466,7 @@ function renderFixInspector(fix) {
   elements["fix-error"].textContent = fix.error > 0
     ? `As ${fix.navigator ?? "the navigator"} reported it. The dashed box on the chart is where you could really have been: ${who === "The navigator" ? "a navigator's" : `${who}'s`} readings can be off by up to ${Number(spread.toFixed(2))}° each way, from their Intelligence and rounding to the nearest quarter degree.`
     : `As ${fix.navigator ?? "the navigator"} reported it. The dashed box on the chart is the quarter degree it was rounded to.`;
+  elements["fix-show-label"].checked = fix.showLabel !== false;
   const knowledge = readingKnowledge(chart, { t: fix.t, lat: fix.lat ?? chart.view.lat, lon: fix.lon ?? chart.view.lon });
   readingCards(elements["fix-cards"], [
     windCard(chart, { ...fix, windDeg: Number.isFinite(fix.windFrom) ? (fix.windFrom + 180) % 360 : null }, knowledge),

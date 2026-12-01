@@ -167,10 +167,31 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
 }
 
 // The items of one kind the chart draws. A saved route also hides on its own.
-export function shownItems(chart, kind, layers = chart.layers) {
+export function shownItems(chart, kind, layers = chart.layers, settings = null) {
   if (kind === "saved-route") return itemShown(chart, kind, undefined, layers) ? visibleSavedRoutes(chart) : [];
   if (kind === "saved-point") return shownItems(chart, "saved-route", layers).flatMap((route) => route.points);
-  return chartItems(chart, kind).filter((item) => itemShown(chart, kind, item, layers));
+  const items = chartItems(chart, kind).filter((item) => itemShown(chart, kind, item, layers));
+  if (kind === "fix" && settings?.navigatorFixLimitEnabled && settings.navigatorFixLimit > 0) {
+    return recentNavigatorFixes(items, settings.navigatorFixLimit);
+  }
+  return items;
+}
+
+// Keep at most `limit` most recent navigator fixes per tool (by game time t, preserving original order).
+export function recentNavigatorFixes(fixes, limit) {
+  if (!Number.isInteger(limit) || limit < 1 || !Array.isArray(fixes) || fixes.length <= limit) return fixes;
+  const byTool = new Map();
+  fixes.forEach((fix, index) => {
+    const key = fix.tool || "";
+    if (!byTool.has(key)) byTool.set(key, []);
+    byTool.get(key).push({ fix, index });
+  });
+  const keep = new Set();
+  for (const entries of byTool.values()) {
+    entries.sort((a, b) => (b.fix.t - a.fix.t) || (b.index - a.index));
+    for (let i = 0; i < Math.min(limit, entries.length); i++) keep.add(entries[i].fix);
+  }
+  return fixes.filter((fix) => keep.has(fix));
 }
 
 // Whether island outlines show for a location, rough area or search area.
@@ -264,7 +285,7 @@ export const APPEARANCE_IDS = Object.freeze(["system", "light", "dark"]);
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), checkForUpdates: true, skippedUpdate: "", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), checkForUpdates: true, skippedUpdate: "", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
@@ -278,6 +299,9 @@ function sanitizeSettings(value) {
     // Before 0.9.0 the choices were 16, 32 and 64; 64 becomes the nearest, 32.
     searchPoints: SEARCH_POINT_CHOICES.includes(value?.searchPoints) ? value.searchPoints : value?.searchPoints === 64 ? 32 : DEFAULT_SEARCH_POINTS,
     clearReachedAreas: value?.clearReachedAreas !== false,
+    // Opt-in limit on how many recent navigator fixes per tool are shown on the chart.
+    navigatorFixLimitEnabled: value?.navigatorFixLimitEnabled === true,
+    navigatorFixLimit: Math.round(clampNumber(value?.navigatorFixLimit, 1, 50, 3)),
     // Whose calendar seasons follow: Climate's, or Realistic Skies'.
     seasonCalendar: SEASON_CALENDAR_IDS.includes(value?.seasonCalendar) ? value.seasonCalendar : "climate",
     // How big locations, encounters and notes are drawn unless one has its own size.
@@ -1659,6 +1683,8 @@ function sanitizeNavigatorFix(value) {
     ...(lon !== null && { lon }),
     error: Number.isFinite(value.error) ? clampNumber(value.error, 0, 30, 0) : 0,
     ...(cleanText(value.navigator, 60) && { navigator: cleanText(value.navigator, 60) }),
+    ...(cleanText(value.sky, 40) && { sky: cleanText(value.sky, 40) }),
+    ...(value.showLabel === false && { showLabel: false }),
     // The boat, course, speed and wind when it was taken, as on a recorded position.
     ...(cleanText(value.boat, 60) && { boat: recordedBoatName(value.boat) }),
     ...(Number.isFinite(value.course) && { course: normalizeDegrees(value.course) }),

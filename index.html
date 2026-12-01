@@ -434,6 +434,7 @@
         </div>
         <div class="reading-position"><strong id="fix-reading"></strong><small id="fix-error"></small></div>
         <div id="fix-cards" class="reading-cards"></div>
+        <label class="switch-row"><span>Show label on chart</span><input id="fix-show-label" type="checkbox"></label>
       </section>
       <section id="track-inspector" class="panel-section inspector" hidden>
         <div class="section-heading">
@@ -750,6 +751,10 @@
       <label>Default icon size <select id="device-icon-size"></select></label>
       <label>Seasons <select id="device-season-calendar"></select></label>
       <label class="switch-row"><span>Share View settings across charts</span><input id="device-share-view" type="checkbox"></label>
+      <h3 class="form-heading">Mods</h3>
+      <label>Seasons <select id="device-season-calendar"></select></label>
+      <label class="switch-row"><span>Only show this many navigator fixes per tool</span><input id="device-fix-limit-enabled" type="checkbox"></label>
+      <label>Most recent per tool <input id="device-fix-limit" type="number" min="1" max="50" step="1"></label>
       <div class="dialog-actions"><button class="primary" type="submit">Close</button></div>
     </form>
   </dialog>

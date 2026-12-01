@@ -652,7 +652,7 @@ test("Connect track joins two stretches into one, and the track key explains the
   await expect(page.locator("#track-key tr")).toHaveCount(9);
   await expect(page.locator("#track-key")).toContainText("Manually connected track");
   await expect(page.locator("#track-key")).toContainText("Wind direction");
-  await expect(page.locator("#track-key")).toContainText("Navigator fix");
+  await expect(page.locator("#track-key")).not.toContainText("Navigator fix");
   expect((await chartroom.saved()).settings.trackKey).toBe(true);
   // Unticking a season in the key hides that season's recorded wind, like a View layer.
   await expect(page.locator("#track-key-seasons input")).toHaveCount(4);

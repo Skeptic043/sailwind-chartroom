@@ -72,9 +72,13 @@ jobs:
       - name: Add the ZIP to the release
         run: |
           zip="$RUNNER_TEMP/packages/SailwindChartroom-macos-universal-$VERSION.zip"
-          # A release may already hold this version's Windows ZIP; otherwise a draft is started for it.
+          # A release joins the release already made for its Windows ZIP. The workflow never starts one itself,
+          # or GitHub would show github-actions as the releaser; a release candidate gets its draft started here.
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
-          else
+          elif [[ -n $PRERELEASE ]]; then
             gh release create "$GITHUB_REF_NAME" "$zip" --draft $PRERELEASE --verify-tag --title "$TITLE" --notes "Draft."
+          else
+            echo "::error::No $GITHUB_REF_NAME release yet. Create it as a draft with the Windows ZIP, then re-run this job."
+            exit 1
           fi

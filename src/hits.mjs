@@ -6,7 +6,7 @@ import { canvas } from "./dom.mjs";
 import { islandById, islandContains } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
 import { clamp } from "./format.mjs";
-import { activeChart, input, isSelected, selectedItem, selection, viewLayers } from "./state.mjs";
+import { activeChart, input, isSelected, selectedItem, selection, viewLayers, workspace } from "./state.mjs";
 import { boatRowAt, chartIsland, chartSearchIsland, featureBoats, insideBounds, islandPixelSpan, screenToWorld, windArrowEnds, worldToScreen } from "./viewport.mjs";
 
 // A finger is less exact than a mouse pointer, so its targets and snapping reach about twice as far.
@@ -93,7 +93,7 @@ function findHits(x, y) {
   }
   // Navigator fixes stay as the navigator reported them; a mark or a line, clickable along its length.
   const { width, height } = canvas.getBoundingClientRect();
-  for (const fix of shownItems(chart, "fix", layers)) {
+  for (const fix of shownItems(chart, "fix", layers, workspace.settings)) {
     const distance = fixDistance(fixShape(chart, fix, width, height), x, y);
     if (distance <= reach(8)) consider("fix", fix.id, fix, distance + 1.5, true);
   }

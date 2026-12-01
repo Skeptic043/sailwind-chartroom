@@ -12,7 +12,7 @@ import { formatGameTime } from "./gametime.mjs";
 import { drawLocationIcon } from "./icons.mjs";
 import { drawNotes, positionNotePopout } from "./notes.mjs";
 import { readingKnowledge } from "./equipment.mjs";
-import { FIX_ROUNDING_DEG, fixReading, fixShape } from "./fixes.mjs";
+import { FIX_ROUNDING_DEG, fixDateTime, fixReading, fixShape } from "./fixes.mjs";
 import { drawComparisons } from "./compare.mjs";
 import { drawExportRange, drawHeatmap } from "./share.mjs";
 import { seasonAt, seasonColour } from "./seasons.mjs";
@@ -81,6 +81,17 @@ function chartLabelCandidates(chart, layers) {
   if (layers.winds) for (const wind of chart.winds) add("wind", wind.id, wind.label, wind, isSelected("wind", wind.id));
   const track = shownItems(chart, "track", layers);
   if (track.length) add("track", "last", "Last position", track.at(-1));
+  // Navigator fixes give way to everything else; their labels sit to the right of the mark, not under it.
+  if (layers.track && layers.navigatorFixes && layers.labels) {
+    const { width, height } = canvas.getBoundingClientRect();
+    for (const fix of shownItems(chart, "fix", layers, workspace.settings)) {
+      if (fix.showLabel === false) continue;
+      const name = fixLabel(fix, chart);
+      const at = fixLabelAt(fixShape(chart, fix, width, height));
+      const labelWidth = context.measureText(name).width;
+      candidates.push({ id: labelKey("fix", fix.id), name, x: at.x + labelWidth / 2, y: at.y, width: labelWidth, selected: isSelected("fix", fix.id), priority: 70 });
+    }
+  }
   return candidates;
 }
 
@@ -473,7 +484,7 @@ function drawPartialLines(palette, chart, layers) {
 // could be off shows only while the fix is selected. Equipment readings never hide fixes: the navigator really did
 // tell the player. Each carries the wind when it was taken, as along the track.
 function drawNavigatorFixes(palette, chart, layers) {
-  const fixes = shownItems(chart, "fix", layers);
+  const fixes = shownItems(chart, "fix", layers, workspace.settings);
   if (!fixes.length) return;
   const { width, height } = canvas.getBoundingClientRect();
   context.save();
@@ -496,7 +507,7 @@ function drawNavigatorFixes(palette, chart, layers) {
       context.restore();
       // Say what the box is, inside its top edge.
       const spread = Number((fix.error + FIX_ROUNDING_DEG).toFixed(2));
-      if (x1 - x0 > 120) labelText(`Could be anywhere in here (±${spread}°)`, Math.max(x0, 0) + 6, Math.max(y0, 0) + 4, palette, "left");
+      if (x1 - x0 > 40) labelText(`±${spread}°`, Math.max(x0, 0) + 6, Math.max(y0, 0) + 4, palette, "left");
     }
     context.strokeStyle = colour;
     context.fillStyle = colour;
@@ -523,17 +534,24 @@ function drawNavigatorFixes(palette, chart, layers) {
     const knowsWind = Number.isFinite(fix.windFrom) && layers.trackWinds
       && readingKnowledge(chart, { t: fix.t, lat: fix.lat ?? chart.view.lat, lon: fix.lon ?? chart.view.lon }).windDir;
     const windColour = knowsWind ? trackWindColour(chart, fix, layers, palette) : null;
-    const labelAt = shape.kind === "point" ? { x: shape.x + 11, y: shape.y - 7 }
-      : shape.kind === "lat" ? { x: Math.max(shape.x0, 4) + 4, y: shape.y - 17 } : { x: shape.x + 6, y: Math.max(shape.y0, 4) + 2 };
+    const labelAt = fixLabelAt(shape);
     if (windColour) drawTrackWind(shape.kind === "point" ? { x: shape.x, y: shape.y + 20 } : shape.kind === "lat" ? { x: (Math.max(shape.x0, 0) + Math.min(shape.x1, width)) / 2, y: shape.y + 14 } : { x: shape.x + 16, y: (Math.max(shape.y0, 0) + Math.min(shape.y1, height)) / 2 }, (fix.windFrom + 180) % 360, palette, windColour);
-    if (layers.labels || selected) labelText(fixLabel(fix), labelAt.x, labelAt.y, palette, "left");
+    if (fix.showLabel !== false && (selected || (layers.labels && labelVisible("fix", fix.id)))) labelText(fixLabel(fix, chart), labelAt.x, labelAt.y, palette, "left");
   }
   context.restore();
 }
 
-// The tool and what it read, as the navigator reported it.
-export function fixLabel(fix) {
-  return `${NAVIGATOR_TOOLS[fix.tool] ?? "Navigator"} ${fixReading(fix)}`;
+// Where a fix's label starts, beside its mark or line.
+function fixLabelAt(shape) {
+  return shape.kind === "point" ? { x: shape.x + 11, y: shape.y - 7 }
+    : shape.kind === "lat" ? { x: Math.max(shape.x0, 4) + 4, y: shape.y - 17 } : { x: shape.x + 6, y: Math.max(shape.y0, 4) + 2 };
+}
+
+// The day/time, tool and what it read, as the navigator reported it.
+export function fixLabel(fix, chart = null) {
+  const when = fixDateTime(chart, fix);
+  const reading = `${NAVIGATOR_TOOLS[fix.tool] ?? "Navigator"} ${fixReading(fix)}`.trim();
+  return when ? `${when} · ${reading}` : reading;
 }
 
 // The arrow at the last position, pointing along the last leg, with its label.

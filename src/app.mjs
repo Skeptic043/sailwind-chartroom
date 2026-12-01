@@ -159,6 +159,14 @@ elements["dr-label"].addEventListener("change", (event) => {
 });
 elements["delete-dr"].addEventListener("click", deleteSelected);
 elements["delete-fix"].addEventListener("click", deleteSelected);
+elements["fix-show-label"].addEventListener("change", (event) => {
+  const fix = selection?.kind === "fix" ? selectedItem() : null;
+  if (!fix) return;
+  commit(() => {
+    if (event.target.checked) delete fix.showLabel;
+    else fix.showLabel = false;
+  });
+});
 elements["dr-reckon-from"].addEventListener("click", () => {
   const position = selection?.kind === "dr" ? selectedItem() : null;
   if (!position) return;

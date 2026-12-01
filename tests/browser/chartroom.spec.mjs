@@ -370,8 +370,26 @@ test("Climate winds show for the day chosen on their slider, and go back to the 
   await page.locator("#climate-winds-colourblind").check();
   await expect.poll(picture).not.toBe(coloured);
   expect((await chartroom.saved()).settings.climateWindsColourblind).toBe(true);
+  // Back to the usual colours. macOS WebKit can antialias a redraw a shade differently, so it's compared by the
+  // largest colour difference of any pixel rather than byte for byte.
   await page.locator("#climate-winds-colourblind").uncheck();
-  await expect.poll(picture).toBe(coloured);
+  const largestDifference = async () => page.evaluate(async ([before, after]) => {
+    const pixels = async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, image.width, image.height).data;
+    };
+    const [a, b] = await Promise.all([pixels(before), pixels(after)]);
+    let largest = 0;
+    for (let index = 0; index < a.length; index++) largest = Math.max(largest, Math.abs(a[index] - b[index]));
+    return largest;
+  }, [coloured, await picture()]);
+  await expect.poll(largestDifference).toBeLessThanOrEqual(2);
+  expect((await chartroom.saved()).settings.climateWindsColourblind).toBe(false);
   // With nothing recorded it starts at day 0, the start of Climate's winter.
   await expect(page.locator("#climate-winds-label")).toHaveText("Day 0 · Winter 1/23");
   await expect(page.locator("#climate-winds-latest")).toBeDisabled();
@@ -413,6 +431,28 @@ test("a navigator fix is listed, selected by clicking its mark, and shows the re
   await expect(page.locator("#fix-cards")).toContainText("From 200");
   await page.locator("#delete-fix").click();
   await expect.poll(async () => (await chartroom.chart()).navigatorFixes.length).toBe(0);
+});
+
+test("navigator fix labels close together give way to each other instead of overlapping", async ({ chartroom, page }) => {
+  await page.addInitScript(() => {
+    window.__fixLabels = [];
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (this.canvas.id === "chart-canvas" && /(Chronocompass|Chronometer|Quadrant) /.test(text)) window.__fixLabels.push(text);
+      original.call(this, text, ...args);
+    };
+  });
+  const navigatorFixes = [
+    { id: "fix-1", t: 15, day: "0", time: "15:00", tool: "chronocompass", lat: 34, lon: 8, error: 1, locked: true },
+    { id: "fix-2", t: 16, day: "0", time: "16:00", tool: "chronocompass", lat: 34.05, lon: 8.05, error: 1, locked: true }
+  ];
+  await chartroom.open(seaWith({ view: { lat: 34, lon: 8, zoom: 20 }, navigatorFixes }));
+  const drawn = () => page.evaluate(() => [...new Set(window.__fixLabels)]);
+  await page.evaluate(() => { window.__fixLabels = []; });
+  // A redraw, by resizing the window, draws only one of the two labels.
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: width - 10, height });
+  await expect.poll(drawn).toEqual(["D-0 @ 15:00 · Chronocompass 34° 00′ N 8° 00′ E"]);
 });
 
 test("panel buttons stay in view however narrow the side panel gets", async ({ chartroom, page }) => {
@@ -827,7 +867,7 @@ test("Measure speed controls the line's passage time independently of Route", as
   await page.evaluate(() => { delete window.__lineLabel; });
   const { x, y } = await chartroom.canvas.boundingBox();
   await page.mouse.move(x + 520, y + 320);
-  expect(await lineLabel()).toContain("10h 00m at 12 kn");
+  await expect.poll(lineLabel).toContain("10h 00m at 12 kn");
   await chartroom.clickChart(520, 320);
   await expect(speed).toHaveValue("12");
 

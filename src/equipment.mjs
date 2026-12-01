@@ -368,3 +368,29 @@ export function fullyKnown(chart, point) {
   const knowledge = readingKnowledge(chart, point);
   return knowledge.lat && knowledge.lon;
 }
+
+// Whether the player had an exact clock (chronometer, chronocompass, or Realistic Skies pocket watch) at game time t,
+// or true when equipment gating is off.
+export function hasExactClockAt(chart, t) {
+  if (!chart?.equipment?.enabled) return true;
+  const items = activeInstrumentsAt(chart.equipment, t);
+  return items.has("chronometer") || items.has("chrono-compass") || items.has("rs-pocket-watch");
+}
+
+// Rough time-of-day label from solar state (accounting for Realistic Skies seasons when enabled), used for navigator
+// fixes taken without a chronometer when the recording did not carry a live sky label.
+export function roughTimeOfDay(chart, point) {
+  const local = localHours(point);
+  if (local === null) return "";
+  const enabledMods = new Set(chart?.equipment?.mods ?? []);
+  const rsDifficulty = chart?.equipment?.rsDifficulty ?? "chronometers";
+  const rsSeasons = enabledMods.has("realistic-skies") && rsDifficulty !== "vanilla";
+  const solar = solarState(point, rsSeasons);
+  const delta = local - solar.noon;
+  const wrapped = ((delta + 36) % 24) - 12;
+  const absDelta = Math.abs(wrapped);
+  if (solar.halfDay < 12 && absDelta >= solar.halfDay) return "around night";
+  if (absDelta <= NOON_WINDOW_HOURS) return "around noon";
+  if (solar.halfDay < 12 && solar.halfDay - absDelta <= 1.2) return wrapped < 0 ? "around dawn" : "around evening";
+  return wrapped < 0 ? "around morning" : "around afternoon";
+}

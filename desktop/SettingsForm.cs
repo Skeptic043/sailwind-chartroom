@@ -22,6 +22,8 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox checkUpdates = new() { Text = "Check for updates when Chartroom starts", AutoSize = true };
     private readonly CheckBox shareViewSettings = new() { Text = "Share View settings across charts", AutoSize = true };
     private readonly CheckBox clearReachedAreas = new() { Text = "Clear search areas and rough areas for places you reach", AutoSize = true };
+    private readonly CheckBox limitNavigatorFixes = new() { Text = "Only show this many navigator fixes per tool:", AutoSize = true };
+    private readonly NumericUpDown navigatorFixLimit = new() { Minimum = 1, Maximum = 50, Width = 58, BorderStyle = BorderStyle.FixedSingle };
     private readonly AppSettings current;
     private readonly Action<AppSettings> apply;
 
@@ -87,8 +89,18 @@ internal sealed class SettingsForm : Form
         updates.Controls.Add(checkUpdates);
 
         clearReachedAreas.Checked = current.ClearReachedAreas;
-        var recorder = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 6) };
+        limitNavigatorFixes.Checked = current.NavigatorFixLimitEnabled;
+        navigatorFixLimit.Value = Math.Clamp(current.NavigatorFixLimit, 1, 50);
+        navigatorFixLimit.Enabled = limitNavigatorFixes.Checked;
+        navigatorFixLimit.BackColor = colours.Field;
+        navigatorFixLimit.ForeColor = colours.Ink;
+        limitNavigatorFixes.CheckedChanged += (_, _) => navigatorFixLimit.Enabled = limitNavigatorFixes.Checked;
+        var fixLimitRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
+        fixLimitRow.Controls.Add(limitNavigatorFixes);
+        fixLimitRow.Controls.Add(navigatorFixLimit);
+        var recorder = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 6) };
         recorder.Controls.Add(clearReachedAreas);
+        recorder.Controls.Add(fixLimitRow);
 
         var ok = Button("OK");
         var cancel = Button("Cancel");
@@ -134,7 +146,7 @@ internal sealed class SettingsForm : Form
         foreach (Control control in parent.Controls)
         {
             control.ForeColor = colours.Ink;
-            if (control is TextBox or ComboBox or System.Windows.Forms.Button) control.BackColor = colours.Field;
+            if (control is TextBox or ComboBox or NumericUpDown or System.Windows.Forms.Button) control.BackColor = colours.Field;
             else control.BackColor = colours.Back;
             if (control is System.Windows.Forms.Button button)
             {
@@ -168,6 +180,8 @@ internal sealed class SettingsForm : Form
             Pick(theme, current.Themes, current.Theme), Pick(appearance, current.Appearances, current.Appearance))
         {
             ClearReachedAreas = clearReachedAreas.Checked,
+            NavigatorFixLimitEnabled = limitNavigatorFixes.Checked,
+            NavigatorFixLimit = (int)navigatorFixLimit.Value,
             ShareViewSettings = shareViewSettings.Checked,
             IconSize = Pick(iconSize, current.IconSizes, current.IconSize),
             SeasonCalendar = Pick(seasonCalendar, current.SeasonCalendars, current.SeasonCalendar)
