@@ -1,7 +1,7 @@
 // Comparing other players' voyages with this chart's track. Comparison voyages are drawn in their own
 // colours beside your track. Show location by time elapsed puts a marker on every
 // voyage at the same time since its start, so you can see who was where after the same hours at sea.
-import { createComparison, formatCoordinate, formatDuration, MAX_COMPARISONS } from "./model.mjs";
+import { anemometerWind, createComparison, formatCoordinate, formatDuration, MAX_COMPARISONS } from "./model.mjs";
 import { exportablePoints, parseVoyageFile, positionAtElapsed, sameWorld } from "./voyages.mjs";
 import { sailedStats, trackSegments, unwrapStretch } from "./track.mjs";
 import { formatGameTime } from "./gametime.mjs";
@@ -383,7 +383,7 @@ export function showComparisonPointAt(screen) {
     return false;
   }
   const { comparison, point } = best;
-  const wind = Number.isFinite(point.windFrom) ? `Wind from ${formatBearing(point.windFrom)}${Number.isFinite(point.windKnots) ? ` at ${point.windKnots.toFixed(1)} kn` : ""}` : "";
+  const wind = Number.isFinite(point.windFrom) ? `Wind from ${formatBearing(point.windFrom)}${anemometerWind(point) !== null ? `, speed ${anemometerWind(point).toFixed(1)}` : ""}` : "";
   const motion = Number.isFinite(point.knots) ? `${Number.isFinite(point.course) ? `${formatBearing(point.course)} at ` : ""}${point.knots.toFixed(1)} kn` : "";
   elements["compare-point"].textContent = [
     comparison.name || "Route",

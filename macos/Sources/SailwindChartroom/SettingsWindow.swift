@@ -11,6 +11,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     private var shortcutFields: [(tool: ToolShortcut, field: NSTextField)] = []
     private let theme = NSPopUpButton()
     private let iconSize = NSPopUpButton()
+    private let seasonCalendar = NSPopUpButton()
     private let appearance = NSPopUpButton()
     private let interfaceSize = NSPopUpButton()
     private let checkUpdates = NSButton(checkboxWithTitle: "Check for updates when Chartroom starts", target: nil, action: nil)
@@ -42,11 +43,13 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         fill(appearance, settings.appearances.map(\.label), selected: settings.appearances.firstIndex { $0.id == settings.appearance })
         fill(interfaceSize, AppSettings.interfaceSizes.map { $0 == 0 ? "Default (100%)" : "\($0)%" }, selected: AppSettings.interfaceSizes.firstIndex(of: settings.interfaceSize))
         fill(iconSize, settings.iconSizes.map(\.label), selected: settings.iconSizes.firstIndex { $0.id == settings.iconSize })
+        fill(seasonCalendar, settings.seasonCalendars.map(\.label), selected: settings.seasonCalendars.firstIndex { $0.id == settings.seasonCalendar })
         let displayRows: [[NSView]] = [
             [NSTextField(labelWithString: "Theme"), theme],
             [NSTextField(labelWithString: "Light or dark"), appearance],
             [NSTextField(labelWithString: "Text and interface size"), interfaceSize],
-            [NSTextField(labelWithString: "Default icon size"), iconSize]
+            [NSTextField(labelWithString: "Default icon size"), iconSize],
+            [NSTextField(labelWithString: "Seasons"), seasonCalendar]
         ]
         checkUpdates.state = settings.checkForUpdates ? .on : .off
         clearReachedAreas.state = settings.clearReachedAreas ? .on : .off
@@ -146,6 +149,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         applied.clearReachedAreas = clearReachedAreas.state == .on
         applied.shareViewSettings = shareViewSettings.state == .on
         applied.iconSize = pick(iconSize, current.iconSizes, current.iconSize)
+        applied.seasonCalendar = pick(seasonCalendar, current.seasonCalendars, current.seasonCalendar)
         apply(applied)
         return true
     }

@@ -11,6 +11,7 @@ import {
   defaultOverlay,
   defaultRoutePanel,
   defaultTrackKeyPanel,
+  defaultClimateWindsPanel,
   createFeature,
   createLine,
   createMeasure,
@@ -707,7 +708,7 @@ test("tool shortcuts are single unique keys that leave Fit and Islands alone", a
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "f" }), /fit the chart/);
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "" }), /Add wind/);
   const restored = sanitizeWorkspace({ charts: [createChart()], settings: { shortcuts: { location: "r" }, checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 137, theme: "neon", appearance: "dusk", searchPoints: 12 } });
-  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: 16, clearReachedAreas: true, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel() });
+  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: 16, clearReachedAreas: true, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false });
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 8 } }).settings.searchPoints, 8);
   // 64 was a choice before 0.9.0.
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 64 } }).settings.searchPoints, 32);

@@ -649,10 +649,16 @@ test("Connect track joins two stretches into one, and the track key explains the
   await expect(page.locator("#layer-track-gaps")).toHaveCount(0);
   await page.locator("#layer-track-key").check();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#track-key tr")).toHaveCount(8);
+  await expect(page.locator("#track-key tr")).toHaveCount(9);
   await expect(page.locator("#track-key")).toContainText("Manually connected track");
   await expect(page.locator("#track-key")).toContainText("Wind direction");
+  await expect(page.locator("#track-key")).toContainText("Navigator fix");
   expect((await chartroom.saved()).settings.trackKey).toBe(true);
+  // Unticking a season in the key hides that season's recorded wind, like a View layer.
+  await expect(page.locator("#track-key-seasons input")).toHaveCount(4);
+  await page.locator("#track-key-seasons label", { hasText: "Winter" }).locator("input").uncheck();
+  await expect.poll(async () => (await chartroom.saved()).charts[0].layers.windWinter).toBe(false);
+  await page.locator("#track-key-seasons label", { hasText: "Winter" }).locator("input").check();
   // Key in the top bar hides it, like Route and Hotkeys, and its heading drags it.
   await expect(page.locator("#show-track-key")).toHaveAttribute("aria-pressed", "true");
   const handle = await page.locator("#track-key-heading").boundingBox();

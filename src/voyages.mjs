@@ -1,7 +1,7 @@
 // Voyage files: one trip from a chart's Voyage Recorder track, shared to compare with other players in
 // Chartroom or to send to Chartroom Voyages. Format (version 1):
 // { format: "sailwind-voyage", version: 1, exported, chartroom, name, note, world, game, plugins?,
-//   points: [{ t, utc?, lat, lon, knots?, course?, windFrom?, windKnots?, boat?, hull?, event? }],
+//   points: [{ t, utc?, lat, lon, knots?, course?, windFrom?, windKnots?, windSpeed?, boat?, hull?, event? }],
 //   visits?: [{ kind, port, island, t, utc? }], notes?: [{ t, lat, lon, text }] }
 // The save slot, file paths and the game id never leave the player's computer: game is a one-way hash of
 // the game id, used only to recognise the same game twice. A voyage without world data says "unknown" and
@@ -93,6 +93,7 @@ function exportPoint(point, share, index) {
     // The chart keeps where the wind blows toward; the file says where it comes from, as Voyage Recorder does.
     ...(share.wind && Number.isFinite(point.windDeg) && { windFrom: round((point.windDeg + 180) % 360, 1) }),
     ...(share.wind && Number.isFinite(point.windKnots) && { windKnots: round(point.windKnots, 1) }),
+    ...(share.wind && Number.isFinite(point.windSpeed) && { windSpeed: round(point.windSpeed, 1) }),
     ...(share.boat && point.boat && { boat: point.boat }),
     ...(share.hull && Number.isFinite(point.hull) && { hull: point.hull }),
     ...(point.event && { event: point.event }),
@@ -122,7 +123,7 @@ export function parseVoyageFile(value) {
   if (!Number.isInteger(value.version) || value.version < 1) throw new Error("This voyage file has no readable version.");
   if (value.version > VOYAGE_VERSION) throw new Error("This voyage file was made by a newer version of Chartroom. Update Chartroom to open it.");
   const points = (Array.isArray(value.points) ? value.points : []).slice(0, MAX_POINTS).filter((point) =>
-    Number.isFinite(point?.t) && Number.isFinite(point?.lat) && Number.isFinite(point?.lon) && Math.abs(point.lat) <= 90 && Math.abs(point.lon) <= 180
+    Number.isFinite(point?.t) && Number.isFinite(point?.lat) && Number.isFinite(point?.lon) && Math.abs(point.lat) <= 90 && Math.abs(point.lon) <= 360
   ).map((point) => ({
     t: Number(point.t),
     lat: Number(point.lat),
@@ -132,6 +133,7 @@ export function parseVoyageFile(value) {
     ...(Number.isFinite(point.course) && { course: Number(point.course) }),
     ...(Number.isFinite(point.windFrom) && { windFrom: Number(point.windFrom) }),
     ...(Number.isFinite(point.windKnots) && { windKnots: Number(point.windKnots) }),
+    ...(Number.isFinite(point.windSpeed) && { windSpeed: Number(point.windSpeed) }),
     ...(typeof point.boat === "string" && point.boat && { boat: point.boat.slice(0, 60) }),
     ...(Number.isFinite(point.hull) && { hull: Number(point.hull) }),
     ...(typeof point.event === "string" && point.event && { event: point.event.slice(0, 20) }),

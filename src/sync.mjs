@@ -10,14 +10,14 @@ import { makeId, sanitizeChart, sanitizeRecorderKeys, visitKey } from "./model.m
 import { sanitizeFolders, settleChartFolders } from "./folders.mjs";
 
 // Lists whose items have ids. Each item syncs on its own, so edits to different items never conflict.
-export const ITEM_LISTS = Object.freeze(["features", "savedRoutes", "track", "measures", "winds", "searches", "segments", "drPositions", "notes", "comparisons"]);
+export const ITEM_LISTS = Object.freeze(["features", "savedRoutes", "track", "measures", "winds", "searches", "segments", "drPositions", "notes", "comparisons", "navigatorFixes"]);
 // Lists without ids that only grow, so they merge by adding what's missing.
-export const SET_LISTS = Object.freeze({ visits: visitKey, dismissedNotes: (id) => id });
+export const SET_LISTS = Object.freeze({ visits: visitKey, dismissedNotes: (id) => id, dismissedFixes: (key) => key });
 // Values that sync whole. The active route is one because its order is its meaning.
 export const CHART_FIELDS = Object.freeze(["name", "seed", "folderId", "circumnavigation", "speedKn", "measureSpeedKn", "clockPercent", "drPercent", "route", "recording", "equipment", "compareStartId", "scramble"]);
 // Never sent: each device keeps its own view and layers, and whoever saves sets the times. gameMiles is
 // always true once a chart has loaded.
-export const LOCAL_CHART_KEYS = Object.freeze(["id", "createdAt", "updatedAt", "view", "layers", "gameMiles"]);
+export const LOCAL_CHART_KEYS = Object.freeze(["id", "createdAt", "updatedAt", "view", "layers", "gameMiles", "climateDay"]);
 
 // Equal values give equal text whatever order their keys were written in, so bases compare fairly.
 // A missing value and null are the same.

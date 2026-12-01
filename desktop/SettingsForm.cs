@@ -18,6 +18,7 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox appearance = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox interfaceSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox iconSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
+    private readonly ComboBox seasonCalendar = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly CheckBox checkUpdates = new() { Text = "Check for updates when Chartroom starts", AutoSize = true };
     private readonly CheckBox shareViewSettings = new() { Text = "Share View settings across charts", AutoSize = true };
     private readonly CheckBox clearReachedAreas = new() { Text = "Clear search areas and rough areas for places you reach", AutoSize = true };
@@ -70,8 +71,9 @@ internal sealed class SettingsForm : Form
         Fill(appearance, current.Appearances.Select(choice => choice.Label), current.Appearances.ToList().FindIndex(choice => choice.Id == current.Appearance));
         Fill(interfaceSize, AppSettings.InterfaceSizes.Select(size => size == 0 ? $"Match Windows ({windowsTextScale}%)" : $"{size}%"), Array.IndexOf(AppSettings.InterfaceSizes, current.InterfaceSize));
         Fill(iconSize, current.IconSizes.Select(choice => choice.Label), current.IconSizes.ToList().FindIndex(choice => choice.Id == current.IconSize));
+        Fill(seasonCalendar, current.SeasonCalendars.Select(choice => choice.Label), current.SeasonCalendars.ToList().FindIndex(choice => choice.Id == current.SeasonCalendar));
         var display = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 6) };
-        foreach (var (label, control) in new (string, Control)[] { ("Theme", theme), ("Light or dark", appearance), ("Text and interface size", interfaceSize), ("Default icon size", iconSize) })
+        foreach (var (label, control) in new (string, Control)[] { ("Theme", theme), ("Light or dark", appearance), ("Text and interface size", interfaceSize), ("Default icon size", iconSize), ("Seasons", seasonCalendar) })
         {
             display.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 3) });
             display.Controls.Add(control);
@@ -167,7 +169,8 @@ internal sealed class SettingsForm : Form
         {
             ClearReachedAreas = clearReachedAreas.Checked,
             ShareViewSettings = shareViewSettings.Checked,
-            IconSize = Pick(iconSize, current.IconSizes, current.IconSize)
+            IconSize = Pick(iconSize, current.IconSizes, current.IconSize),
+            SeasonCalendar = Pick(seasonCalendar, current.SeasonCalendars, current.SeasonCalendar)
         });
         return true;
     }

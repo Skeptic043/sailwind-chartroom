@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.12
+
+#### Added
+- Recorded wind arrows are coloured by the time of year, and the `Key` panel can show or hide any season's wind (Thank you StormCleric on Discord for the suggestion)
+- `Seasons` in `Settings` can be set to follow [Climate](https://github.com/bryon82/SailwindClimate)'s calendar or [Realistic Skies](https://github.com/KingCam77/Realistic-Skies)'s calendar
+- `Climate winds` under `View` shows Climate's seasonal winds, coloured and sized by strength (with a `Colourblind colours` option), with a slider to move through the year. A new `Winds` button on the top bar shows and hides the panel, and normal trade winds are removed in the vanilla area with `Climate Winds` enabled
+- `Navigator fixes` under `View` shows your [Virtual Crew](https://github.com/JohnGilb/SailwindVirtualCrew) navigator's position readings from [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) as the reading they gave, and how far off it could be when you select one. (Thank you StormCleric on Discord for the suggestion)
+
+#### Changed
+- The recorded track panel was reworked to show more information and be more readable at a glance
+- Recorded track positions start locked instead of unlocked
+
+#### Fixed
+- Recorded positions past 180° with Border Expander's free sailing are kept and charted instead of being dropped (Thanks HerpDerp on Discord for the report)
+- Wind speed now shows wind speed at the same number as the [Windicators](https://github.com/NANDbrew/Windicators) anemometer shows instead of a higher number
+
 ## 0.12.4
 
 #### Added

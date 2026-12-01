@@ -6,6 +6,7 @@ import { isLocationIcon } from "./icons.mjs";
 import { defaultEquipment, fullyKnown, sanitizeEquipment } from "./equipment.mjs";
 import { sanitizeFolders, settleChartFolders } from "./folders.mjs";
 import { parseVoyageFile } from "./voyages.mjs";
+import { SEASON_CALENDAR_IDS } from "./seasons.mjs";
 
 // Exported files are { format, version, exportedAt, charts }. The version counts changes to the saved
 // shape of a chart; when it increases, upgrade older files in importChartData before they are sanitized.
@@ -32,6 +33,8 @@ export function useGameClock(clockPercent = 100) {
 }
 // Longitude reaches all the way round, so Scrambled Seas worlds as wide as the globe fit on a chart.
 export const WORLD_BOUNDS = Object.freeze({ minLat: -90, maxLat: 90, minLon: -180, maxLon: 180 });
+// The chart can be panned past its east and west edges as far as a recording can go (isRecordedCoordinate).
+export const VIEW_LON_LIMIT = 360;
 export const MIN_ZOOM = 1.5;
 // Close enough in for the smallest island to fill the chart.
 export const MAX_ZOOM = 100000;
@@ -76,9 +79,15 @@ export function createChart({ name = "Uncharted Sea", seed = "" } = {}) {
     notes: [],
     // Voyage Recorder notes deleted from this chart, by their id, so following or importing again leaves them out.
     dismissedNotes: [],
+    // Navigator fixes deleted from this chart, by navigatorFixKey, so following or importing again leaves them out.
+    dismissedFixes: [],
     // From Voyage Recorder: the latest session's game, world and mods, and every port arrival and departure.
     recording: null,
     visits: [],
+    // Virtual Crew navigator fixes recorded by Voyage Recorder: what the navigator reported, and how far off.
+    navigatorFixes: [],
+    // The day of the year the Climate winds layer shows; null follows the latest recorded day.
+    climateDay: null,
     // Optional: show recorded positions only as the player's instruments could find them (equipment.mjs).
     equipment: defaultEquipment(),
     // Other players' voyages imported to compare with this chart's track (voyages.mjs). Read-only.
@@ -101,7 +110,10 @@ const LAYER_DEFAULTS = Object.freeze({
   winds: true,
   grid: true, labels: true, boats: true, islands: true, track: true, trackLines: true, trackCoordinateViewer: true, trackVoyageRecorder: true,
   trackVoyageAutomaticLocations: true, trackVoyageManualLocations: true, trackWinds: true,
-  vanillaMap: false, importedMap: true, secretIslands: false, tradeWinds: false, expandedWinds: false
+  // Recorded wind by season, from the track key.
+  windWinter: true, windSpring: true, windSummer: true, windAutumn: true,
+  navigatorFixes: true,
+  vanillaMap: false, importedMap: true, secretIslands: false, tradeWinds: false, expandedWinds: false, climateWinds: false
 });
 
 function defaultLayers() {
@@ -149,6 +161,7 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "track") return trackLayerShown(chart, item, layers) && (!chart.equipment?.enabled || fullyKnown(chart, item));
   if (kind === "dr") return layers.deadReckoning;
   if (kind === "note") return layers.notes;
+  if (kind === "fix") return layers.track && layers.navigatorFixes;
   if (kind === "map-island") return layers.importedMap && (layers.secretIslands || !islandById(item.id)?.secret);
   return true;
 }
@@ -178,6 +191,7 @@ export function revealLayer(chart, kind, item) {
   if (kind === "measure") layers.measure = true;
   if (kind === "line") layers.measure = layers[`${item.color}Lines`] = true;
   if (kind === "dr") layers.deadReckoning = true;
+  if (kind === "fix") layers.track = layers.navigatorFixes = true;
   if (kind === "note") layers.notes = true;
   if (kind === "track") layers.track = layers[trackSourceLayer(item)] = true;
 }
@@ -250,7 +264,7 @@ export const APPEARANCE_IDS = Object.freeze(["system", "light", "dark"]);
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), checkForUpdates: true, skippedUpdate: "", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel() };
+  return { shortcuts: defaultShortcuts(), checkForUpdates: true, skippedUpdate: "", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
@@ -264,6 +278,8 @@ function sanitizeSettings(value) {
     // Before 0.9.0 the choices were 16, 32 and 64; 64 becomes the nearest, 32.
     searchPoints: SEARCH_POINT_CHOICES.includes(value?.searchPoints) ? value.searchPoints : value?.searchPoints === 64 ? 32 : DEFAULT_SEARCH_POINTS,
     clearReachedAreas: value?.clearReachedAreas !== false,
+    // Whose calendar seasons follow: Climate's, or Realistic Skies'.
+    seasonCalendar: SEASON_CALENDAR_IDS.includes(value?.seasonCalendar) ? value.seasonCalendar : "climate",
     // How big locations, encounters and notes are drawn unless one has its own size.
     iconSize: Object.hasOwn(ICON_SIZES, value?.iconSize) ? value.iconSize : "normal",
     shareViewSettings: value?.shareViewSettings === true,
@@ -274,7 +290,10 @@ function sanitizeSettings(value) {
     recorderKeys: sanitizeRecorderKeys(value?.recorderKeys),
     overlay: sanitizeOverlay(value?.overlay),
     routePanel: sanitizeRoutePanel(value?.routePanel),
-    trackKeyPanel: sanitizeTrackKeyPanel(value?.trackKeyPanel)
+    trackKeyPanel: sanitizeTrackKeyPanel(value?.trackKeyPanel),
+    climateWindsPanel: sanitizeClimateWindsPanel(value?.climateWindsPanel),
+    // Climate winds in ink shades instead of the usual wind-map colours.
+    climateWindsColourblind: value?.climateWindsColourblind === true
   };
 }
 
@@ -332,7 +351,7 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   base.updatedAt = validDate(value.updatedAt) || base.updatedAt;
   base.view = {
     lat: clampNumber(view.lat, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat, base.view.lat),
-    lon: clampNumber(view.lon, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon, base.view.lon),
+    lon: clampNumber(view.lon, -VIEW_LON_LIMIT, VIEW_LON_LIMIT, base.view.lon),
     zoom: clampNumber(view.zoom, MIN_ZOOM, MAX_ZOOM, base.view.zoom)
   };
   base.layers = Object.fromEntries(Object.entries(LAYER_DEFAULTS).map(([key, shown]) => [key, shown ? value.layers?.[key] !== false : value.layers?.[key] === true]));
@@ -350,6 +369,8 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   base.notes = arrayOf(value.notes, sanitizeNote);
   base.recording = sanitizeRecording(value.recording);
   base.visits = arrayOf(value.visits, sanitizeVisit);
+  base.navigatorFixes = arrayOf(value.navigatorFixes, sanitizeNavigatorFix);
+  base.climateDay = Number.isInteger(value.climateDay) && value.climateDay >= 0 && value.climateDay < 365 ? value.climateDay : null;
   base.equipment = sanitizeEquipment(value.equipment);
   base.comparisons = arrayOf(value.comparisons, sanitizeComparison).slice(0, MAX_COMPARISONS);
   base.compareStartId = cleanText(value.compareStartId, 120);
@@ -357,6 +378,7 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   const folderId = cleanText(value.folderId, 120);
   if (folderId) base.folderId = folderId;
   base.dismissedNotes = [...new Set(arrayOf(value.dismissedNotes, (id) => cleanText(id, 40) || null))].slice(-MAX_DISMISSED_NOTES);
+  base.dismissedFixes = [...new Set(arrayOf(value.dismissedFixes, (key) => cleanText(key, 120) || null))].slice(-MAX_DISMISSED_NOTES);
   // A chart keeps one measure line; a new measurement replaces it.
   base.measures = arrayOf(value.measures, sanitizeMeasure).slice(-1);
   base.winds = arrayOf(value.winds, sanitizeWind);
@@ -491,12 +513,12 @@ export function followAnchors(chart) {
 }
 
 // Every kind of item a selection can hold. A saved route owns its waypoints, which can also be selected alone.
-const ITEM_LISTS = { feature: "features", route: "route", measure: "measures", line: "segments", wind: "winds", search: "searches", track: "track", dr: "drPositions", note: "notes" };
+const ITEM_LISTS = { feature: "features", route: "route", measure: "measures", line: "segments", wind: "winds", search: "searches", track: "track", dr: "drPositions", note: "notes", fix: "navigatorFixes" };
 // An imported Scrambled Seas map's islands can be selected, noted and deleted, but never moved.
 export const ITEM_KINDS = Object.freeze([...Object.keys(ITEM_LISTS), "saved-route", "saved-point", "map-island"]);
 // Kinds that stay where they were worked out or imported: a DR position is where its course, speed and
 // time put it.
-const IMMOVABLE_KINDS = new Set(["map-island", "dr"]);
+const IMMOVABLE_KINDS = new Set(["map-island", "dr", "fix"]);
 
 export function chartItems(chart, kind) {
   if (kind === "saved-route") return chart.savedRoutes;
@@ -519,6 +541,8 @@ function pointRefs(chart, refs) {
 export function removeChartItems(chart, refs) {
   const idsOf = (kind) => new Set(refs.filter((ref) => ref.kind === kind).map((ref) => ref.id));
   const removedNotes = idsOf("note");
+  const removedFixes = idsOf("fix");
+  chart.dismissedFixes = [...new Set([...chart.dismissedFixes, ...chart.navigatorFixes.filter((fix) => removedFixes.has(fix.id)).map(navigatorFixKey)])].slice(-MAX_DISMISSED_NOTES);
   dismissNotes(chart, chart.notes.filter((note) => removedNotes.has(note.id) && note.recorderId).map((note) => note.recorderId));
   for (const [kind, key] of Object.entries(ITEM_LISTS)) {
     const ids = idsOf(kind);
@@ -1034,7 +1058,7 @@ export function createNote(values) {
 }
 
 function sanitizeNote(value) {
-  const point = sanitizePoint(value, "note");
+  const point = sanitizePoint(value, "note", isRecordedCoordinate);
   if (!point) return null;
   const recorderId = cleanText(value.recorderId, 40);
   const boat = cleanText(value.boat, 60);
@@ -1088,8 +1112,8 @@ export function newRecorderNotes(chart, recorded) {
   return notes;
 }
 
-function sanitizePoint(value, prefix) {
-  if (!value || !isFiniteCoordinate(value.lat, value.lon)) return null;
+function sanitizePoint(value, prefix, valid = isFiniteCoordinate) {
+  if (!value || !valid(value.lat, value.lon)) return null;
   return {
     id: cleanText(value.id, 120) || makeId(prefix),
     lat: Number(value.lat),
@@ -1122,7 +1146,7 @@ const TRACK_EVENTS = ["start", "stop", "sleep", "wake", "mark", "race-start", "r
 // blows toward, in degrees; day, time and wind are their display text. Positions from charts saved
 // before both were kept get t from their day and time text, and their wind labels corrected.
 function sanitizeTrackPoint(value, legacyWind = false) {
-  const point = sanitizePoint(value, "track");
+  const point = sanitizePoint(value, "track", isRecordedCoordinate);
   if (!point) return null;
   const day = cleanText(value.day, 30);
   const time = cleanText(value.time, 30);
@@ -1159,6 +1183,7 @@ function sanitizeTrackPoint(value, legacyWind = false) {
     // Real time (Unix seconds) and wind strength, from Voyage Recorder 0.2.0 on.
     ...(Number.isFinite(value.utc) && value.utc > 0 && { utc: Number(value.utc) }),
     ...(Number.isFinite(value.windKnots) && value.windKnots >= 0 && { windKnots: Number(value.windKnots) }),
+    ...(Number.isFinite(value.windSpeed) && value.windSpeed >= 0 && { windSpeed: Number(value.windSpeed) }),
     ...lockedFlag(value)
   };
 }
@@ -1185,7 +1210,8 @@ function sanitizeDrPosition(value) {
   // Positions from the 0.8.0 test build kept what they were worked out from in inputs.
   const worked = value.inputs ?? value;
   const from = value.from ?? { lat: worked.fromLat, lon: worked.fromLon, label: worked.from };
-  if (!isFiniteCoordinate(value.lat, value.lon) || !isFiniteCoordinate(from?.lat, from?.lon)) return null;
+  // Reckoned from a recorded position, which can be past the chart's edge.
+  if (!isRecordedCoordinate(value.lat, value.lon) || !isRecordedCoordinate(from?.lat, from?.lon)) return null;
   return {
     id: cleanText(value.id, 120) || makeId("dr"),
     lat: Number(value.lat),
@@ -1358,7 +1384,7 @@ export function parseCoordinateViewer(text) {
     if (parts.length < 2) continue;
     const lat = Number(parts[0]);
     const lon = Number(parts[1]);
-    if (!isFiniteCoordinate(lat, lon)) continue;
+    if (!isRecordedCoordinate(lat, lon)) continue;
     // Each position keeps its game time to the full precision written, and the wind as a bearing.
     let time = "";
     let wind = "";
@@ -1371,7 +1397,8 @@ export function parseCoordinateViewer(text) {
       windDeg = windFromMathAngle(Number(parts[3]));
       wind = compassPoint(windDeg);
     }
-    points.push({ id: makeId("track"), lat, lon, name: "", day, time, wind, t, windDeg });
+    // Recorded positions start locked, so a stray drag can't move where you really were.
+    points.push({ id: makeId("track"), lat, lon, name: "", day, time, wind, t, windDeg, locked: true });
   }
   if (!points.length) throw new Error("No valid Coordinate Viewer positions were found.");
   return points;
@@ -1405,6 +1432,9 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   let session = null;
   // Voyage Recorder's keys as last written, on a session line or a keys line.
   let keys = null;
+  // Climate's settings when a climate line changed them after the latest session line.
+  let climate = null;
+  let fixes = [];
   let newSession = carry.newSession === true;
   // null until a session line has been read.
   let game = typeof carry.game === "string" ? carry.game : null;
@@ -1441,11 +1471,19 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
           missions = [];
           notes = [];
           visits = [];
+          fixes = [];
         }
       }
       game = named;
       session = sanitizeRecording({ ...record, game: named });
       vanilla = session.world?.kind === "vanilla";
+      climate = null;
+    }
+    if (record?.type === "climate") {
+      const changed = sanitizeClimate(record.climate);
+      if (changed && session) session = { ...session, climate: changed };
+      else if (changed) climate = changed;
+      continue;
     }
     if ((record?.type === "session" || record?.type === "keys") && record.keys) keys = sanitizeRecorderKeys(record.keys) ?? keys;
     if (record?.type === "undo" && cleanText(record.id, 40)) {
@@ -1476,10 +1514,15 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
       }
       continue;
     }
+    if (record?.type === "fix") {
+      const fix = sanitizeNavigatorFix({ ...record, t, ...when });
+      if (fix) fixes.push(fix);
+      continue;
+    }
     if ((record?.type === "port" || record?.type === "depart") && cleanText(record.port, 100) && t !== null) {
       visits.push({ kind: record.type === "port" ? "arrive" : "depart", port: cleanText(record.port, 100), island: Number.isInteger(record.island) ? record.island : -1, t, ...(utc && { utc }) });
     }
-    if (record?.type === "note" && isFiniteCoordinate(record.lat, record.lon) && cleanText(record.id, 40)) {
+    if (record?.type === "note" && isRecordedCoordinate(record.lat, record.lon) && cleanText(record.id, 40)) {
       notes.push({
         ...when,
         t,
@@ -1527,11 +1570,13 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
       });
       continue;
     }
-    if (record?.type !== "position" || !isFiniteCoordinate(record.lat, record.lon)) continue;
+    if (record?.type !== "position" || !isRecordedCoordinate(record.lat, record.lon)) continue;
     // The file says where the wind comes from; the chart shows where it blows toward.
     const windDeg = Number.isFinite(record.windFrom) ? normalizeDegrees(record.windFrom + 180) : null;
     const point = sanitizeTrackPoint({
       id: makeId("track"),
+      // Recorded positions start locked, so a stray drag can't move where you really were.
+      locked: true,
       lat: record.lat,
       lon: record.lon,
       day,
@@ -1549,7 +1594,8 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
       markId: record.id,
       source: "voyage",
       utc,
-      windKnots: record.windKnots
+      windKnots: record.windKnots,
+      windSpeed: record.windSpeed
     });
     if (!point) continue;
     points.push(point);
@@ -1559,7 +1605,7 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   carry.newSession = newSession;
   carry.game = game;
   carry.vanilla = vanilla;
-  return { points, ports, landfalls, missions, notes, visits, session, keys, newGames, undone, stoppedAtNewGame };
+  return { points, ports, landfalls, missions, notes, visits, fixes, session, climate, keys, newGames, undone, stoppedAtNewGame };
 }
 
 // What a Voyage Recorder session line says about the game it records: which game, the world (vanilla or a
@@ -1572,11 +1618,64 @@ export function sanitizeRecording(value) {
   const plugins = Array.isArray(value.plugins) ? value.plugins.slice(0, 500).map((plugin) => ({
     guid: cleanText(plugin?.guid, 200), name: cleanText(plugin?.name, 200), version: cleanText(plugin?.version, 40)
   })).filter((plugin) => plugin.guid) : null;
+  const climate = sanitizeClimate(value.climate);
   return {
     game: cleanText(value.game, 40),
     ...(world && { world }),
-    ...(plugins && { plugins })
+    ...(plugins && { plugins }),
+    ...(climate && { climate })
   };
+}
+
+// Climate's wind settings as Voyage Recorder read them: a setting it couldn't read is left out.
+export function sanitizeClimate(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return {
+    version: cleanText(value.version, 40),
+    ...((value.yearLength === 92 || value.yearLength === 365) && { yearLength: value.yearLength }),
+    ...(typeof value.customWinds === "boolean" && { customWinds: value.customWinds }),
+    ...(Number.isInteger(value.maxWindSpeed) && value.maxWindSpeed > 0 && value.maxWindSpeed <= 200 && { maxWindSpeed: value.maxWindSpeed })
+  };
+}
+
+export const NAVIGATOR_TOOLS = Object.freeze({
+  quadrant: "Quadrant", "sun-compass": "Sun compass", chronometer: "Chronometer", chronocompass: "Chronocompass"
+});
+
+// A Virtual Crew navigator fix: the tool, the latitude and/or longitude it gave, and how far off either could be.
+function sanitizeNavigatorFix(value) {
+  if (!value || !Number.isFinite(value.t)) return null;
+  const lat = Number.isFinite(value.lat) && Math.abs(value.lat) <= 90 ? Number(value.lat) : null;
+  const lon = Number.isFinite(value.lon) && Math.abs(value.lon) <= 360 ? Number(value.lon) : null;
+  if (lat === null && lon === null) return null;
+  const tool = cleanText(value.tool, 40).toLowerCase();
+  return {
+    id: cleanText(value.id, 120) || `fix-${String(value.tool ?? "").slice(0, 20)}-${Number(value.t).toFixed(4)}`,
+    t: Number(value.t),
+    day: cleanText(value.day, 12),
+    time: cleanText(value.time, 12),
+    tool,
+    ...(lat !== null && { lat }),
+    ...(lon !== null && { lon }),
+    error: Number.isFinite(value.error) ? clampNumber(value.error, 0, 30, 0) : 0,
+    ...(cleanText(value.navigator, 60) && { navigator: cleanText(value.navigator, 60) }),
+    // The boat, course, speed and wind when it was taken, as on a recorded position.
+    ...(cleanText(value.boat, 60) && { boat: recordedBoatName(value.boat) }),
+    ...(Number.isFinite(value.course) && { course: normalizeDegrees(value.course) }),
+    ...(Number.isFinite(value.knots) && value.knots >= 0 && { knots: Number(value.knots) }),
+    ...(Number.isFinite(value.windFrom) && { windFrom: normalizeDegrees(value.windFrom) }),
+    ...(Number.isFinite(value.windKnots) && value.windKnots >= 0 && { windKnots: Number(value.windKnots) }),
+    ...(Number.isFinite(value.windSpeed) && value.windSpeed >= 0 && { windSpeed: Number(value.windSpeed) })
+  };
+}
+
+// Fixes have no id; one tool's reading at one game time is the same fix wherever it came from.
+export const navigatorFixKey = (fix) => `${fix.tool}|${fix.t.toFixed(4)}|${fix.lat ?? ""}|${fix.lon ?? ""}`;
+
+// Recorded fixes not already on the chart.
+export function newNavigatorFixes(chart, fixes) {
+  const known = new Set([...chart.navigatorFixes.map(navigatorFixKey), ...chart.dismissedFixes]);
+  return fixes.map(sanitizeNavigatorFix).filter((fix) => fix && !known.has(navigatorFixKey(fix)) && known.add(navigatorFixKey(fix)));
 }
 
 const WORLD_FIELDS = new Set(["kind", "seed", "islandSpread", "minArchipelagoSeparation", "minIslandSeparation", "lonMin", "lonMax", "latMin", "latMax", "borderExpander", "scrambler", "scrambledSeas", "layout"]);
@@ -1653,6 +1752,16 @@ function sanitizeRoutePanel(value) {
 // Where the track key panel sits over the chart, bottom left at first. Whether it shows is settings.trackKey.
 export function defaultTrackKeyPanel() {
   return { x: 0.02, y: 0.9 };
+}
+
+// The Climate winds panel starts at the top right, clear of the track key, and shows with its layer.
+export function defaultClimateWindsPanel() {
+  return { shown: true, x: 0.98, y: 0.02 };
+}
+
+function sanitizeClimateWindsPanel(value) {
+  const fallback = defaultClimateWindsPanel();
+  return { shown: value?.shown !== false, x: clampNumber(value?.x, 0, 1, fallback.x), y: clampNumber(value?.y, 0, 1, fallback.y) };
 }
 
 function sanitizeTrackKeyPanel(value) {
@@ -1819,6 +1928,24 @@ export function featuresToCsv(features) {
     feature.notes
   ]);
   return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
+// Where a recording can put you: up to a whole way round past the chart's east or west edge. With Border
+// Expander's free sailing you sail on past 180 degrees until you sleep and it moves you round to the other
+// side, so those positions are real and kept as recorded; the track draws them past the edge, and across it
+// to the other side, as one line.
+// A recorded wind's speed as the Windicators anemometer shows it: Voyage Recorder's windSpeed, which follows
+// Windicators' Knots Conversion setting, or for recordings before it, the game's own speed from windKnots.
+const KNOTS_PER_GAME_SPEED = 1.944;
+export function anemometerWind(point) {
+  if (Number.isFinite(point?.windSpeed)) return point.windSpeed;
+  return Number.isFinite(point?.windKnots) ? point.windKnots / KNOTS_PER_GAME_SPEED : null;
+}
+
+export function isRecordedCoordinate(lat, lon) {
+  return Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))
+    && Number(lat) >= WORLD_BOUNDS.minLat && Number(lat) <= WORLD_BOUNDS.maxLat
+    && Math.abs(Number(lon)) <= 360;
 }
 
 export function isFiniteCoordinate(lat, lon) {

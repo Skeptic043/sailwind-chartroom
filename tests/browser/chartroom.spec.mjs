@@ -348,6 +348,99 @@ test("the vanilla map draws under the chart with its secrets, and trade winds st
   expect((await chartroom.chart()).features).toHaveLength(0);
 });
 
+test("Climate winds show for the day chosen on their slider, and go back to the latest recorded day", async ({ chartroom, page }) => {
+  await chartroom.open();
+  const picture = () => page.locator("canvas").first().evaluate((canvas) => canvas.toDataURL());
+  await expect(page.locator("#climate-winds-panel")).toBeHidden();
+  await expect(page.locator("#show-climate-panel"), "its Winds button only shows with the layer").toBeHidden();
+  const empty = await picture();
+  await page.locator("#layer-climate-winds").evaluate((input) => input.click());
+  await expect(page.locator("#climate-winds-panel")).toBeVisible();
+  await expect(page.locator("#show-climate-panel")).toHaveAttribute("aria-pressed", "true");
+  // Like every panel over the chart, its top-bar button hides and shows it, and that's remembered.
+  await page.locator("#show-climate-panel").click();
+  await expect(page.locator("#climate-winds-panel")).toBeHidden();
+  await expect(page.locator("#show-climate-panel")).toHaveAttribute("aria-pressed", "false");
+  expect((await chartroom.saved()).settings.climateWindsPanel.shown).toBe(false);
+  await page.locator("#show-climate-panel").click();
+  await expect(page.locator("#climate-winds-panel")).toBeVisible();
+  await expect(page.locator("#climate-winds-strongest")).toHaveText("Strong");
+  // Colourblind colours redraw the arrows in ink, and the choice is kept.
+  const coloured = await picture();
+  await page.locator("#climate-winds-colourblind").check();
+  await expect.poll(picture).not.toBe(coloured);
+  expect((await chartroom.saved()).settings.climateWindsColourblind).toBe(true);
+  await page.locator("#climate-winds-colourblind").uncheck();
+  await expect.poll(picture).toBe(coloured);
+  // With nothing recorded it starts at day 0, the start of Climate's winter.
+  await expect(page.locator("#climate-winds-label")).toHaveText("Day 0 · Winter 1/23");
+  await expect(page.locator("#climate-winds-latest")).toBeDisabled();
+  const winter = await picture();
+  expect(winter).not.toBe(empty);
+  await page.locator("#climate-winds-day").fill("46");
+  await expect(page.locator("#climate-winds-label")).toHaveText("Day 46 · Summer 1/23");
+  expect(await picture(), "summer's winds differ from winter's").not.toBe(winter);
+  await expect.poll(async () => (await chartroom.chart()).climateDay).toBe(46);
+  await page.locator("#climate-winds-latest").click();
+  await expect(page.locator("#climate-winds-label")).toHaveText("Day 0 · Winter 1/23");
+  expect((await chartroom.chart()).climateDay).toBe(null);
+  await page.locator("#layer-climate-winds").evaluate((input) => input.click());
+  await expect(page.locator("#climate-winds-panel")).toBeHidden();
+  expect(await picture()).toBe(empty);
+});
+
+test("every slider's thumb reaches both ends of its track", async ({ chartroom, page }) => {
+  await chartroom.open();
+  // A slider with the padding or border text fields have is inset from its ends.
+  const insets = await page.locator('input[type="range"]').evaluateAll((sliders) => sliders.map((slider) => {
+    const style = getComputedStyle(slider);
+    return `${slider.id}: ${style.paddingLeft} ${style.paddingRight} ${style.borderLeftWidth} ${style.borderRightWidth}`;
+  }));
+  expect(insets.length).toBeGreaterThan(4);
+  for (const inset of insets) expect(inset).toMatch(/: 0px 0px 0px 0px$/);
+});
+
+test("a navigator fix is listed, selected by clicking its mark, and shows the reading as the navigator gave it", async ({ chartroom, page }) => {
+  const navigatorFixes = [{ id: "fix-1", t: 15.35, day: "0", time: "15:21", tool: "chronocompass", lat: 34, lon: 8, error: 1, navigator: "Leofric", windFrom: 200, windKnots: 12, locked: true }];
+  await chartroom.open(seaWith({ view: { lat: 34, lon: 8, zoom: 400 }, navigatorFixes }));
+  await expect(chartroom.items().filter({ hasText: "Chronocompass fix" })).toHaveCount(1);
+  const canvas = await chartroom.canvas.boundingBox();
+  await chartroom.clickChart(canvas.width / 2, canvas.height / 2);
+  await expect(page.locator("#fix-inspector")).toBeVisible();
+  await expect(page.locator("#fix-navigator")).toHaveText("Navigator fix · Leofric");
+  await expect(page.locator("#fix-reading")).toHaveText("34° 00′ N 8° 00′ E");
+  await expect(page.locator("#fix-error")).toContainText("1.13");
+  await expect(page.locator("#fix-cards")).toContainText("From 200");
+  await page.locator("#delete-fix").click();
+  await expect.poll(async () => (await chartroom.chart()).navigatorFixes.length).toBe(0);
+});
+
+test("panel buttons stay in view however narrow the side panel gets", async ({ chartroom, page }) => {
+  const track = [{ id: "t1", lat: 34, lon: 8, t: 100, day: "4", time: "04:00", windDeg: 30, windKnots: 20, windSpeed: 10.3, boat: "medi medium", course: 60, knots: 5.2, hull: 37, source: "voyage", locked: true }];
+  const navigatorFixes = [{ id: "fix-1", t: 101, day: "4", time: "05:00", tool: "chronocompass", lat: 34.5, lon: 8.5, error: 1, navigator: "Leofric" }];
+  await chartroom.open(seaWith({ view: { lat: 34.25, lon: 8.25, zoom: 400 }, track, navigatorFixes }));
+  // The narrowest the side panel can be dragged.
+  const narrow = (width) => page.evaluate((px) => document.body.style.setProperty("--left-panel-width", px), width);
+  const canvas = await chartroom.canvas.boundingBox();
+  const buttonsInView = (section) => page.locator(`${section} .heading-actions`).evaluate((actions) => {
+    const panel = actions.closest(".left-panel").getBoundingClientRect();
+    return [...actions.querySelectorAll("button")].every((button) => {
+      const box = button.getBoundingClientRect();
+      return box.width > 0 && box.left >= panel.left - 1 && box.right <= panel.right + 1;
+    });
+  });
+  // 0.25 degrees from the centre is 100 pixels at this zoom.
+  await chartroom.clickChart(canvas.width / 2 - 100, canvas.height / 2 + 100);
+  await expect(page.locator("#track-inspector")).toBeVisible();
+  await narrow("190px");
+  expect(await buttonsInView("#track-inspector"), "track position buttons").toBe(true);
+  await narrow("");
+  await chartroom.clickChart(canvas.width / 2 + 100, canvas.height / 2 - 100);
+  await expect(page.locator("#fix-inspector")).toBeVisible();
+  await narrow("190px");
+  expect(await buttonsInView("#fix-inspector"), "navigator fix buttons").toBe(true);
+});
+
 test("exports the active chart as JSON", async ({ chartroom, page }) => {
   await chartroom.open();
   await chartroom.press("l");
@@ -1033,6 +1126,8 @@ test("a Coordinate Viewer position can be selected, edited and deleted", async (
   });
   await chartroom.clickChart(spot.width / 2, spot.height / 2);
   await expect(page.locator("#track-inspector")).toBeVisible();
+  // Editing sits under Label and edit, folded away below the reading.
+  await page.locator("#track-edit summary").click();
   await page.locator("#track-name").fill("Noon fix");
   await page.locator("#track-name").press("Tab");
   expect((await chartroom.chart()).track.map((point) => point.name)).toContain("Noon fix");
@@ -1236,6 +1331,9 @@ test("a recorded position names the wind by where it comes from, as its arrow an
   await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
   await expect(page.locator("#hover-info")).toContainText("wind from S");
   await chartroom.clickChart(canvas.width / 2, canvas.height / 2);
+  // The reading names where the wind came from too.
+  await expect(page.locator("#track-cards")).toContainText("From S");
+  await page.locator("#track-edit summary").click();
   await expect(page.locator("label:has(#track-wind)")).toContainText("Wind from");
   await expect(page.locator("#track-wind")).toHaveValue("S");
   // Typing a direction means where the wind comes from, so the arrow turns to blow away from it.

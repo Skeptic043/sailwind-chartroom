@@ -80,6 +80,7 @@
           <label class="menu-check menu-check-sub-sub"><input id="layer-track-voyage-automatic" type="checkbox" checked><span>Automatic locations</span></label>
           <label class="menu-check menu-check-sub-sub"><input id="layer-track-voyage-manual" type="checkbox" checked><span>Manual locations</span></label>
           <label class="menu-check menu-check-sub"><input id="layer-track-winds" type="checkbox" checked><span>Wind direction</span></label>
+          <label class="menu-check menu-check-sub"><input id="layer-navigator-fixes" type="checkbox" checked><span>Navigator fixes</span></label>
           <label class="menu-check menu-check-sub"><input id="layer-track-key" type="checkbox"><span>Track key</span></label>
           <label class="menu-check"><input id="layer-key-overlay" type="checkbox"><span>Voyage Recorder hotkeys</span></label>
           <hr>
@@ -89,6 +90,7 @@
           <label class="menu-check menu-check-sub"><input id="layer-secrets" type="checkbox"><span>Secret islands</span></label>
           <label class="menu-check"><input id="layer-trade-winds" type="checkbox"><span>Trade winds</span></label>
           <label class="menu-check menu-check-sub"><input id="layer-expanded-winds" type="checkbox"><span>Border Expander winds</span></label>
+          <label class="menu-check"><input id="layer-climate-winds" type="checkbox"><span>Climate winds</span></label>
           <hr>
           <p class="menu-heading">Layout</p>
           <button id="fit-chart" type="button">Fit chart data</button>
@@ -144,6 +146,7 @@
         <button id="show-right-panel" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the Items panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14.5" y="5" width="6" height="14" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Items</span></button>
         <button id="show-route-panel" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the route panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4.5 18 11.5 7.5 19.5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.5" cy="18" r="2.2" fill="currentColor"/><circle cx="11.5" cy="7.5" r="2.2" fill="currentColor"/><circle cx="19.5" cy="15" r="2.2" fill="currentColor"/></svg><span>Route</span></button>
         <button id="show-track-key" class="panel-toggle" type="button" aria-pressed="false" title="Show or hide the track key"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3.5 8h4M3.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.6 1.8" stroke-linecap="round"/><path d="M10.5 8h10M10.5 16h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Key</span></button>
+        <button id="show-climate-panel" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the Climate winds panel" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3.5 9h11a3 3 0 1 0-3-3M3.5 15h14a3 3 0 1 1-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Winds</span></button>
         <button id="show-key-overlay" class="panel-toggle" type="button" aria-pressed="false" title="Show or hide Voyage Recorder's hotkeys"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h.5M7 14h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Hotkeys</span></button>
       </div>
       <span id="app-version" class="app-version"></span>
@@ -253,9 +256,17 @@
         <button id="publish-route-course" class="route-copy" type="button" title="Turns this route into a race on Chartroom Voyages.">Publish as race</button>
         <button id="copy-sailmaster" class="route-copy" type="button" title="Copies this route for SailMaster's autopilot. Paste it into SailMaster's route box.">Copy for SailMaster</button>
       </div>
+      <div id="climate-winds-panel" class="track-key climate-winds-panel" role="region" aria-label="Climate winds" hidden>
+        <div id="climate-winds-heading" class="key-overlay-heading" title="Drag to move"><strong>Climate winds</strong></div>
+        <label class="climate-winds-slider"><span id="climate-winds-label"></span><input id="climate-winds-day" type="range" min="0" max="91" step="1"></label>
+        <div class="climate-winds-key"><span>Light</span><span id="climate-winds-ramp" class="climate-winds-ramp" aria-hidden="true"></span><span id="climate-winds-strongest"></span></div>
+        <label class="climate-winds-colourblind"><input id="climate-winds-colourblind" type="checkbox"><span>Colourblind colours</span></label>
+        <button id="climate-winds-latest" type="button">Latest recorded day</button>
+      </div>
       <div id="track-key" class="track-key" role="region" aria-label="Track key" hidden>
         <div id="track-key-heading" class="key-overlay-heading" title="Drag to move"><strong>Track key</strong></div>
         <table><tbody id="track-key-rows"></tbody></table>
+        <div id="track-key-seasons" class="track-key-seasons" role="group" aria-label="Wind by season"></div>
       </div>
       <div id="key-overlay" class="key-overlay" aria-label="Keybinding reference" hidden>
         <div id="key-overlay-heading" class="key-overlay-heading" title="Drag to move"><strong>Voyage Recorder hotkeys</strong></div>
@@ -416,11 +427,22 @@
         <p class="fineprint">This island stays where the imported world put it.</p>
       </section>
 
+      <section id="fix-inspector" class="panel-section inspector" hidden>
+        <div class="section-heading">
+          <div><div id="fix-navigator" class="eyebrow">Navigator fix</div><h2 id="fix-title">Navigator fix</h2></div>
+          <div class="heading-actions"><button id="delete-fix" class="danger icon-button" type="button" title="Delete navigator fix" aria-label="Delete navigator fix">×</button></div>
+        </div>
+        <div class="reading-position"><strong id="fix-reading"></strong><small id="fix-error"></small></div>
+        <div id="fix-cards" class="reading-cards"></div>
+      </section>
       <section id="track-inspector" class="panel-section inspector" hidden>
         <div class="section-heading">
-          <div><div class="eyebrow">Recorded track</div><h2>Edit track position</h2></div>
+          <div><div class="eyebrow">Recorded track</div><h2 id="track-when">Track position</h2><span id="track-season" class="season-chip" hidden></span></div>
           <div class="heading-actions"><button class="icon-button lock-button" type="button" data-lock title="Lock in place" aria-label="Lock in place" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button id="delete-track" class="danger icon-button" type="button" title="Delete track position" aria-label="Delete track position">×</button></div>
         </div>
+        <div class="reading-position"><strong id="track-reading"></strong><small id="track-source"></small></div>
+        <div id="track-cards" class="reading-cards"></div>
+        <details id="track-edit" class="reading-edit"><summary>Label and edit</summary>
         <form id="track-form" class="stack-form">
           <label>Label <input id="track-name" maxlength="100" placeholder="Optional"></label>
           <div class="two-columns compact">
@@ -432,8 +454,8 @@
             <label>Time <input id="track-time" maxlength="30" placeholder="Optional"></label>
           </div>
           <label>Wind from <input id="track-wind" maxlength="30" placeholder="Optional"></label>
-          <p id="track-recorded" class="leg-detail" hidden></p>
         </form>
+        </details>
         <button id="track-join" type="button" hidden>Remove connection to previous position</button>
         <button id="track-compare-start" type="button" hidden>Count elapsed time from here</button>
         <div id="track-selection" hidden>
@@ -517,7 +539,7 @@
 
       <section class="panel-section locations-section">
         <div class="section-heading"><h2>Chart items</h2><span id="feature-count" class="count">0</span></div>
-        <div class="list-actions"><select id="item-filter" aria-label="Filter chart items"><option value="all">All chart items</option><option value="feature">Locations</option><option value="route">Waypoints</option><option value="saved-route">Saved routes</option><option value="search">Search areas</option><option value="measure">Measure line</option><option value="line">Kept lines</option><option value="wind">Wind</option><option value="dr">Dead reckoning</option><option value="note">Notes</option></select></div>
+        <div class="list-actions"><select id="item-filter" aria-label="Filter chart items"><option value="all">All chart items</option><option value="feature">Locations</option><option value="route">Waypoints</option><option value="saved-route">Saved routes</option><option value="search">Search areas</option><option value="measure">Measure line</option><option value="line">Kept lines</option><option value="wind">Wind</option><option value="dr">Dead reckoning</option><option value="note">Notes</option><option value="fix">Navigator fixes</option></select></div>
         <input id="feature-search" class="search" type="search" placeholder="Search chart items" aria-label="Search chart items">
         <div id="feature-list" class="feature-list"></div>
       </section>
@@ -726,6 +748,7 @@
       <label>Theme <select id="device-theme"></select></label>
       <label>Appearance <select id="device-appearance"></select></label>
       <label>Default icon size <select id="device-icon-size"></select></label>
+      <label>Seasons <select id="device-season-calendar"></select></label>
       <label class="switch-row"><span>Share View settings across charts</span><input id="device-share-view" type="checkbox"></label>
       <div class="dialog-actions"><button class="primary" type="submit">Close</button></div>
     </form>

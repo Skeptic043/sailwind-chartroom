@@ -1,6 +1,6 @@
 // Draws the chart canvas and moves its view. Tool previews are drawn by interaction.mjs through setOverlay().
 import { mapPalette, paperTile } from "./theme.mjs";
-import { MAX_ZOOM, MIN_ZOOM, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
+import { MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
 import { VANILLA_MAP, importedMapIslands } from "./scrambled-seas.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
@@ -12,8 +12,11 @@ import { formatGameTime } from "./gametime.mjs";
 import { drawLocationIcon } from "./icons.mjs";
 import { drawNotes, positionNotePopout } from "./notes.mjs";
 import { readingKnowledge } from "./equipment.mjs";
+import { FIX_ROUNDING_DEG, fixReading, fixShape } from "./fixes.mjs";
 import { drawComparisons } from "./compare.mjs";
 import { drawExportRange, drawHeatmap } from "./share.mjs";
+import { seasonAt, seasonColour } from "./seasons.mjs";
+import { CLIMATE_BOX, climateSettings, climateWind, strongestClimateWind } from "./climate-winds.mjs";
 import { boatRowAt, canvasSize, chartIsland, chartSearchIsland, featureBoats, centredArrowEnds, islandPixelSpan, projector, screenToWorld, symbolSize, updateCanvasSize, windArrowEnds, worldToScreen } from "./viewport.mjs";
 
 let visibleChartLabels = new Set();
@@ -135,9 +138,13 @@ export function drawChart() {
     // As faint as the vanilla map, so the arrows sit beneath the chart's own marks.
     context.save();
     context.globalAlpha = 0.55;
-    drawTradeWinds(width, height, palette, layers.expandedWinds);
+    // Climate replaces the game's trade winds inside its own area while its custom winds are on, so the game's
+    // arrows leave that area to Climate's whenever its winds are shown or the recording says they were on.
+    const climateArea = layers.climateWinds || chart.recording?.climate?.customWinds === true;
+    drawTradeWinds(width, height, palette, layers.expandedWinds, climateArea);
     context.restore();
   }
+  if (layers.climateWinds) drawClimateWinds(width, height, palette, chart);
   drawVanillaMap(width, height, palette, chart, layers);
   drawHeatmap(palette);
   drawLines(palette, chart, layers);
@@ -149,6 +156,7 @@ export function drawChart() {
   // Recorded positions sit above route lines, which often run along them.
   drawComparisons(palette);
   drawExportRange(palette);
+  if (layers.track && layers.navigatorFixes) drawNavigatorFixes(palette, chart, layers);
   const lastPosition = layers.track ? drawTrack(palette, chart, layers) : null;
   if (layers.deadReckoning) drawDrPositions(palette, chart, layers);
   drawFeatures(palette, chart, layers);
@@ -301,8 +309,9 @@ function drawTrack(palette, chart, layers) {
     const selected = isSelected("track", point.id);
     const knowledge = gated ? readingKnowledge(chart, point) : null;
     if (!selected && !visible(screen, knowledge?.rough ? roughRadiusPx + 4 : 12)) continue;
-    if (layers.trackWinds && Number.isFinite(point.windDeg) && (!knowledge || knowledge.windDir) && (!lastWind || Math.hypot(screen.x - lastWind.x, screen.y - lastWind.y) >= TRACK_WIND_SPACING_PX)) {
-      drawTrackWind(screen, point.windDeg, palette);
+    const windColour = layers.trackWinds && Number.isFinite(point.windDeg) && (!knowledge || knowledge.windDir) ? trackWindColour(chart, point, layers, palette) : null;
+    if (windColour && (!lastWind || Math.hypot(screen.x - lastWind.x, screen.y - lastWind.y) >= TRACK_WIND_SPACING_PX)) {
+      drawTrackWind(screen, point.windDeg, palette, windColour);
       lastWind = screen;
     }
     if (point.event?.startsWith("race-")) drawRaceFlag(screen, point.event, palette);
@@ -411,7 +420,8 @@ function drawPartialLines(palette, chart, layers) {
       context.stroke();
       context.restore();
       // Dot wind arrows intermittently along the line rather than at a single point so longitude stays hidden.
-      if (layers.trackWinds && Number.isFinite(point.windDeg) && knowledge.windDir && (lastLatWind === null || Math.abs(y - lastLatWind) >= TRACK_WIND_SPACING_PX)) {
+      const latWindColour = layers.trackWinds && Number.isFinite(point.windDeg) && knowledge.windDir ? trackWindColour(chart, point, layers, palette) : null;
+      if (latWindColour && (lastLatWind === null || Math.abs(y - lastLatWind) >= TRACK_WIND_SPACING_PX)) {
         lastLatWind = y;
         const startX = Math.max(28, x0 + 28);
         const endX = Math.min(width - 28, x1 - 28);
@@ -419,7 +429,7 @@ function drawPartialLines(palette, chart, layers) {
         context.save();
         context.globalAlpha = 0.72;
         for (let x = firstX; x <= endX; x += PARTIAL_WIND_STEP_PX) {
-          drawTrackWind({ x, y }, point.windDeg, palette);
+          drawTrackWind({ x, y }, point.windDeg, palette, latWindColour);
         }
         context.restore();
       }
@@ -440,7 +450,8 @@ function drawPartialLines(palette, chart, layers) {
       context.lineTo(x, y1);
       context.stroke();
       context.restore();
-      if (layers.trackWinds && Number.isFinite(point.windDeg) && knowledge.windDir && (lastLonWind === null || Math.abs(x - lastLonWind) >= TRACK_WIND_SPACING_PX)) {
+      const lonWindColour = layers.trackWinds && Number.isFinite(point.windDeg) && knowledge.windDir ? trackWindColour(chart, point, layers, palette) : null;
+      if (lonWindColour && (lastLonWind === null || Math.abs(x - lastLonWind) >= TRACK_WIND_SPACING_PX)) {
         lastLonWind = x;
         const startY = Math.max(28, y0 + 28);
         const endY = Math.min(height - 28, y1 - 28);
@@ -448,13 +459,81 @@ function drawPartialLines(palette, chart, layers) {
         context.save();
         context.globalAlpha = 0.72;
         for (let y = firstY; y <= endY; y += PARTIAL_WIND_STEP_PX) {
-          drawTrackWind({ x, y }, point.windDeg, palette);
+          drawTrackWind({ x, y }, point.windDeg, palette, lonWindColour);
         }
         context.restore();
       }
     }
   }
   context.restore();
+}
+
+// Virtual Crew navigator fixes, drawn as the reading the navigator gave (fixes.mjs): a mark for a chronocompass,
+// a short line of latitude for a quadrant or sun compass, a short meridian for a chronometer. How far the reading
+// could be off shows only while the fix is selected. Equipment readings never hide fixes: the navigator really did
+// tell the player. Each carries the wind when it was taken, as along the track.
+function drawNavigatorFixes(palette, chart, layers) {
+  const fixes = shownItems(chart, "fix", layers);
+  if (!fixes.length) return;
+  const { width, height } = canvas.getBoundingClientRect();
+  context.save();
+  context.lineCap = "round";
+  for (const fix of fixes) {
+    const shape = fixShape(chart, fix, width, height);
+    const selected = isSelected("fix", fix.id);
+    const colour = selected ? palette.select : palette.bearing;
+    if (selected) {
+      const { x0, y0, x1, y1 } = shape.box;
+      context.save();
+      context.globalAlpha = 0.1;
+      context.fillStyle = colour;
+      context.fillRect(x0, y0, x1 - x0, y1 - y0);
+      context.globalAlpha = 0.7;
+      context.strokeStyle = colour;
+      context.lineWidth = 1;
+      context.setLineDash([5, 4]);
+      context.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      context.restore();
+      // Say what the box is, inside its top edge.
+      const spread = Number((fix.error + FIX_ROUNDING_DEG).toFixed(2));
+      if (x1 - x0 > 120) labelText(`Could be anywhere in here (±${spread}°)`, Math.max(x0, 0) + 6, Math.max(y0, 0) + 4, palette, "left");
+    }
+    context.strokeStyle = colour;
+    context.fillStyle = colour;
+    if (shape.kind === "point") {
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(shape.x, shape.y, 7, 0, Math.PI * 2);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(shape.x - 4, shape.y); context.lineTo(shape.x + 4, shape.y);
+      context.moveTo(shape.x, shape.y - 4); context.lineTo(shape.x, shape.y + 4);
+      context.stroke();
+    } else {
+      context.save();
+      context.lineWidth = selected ? 2.6 : 2;
+      if (!shape.anchored) context.setLineDash([7, 6]);
+      context.globalAlpha = shape.anchored ? 1 : 0.7;
+      context.beginPath();
+      if (shape.kind === "lat") { context.moveTo(shape.x0, shape.y); context.lineTo(shape.x1, shape.y); }
+      else { context.moveTo(shape.x, shape.y0); context.lineTo(shape.x, shape.y1); }
+      context.stroke();
+      context.restore();
+    }
+    const knowsWind = Number.isFinite(fix.windFrom) && layers.trackWinds
+      && readingKnowledge(chart, { t: fix.t, lat: fix.lat ?? chart.view.lat, lon: fix.lon ?? chart.view.lon }).windDir;
+    const windColour = knowsWind ? trackWindColour(chart, fix, layers, palette) : null;
+    const labelAt = shape.kind === "point" ? { x: shape.x + 11, y: shape.y - 7 }
+      : shape.kind === "lat" ? { x: Math.max(shape.x0, 4) + 4, y: shape.y - 17 } : { x: shape.x + 6, y: Math.max(shape.y0, 4) + 2 };
+    if (windColour) drawTrackWind(shape.kind === "point" ? { x: shape.x, y: shape.y + 20 } : shape.kind === "lat" ? { x: (Math.max(shape.x0, 0) + Math.min(shape.x1, width)) / 2, y: shape.y + 14 } : { x: shape.x + 16, y: (Math.max(shape.y0, 0) + Math.min(shape.y1, height)) / 2 }, (fix.windFrom + 180) % 360, palette, windColour);
+    if (layers.labels || selected) labelText(fixLabel(fix), labelAt.x, labelAt.y, palette, "left");
+  }
+  context.restore();
+}
+
+// The tool and what it read, as the navigator reported it.
+export function fixLabel(fix) {
+  return `${NAVIGATOR_TOOLS[fix.tool] ?? "Navigator"} ${fixReading(fix)}`;
 }
 
 // The arrow at the last position, pointing along the last leg, with its label.
@@ -507,6 +586,106 @@ function drawRaceFlag(screen, event, palette) {
   context.strokeStyle = palette.paperB;
   context.lineWidth = 1;
   context.stroke();
+  context.restore();
+}
+
+const SEASON_LAYERS = Object.freeze({ winter: "windWinter", spring: "windSpring", summer: "windSummer", autumn: "windAutumn" });
+
+// The colour of a track position's recorded wind: its time of year, blended through the seasons on the calendar
+// chosen in Settings. Null when its season is hidden in the track key. A position without a game time keeps
+// the plain wind colour.
+export function trackWindColour(chart, point, layers, palette) {
+  if (!Number.isFinite(point.t)) return palette.wind;
+  const calendar = workspace.settings.seasonCalendar;
+  const climateYear = chart.recording?.climate?.yearLength;
+  const day = point.t / 24;
+  if (!layers[SEASON_LAYERS[seasonAt(day, calendar, climateYear).season]]) return null;
+  return seasonColour(day, palette.seasons, calendar, climateYear);
+}
+
+// The day of the year the Climate winds layer shows: the one chosen with its slider, or the latest recorded day.
+export function climateWindsDay(chart) {
+  const { yearLength } = climateSettings(chart);
+  if (Number.isInteger(chart.climateDay)) return chart.climateDay % yearLength;
+  const latest = chart.track.findLast((point) => Number.isFinite(point.t));
+  return latest ? Math.floor(latest.t / 24) % yearLength : 0;
+}
+
+const CLIMATE_WIND_SPACING_PX = 40;
+const CLIMATE_WIND_ARROW_PX = 26;
+
+const insideClimateBox = (lat, lon) => lat >= CLIMATE_BOX.minLat && lat <= CLIMATE_BOX.maxLat && lon >= CLIMATE_BOX.minLon && lon <= CLIMATE_BOX.maxLon;
+
+// The usual wind-map colours, calm blue through green and yellow to strong red, as in Climate's own video.
+export const CLIMATE_WIND_COLOURS = Object.freeze(["#3b6fd8", "#22a7c9", "#36b36a", "#d9c23a", "#e8862f", "#d23a2a"]);
+
+// How a Climate wind of a given strength, 0 to 1 of the year's strongest, is drawn: one scale all year, so
+// summer's lighter winds look lighter than winter's. Normally in the wind-map colours; with the panel's
+// Colourblind colours ticked, in the chart's ink instead, faint and fine when light and dark and bold when strong,
+// which never depends on telling hues apart. The panel's key uses the same.
+export function climateWindStyle(strength, colourblind, palette) {
+  if (colourblind) return { colour: palette.ink, alpha: 0.25 + 0.75 * strength, width: 1 + 1.6 * strength };
+  return { colour: rampColour(CLIMATE_WIND_COLOURS, strength), alpha: 0.95, width: 1.4 + 0.8 * strength };
+}
+
+function rampColour(stops, amount) {
+  const position = Math.min(1, Math.max(0, amount)) * (stops.length - 1);
+  const index = Math.min(stops.length - 2, Math.floor(position));
+  const from = parseInt(stops[index].slice(1), 16);
+  const to = parseInt(stops[index + 1].slice(1), 16);
+  const share = position - index;
+  const part = (shift) => Math.round(((from >> shift) & 255) + (((to >> shift) & 255) - ((from >> shift) & 255)) * share);
+  return `rgb(${part(16)}, ${part(8)}, ${part(0)})`;
+}
+
+// Climate's seasonal winds on the chosen day, on its own whole-degree grid. Stronger winds draw longer, and every
+// arrow keeps a clear head so even a light wind's direction reads.
+function drawClimateWinds(width, height, palette, chart) {
+  const settings = climateSettings(chart);
+  const day = climateWindsDay(chart);
+  const strongest = strongestClimateWind(settings) || 1;
+  const zoom = activeChart().view.zoom;
+  const step = [1, 2, 5].find((degrees) => degrees * zoom >= CLIMATE_WIND_SPACING_PX) ?? 10;
+  const longest = Math.min(CLIMATE_WIND_ARROW_PX, step * zoom * 0.8);
+  const colourblind = workspace.settings.climateWindsColourblind === true;
+  context.save();
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  for (let lat = Math.ceil(CLIMATE_BOX.minLat / step) * step; lat <= CLIMATE_BOX.maxLat; lat += step) {
+    for (let lon = Math.ceil(CLIMATE_BOX.minLon / step) * step; lon <= CLIMATE_BOX.maxLon; lon += step) {
+      const wind = climateWind(lat, lon, day, settings);
+      const speed = wind ? Math.hypot(wind.east, wind.north) : 0;
+      if (speed < 1e-6) continue;
+      const centre = worldToScreen({ lat, lon });
+      if (centre.x < -longest || centre.y < -longest || centre.x > width + longest || centre.y > height + longest) continue;
+      const strength = Math.min(1, speed / strongest);
+      const { colour, alpha, width: lineWidth } = climateWindStyle(strength, colourblind, palette);
+      const length = longest * (0.35 + 0.65 * strength);
+      const half = length / 2;
+      const head = Math.min(6 + 2 * strength, length * 0.7);
+      context.save();
+      context.globalAlpha = alpha;
+      context.lineWidth = lineWidth;
+      context.strokeStyle = colour;
+      context.fillStyle = colour;
+      context.translate(centre.x, centre.y);
+      context.rotate(Math.atan2(-wind.north, wind.east));
+      if (length > head) {
+        context.beginPath();
+        context.moveTo(-half, 0);
+        context.lineTo(half - head * 0.6, 0);
+        context.stroke();
+      }
+      context.beginPath();
+      context.moveTo(half, 0);
+      context.lineTo(half - head, -head * 0.6);
+      context.lineTo(half - head * 0.75, 0);
+      context.lineTo(half - head, head * 0.6);
+      context.closePath();
+      context.fill();
+      context.restore();
+    }
+  }
   context.restore();
 }
 
@@ -901,7 +1080,7 @@ function drawVanillaMap(width, height, palette, chart, layers) {
 const TRADE_WIND_SPACING_PX = 56;
 const TRADE_WIND_ARROW_PX = 22;
 
-function drawTradeWinds(width, height, palette, borderExpander) {
+function drawTradeWinds(width, height, palette, borderExpander, skipClimateArea = false) {
   // One arrow per degree close in; further out the arrows thin to keep their spacing on screen.
   const step = [1, 2, 5, 10, 20].find((degrees) => degrees * activeChart().view.zoom >= TRADE_WIND_SPACING_PX) ?? 30;
   const northwest = screenToWorld(0, 0);
@@ -916,6 +1095,7 @@ function drawTradeWinds(width, height, palette, borderExpander) {
   context.lineWidth = 1.5;
   for (let lon = first(northwest.lon); lon <= southeast.lon; lon += step) {
     for (const lat of rows) {
+      if (skipClimateArea && insideClimateBox(lat, lon)) continue;
       const wind = tradeWindAt(lat, lon, borderExpander);
       if (!wind) continue;
       context.strokeStyle = colours[wind.zone];
@@ -1149,10 +1329,10 @@ function selectionHalo(screen, palette) {
 
 const LABEL_FONT = "600 11.5px ui-sans-serif, system-ui";
 
-function labelText(text, x, y, palette) {
+function labelText(text, x, y, palette, align = "center") {
   context.save();
   context.font = LABEL_FONT;
-  context.textAlign = "center";
+  context.textAlign = align;
   context.textBaseline = "top";
   context.lineWidth = 3;
   context.strokeStyle = palette.paperB;

@@ -40,6 +40,15 @@ public sealed class SettingsRulesTests
     }
 
     [Fact]
+    public void ReadsTheSeasonCalendarAndItsChoices()
+    {
+        var settings = AppSettings.Parse(JsonDocument.Parse("""{"tools":[{"mode":"select","label":"Select","key":"v"}],"seasonCalendar":"realistic-skies","seasonCalendars":[{"id":"climate","label":"Climate"},{"id":"realistic-skies","label":"Realistic Skies"}]}""").RootElement)!;
+        Assert.Equal("realistic-skies", settings.SeasonCalendar);
+        Assert.Equal(["climate", "realistic-skies"], settings.SeasonCalendars.Select(choice => choice.Id));
+        Assert.Equal("climate", AppSettings.Parse(JsonDocument.Parse("""{"tools":[{"mode":"select","label":"Select","key":"v"}]}""").RootElement)!.SeasonCalendar);
+    }
+
+    [Fact]
     public void TitleBarMessagesNeedAYesOrNo()
     {
         Assert.False(Assert.IsType<HostMessage.SetAppearance>(HostMessage.Parse("""{"type":"set-appearance","dark":false}""")).Dark);

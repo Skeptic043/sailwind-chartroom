@@ -77,7 +77,8 @@ internal sealed partial class MainForm : Form
                 interfaceSize = applied.InterfaceSize,
                 theme = applied.Theme,
                 appearance = applied.Appearance,
-                iconSize = applied.IconSize
+                iconSize = applied.IconSize,
+                seasonCalendar = applied.SeasonCalendar
             }
         }));
         openSettings = settings;

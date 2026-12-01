@@ -110,6 +110,18 @@ export function resetHistory() {
   updateUndoButtons();
 }
 
+// Shows or hides a View layer: for every chart while View settings are shared (except the per-chart vanilla
+// map), otherwise for this chart. Not an edit, so it stays out of undo.
+export function setViewLayer(key, shown) {
+  if (workspace.settings.shareViewSettings && key !== "vanillaMap") {
+    workspace.settings.sharedViewLayers[key] = shown;
+    persist();
+    views.everything();
+  } else {
+    commit((chart) => { chart.layers[key] = shown; }, { history: false });
+  }
+}
+
 export function commit(mutator, { history = true, render = true } = {}) {
   if (history) pushUndo();
   try {

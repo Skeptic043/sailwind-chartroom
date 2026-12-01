@@ -8,7 +8,7 @@ import { elements, showToast } from "./dom.mjs";
 import { historyCopies, host, onPersist, persist, resetHistory, settleAfterOutsideChange, workspace } from "./state.mjs";
 
 const QUEUE_KEY = "sailwind-chartroom:device-unsent";
-const LISTS = { features: "location", savedRoutes: "saved route", track: "track position", measures: "measurement", winds: "wind", searches: "search area", segments: "line", drPositions: "dead reckoning position", notes: "note", comparisons: "compared voyage" };
+const LISTS = { features: "location", savedRoutes: "saved route", track: "track position", measures: "measurement", winds: "wind", searches: "search area", segments: "line", drPositions: "dead reckoning position", notes: "note", comparisons: "compared voyage", navigatorFixes: "navigator fix" };
 
 let shadow = null;
 let unsent = [];

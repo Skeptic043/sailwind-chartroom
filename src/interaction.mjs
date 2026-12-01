@@ -1,5 +1,6 @@
 // Tool modes and pointer handling on the chart canvas, including the previews tools draw while active.
-import { COMPASS_STEP_DEG, ITEM_KINDS, MAX_RANGE_NM, MAX_ZOOM, MIN_ZOOM, WORLD_BOUNDS, bearingDegrees, chartItemFocusPoint, createFeature, createMeasure, createRoutePoint, createSearch, createWind, distanceNm, formatCoordinate, isEncounter, isLocked, itemForRef, searchExtent, searchesAnsweredBy, shownItems, trackWindText, translateChartItems } from "./model.mjs";
+import { COMPASS_STEP_DEG, ITEM_KINDS, anemometerWind, MAX_RANGE_NM, MAX_ZOOM, MIN_ZOOM, VIEW_LON_LIMIT, WORLD_BOUNDS, bearingDegrees, chartItemFocusPoint, createFeature, createMeasure, createRoutePoint, createSearch, createWind, distanceNm, formatCoordinate, isEncounter, isLocked, itemForRef, searchExtent, searchesAnsweredBy, shownItems, trackWindText, translateChartItems } from "./model.mjs";
+import { fixFocus } from "./fixes.mjs";
 import { readingKnowledge } from "./equipment.mjs";
 import { assignedIsland, islandById, searchIsland } from "./islands.mjs";
 import { assignedBoats, drawBoatSilhouette } from "./boats.mjs";
@@ -297,7 +298,7 @@ function stepEdgePan(now) {
     const pixels = speed * elapsed / 1000;
     const view = activeChart().view;
     const before = { lat: view.lat, lon: view.lon };
-    view.lon = clamp(view.lon + current.direction.x * pixels / view.zoom, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon);
+    view.lon = clamp(view.lon + current.direction.x * pixels / view.zoom, -VIEW_LON_LIMIT, VIEW_LON_LIMIT);
     view.lat = clamp(view.lat - current.direction.y * pixels / view.zoom, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat);
     current.moved ||= before.lat !== view.lat || before.lon !== view.lon;
     hoverWorld = screenToWorld(current.screen.x, current.screen.y);
@@ -460,8 +461,8 @@ export function movePointer(event) {
     const windDirText = knowledge.windDir
       ? (Number.isFinite(trackPoint.windDeg) ? `wind from ${trackWindText(trackPoint)}` : trackPoint.wind && `wind ${trackPoint.wind}`)
       : "";
-    const windSpeedText = knowledge.windSpeed && Number.isFinite(trackPoint.windKnots)
-      ? `${trackPoint.windKnots.toFixed(1)} kn`
+    const windSpeedText = knowledge.windSpeed && anemometerWind(trackPoint) !== null
+      ? `speed ${anemometerWind(trackPoint).toFixed(1)}`
       : "";
     const windText = windDirText && windSpeedText ? `${windDirText} (${windSpeedText})` : windDirText || (windSpeedText ? `wind ${windSpeedText}` : "");
     elements["hover-info"].textContent = [trackPoint.day && `Day ${trackPoint.day}`, trackPoint.time, windText].filter(Boolean).join(" · ") || "Track position";
@@ -475,7 +476,7 @@ export function movePointer(event) {
   if (pointerState.type === "pan") {
     const dx = screen.x - pointerState.start.x;
     const dy = screen.y - pointerState.start.y;
-    activeChart().view.lon = clamp(pointerState.original.lon - dx / activeChart().view.zoom, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon);
+    activeChart().view.lon = clamp(pointerState.original.lon - dx / activeChart().view.zoom, -VIEW_LON_LIMIT, VIEW_LON_LIMIT);
     activeChart().view.lat = clamp(pointerState.original.lat + dy / activeChart().view.zoom, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat);
     scheduleDraw();
   } else if (pointerState.type === "area") {
@@ -613,7 +614,7 @@ function selectMarquee(start, end) {
   const layers = viewLayers(chart);
   for (const kind of ITEM_KINDS.filter((candidate) => candidate !== "saved-route")) {
     for (const item of shownItems(chart, kind, layers)) {
-      const point = worldToScreen(chartItemFocusPoint(kind, item));
+      const point = worldToScreen(kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item));
       if (point.x < left || point.x > right || point.y < top || point.y > bottom) continue;
       selectedKeys.add(selectionKey(kind, item.id));
       last = { kind, id: item.id };
@@ -678,7 +679,7 @@ export function zoomAt(event) {
 // Moves the view by a screen distance, as dragging the chart does. A pinch uses this and zoomAround (touch.mjs).
 export function panBy(dx, dy) {
   const view = activeChart().view;
-  view.lon = clamp(view.lon - dx / view.zoom, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon);
+  view.lon = clamp(view.lon - dx / view.zoom, -VIEW_LON_LIMIT, VIEW_LON_LIMIT);
   view.lat = clamp(view.lat + dy / view.zoom, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat);
 }
 
@@ -687,6 +688,6 @@ export function zoomAround(screen, factor) {
   const before = screenToWorld(screen.x, screen.y);
   activeChart().view.zoom = clamp(activeChart().view.zoom * factor, MIN_ZOOM, MAX_ZOOM);
   const after = screenToWorld(screen.x, screen.y);
-  activeChart().view.lon = clamp(activeChart().view.lon + before.lon - after.lon, WORLD_BOUNDS.minLon, WORLD_BOUNDS.maxLon);
+  activeChart().view.lon = clamp(activeChart().view.lon + before.lon - after.lon, -VIEW_LON_LIMIT, VIEW_LON_LIMIT);
   activeChart().view.lat = clamp(activeChart().view.lat + before.lat - after.lat, WORLD_BOUNDS.minLat, WORLD_BOUNDS.maxLat);
 }

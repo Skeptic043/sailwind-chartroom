@@ -3,7 +3,7 @@ import { MAX_CLOCK_PERCENT, MIN_CLOCK_PERCENT, archiveActiveRoute, createLine, s
 import { connectHost } from "./host.mjs";
 import { clamp } from "./format.mjs";
 import { canvas, elements, showToast } from "./dom.mjs";
-import { activeChart, changeOutsideHistory, clearSelection, commit, initState, input, persist, redo, replaceSelectionState, resetHistory, revealLayer, selectItem, selectedItem, selection, setSaveStatus, undo, workspace } from "./state.mjs";
+import { activeChart, changeOutsideHistory, clearSelection, commit, initState, input, persist, redo, replaceSelectionState, resetHistory, revealLayer, selectItem, selectedItem, selection, setSaveStatus, setViewLayer, undo, workspace } from "./state.mjs";
 import { eventPoint, screenToWorld } from "./viewport.mjs";
 import { drawChart, fitData, resizeCanvas, setOverlay } from "./render.mjs";
 import { findHit } from "./hits.mjs";
@@ -30,6 +30,7 @@ import { initManageCharts } from "./manage-charts.mjs";
 import { initCompare } from "./compare.mjs";
 import { initShare } from "./share.mjs";
 import { initTrackKey } from "./track-key.mjs";
+import { initClimatePanel } from "./climate-panel.mjs";
 import "./menus.mjs";
 
 const host = await connectHost();
@@ -131,15 +132,7 @@ for (const id of ["route-clock", "dr-clock"]) {
 
 // Layers
 for (const [elementId, key] of LAYER_CONTROLS) {
-  elements[elementId].addEventListener("change", ({ target: { checked } }) => {
-    if (workspace.settings.shareViewSettings && key !== "vanillaMap") {
-      workspace.settings.sharedViewLayers[key] = checked;
-      persist();
-      renderEverything();
-    } else {
-      commit((chart) => { chart.layers[key] = checked; }, { history: false });
-    }
-  });
+  elements[elementId].addEventListener("change", ({ target: { checked } }) => setViewLayer(key, checked));
 }
 
 // Inspectors
@@ -165,6 +158,7 @@ elements["dr-label"].addEventListener("change", (event) => {
   if (position) commit(() => { position.label = event.target.value.trim(); });
 });
 elements["delete-dr"].addEventListener("click", deleteSelected);
+elements["delete-fix"].addEventListener("click", deleteSelected);
 elements["dr-reckon-from"].addEventListener("click", () => {
   const position = selection?.kind === "dr" ? selectedItem() : null;
   if (!position) return;
@@ -275,7 +269,8 @@ elements["paste-form"].addEventListener("submit", (event) => {
   });
 });
 elements["clear-track"].addEventListener("click", () => {
-  commit((chart) => { chart.track = []; });
+  // The navigator's fixes go with the track they were taken on.
+  commit((chart) => { chart.track = []; chart.navigatorFixes = []; });
   showToast("Track cleared. Undo brings it back.");
 });
 elements["import-json"].addEventListener("click", () => {
@@ -406,6 +401,7 @@ initManageCharts();
 initCompare({ draw: drawChart, renderAll: renderEverything });
 initShare({ draw: drawChart, renderAll: renderEverything });
 initTrackKey();
+initClimatePanel();
 renderEverything();
 resizeCanvas();
 initSettings();

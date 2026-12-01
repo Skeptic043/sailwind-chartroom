@@ -18,6 +18,9 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
     /// <summary>The default icon size for locations, encounters and notes, and the sizes the page offers.</summary>
     internal string IconSize { get; init; } = "normal";
     internal IReadOnlyList<SettingChoice> IconSizes { get; init; } = [];
+    /// <summary>Whose calendar seasons follow, Climate's or Realistic Skies', and the calendars the page offers.</summary>
+    internal string SeasonCalendar { get; init; } = "climate";
+    internal IReadOnlyList<SettingChoice> SeasonCalendars { get; init; } = [];
     internal bool Dark { get; init; } = true;
     internal bool ShareViewSettings { get; init; }
 
@@ -49,6 +52,8 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
             Appearances = Choices(value, "appearances"),
             IconSize = Text(value, "iconSize") ?? "normal",
             IconSizes = Choices(value, "iconSizes"),
+            SeasonCalendar = Text(value, "seasonCalendar") ?? "climate",
+            SeasonCalendars = Choices(value, "seasonCalendars"),
             Dark = !value.TryGetProperty("dark", out var dark) || dark.ValueKind != JsonValueKind.False,
             ShareViewSettings = value.TryGetProperty("shareViewSettings", out var shareView) && shareView.ValueKind == JsonValueKind.True,
             ClearReachedAreas = !value.TryGetProperty("clearReachedAreas", out var clear) || clear.ValueKind != JsonValueKind.False

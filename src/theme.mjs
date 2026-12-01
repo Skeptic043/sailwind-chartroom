@@ -71,6 +71,8 @@ function readPalette(style) {
     faded: value("faded"), route: value("route"), track: value("track"), night: value("night"), bearing: value("bearing"),
     // The interface's wind colour, as on the Add wind tool, for the wind recorded along the track.
     wind: style.getPropertyValue("--wind").trim(),
+    // Recorded wind by season, blended through the year (seasons.mjs).
+    seasons: Object.freeze({ winter: value("season-winter"), spring: value("season-spring"), summer: value("season-summer"), autumn: value("season-autumn") }),
     searchRgb: value("search-rgb"), accent: value("accent"), select: value("select"), areaFill: value("area-fill"),
     boat: value("boat"), boatFill: value("boat-fill"), boatSail: value("boat-sail"),
     boatSelected: value("boat-selected"), boatSelectedFill: value("boat-selected-fill"), boatSelectedSail: value("boat-selected-sail"),

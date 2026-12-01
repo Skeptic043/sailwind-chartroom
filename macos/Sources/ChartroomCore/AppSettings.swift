@@ -33,6 +33,9 @@ public struct AppSettings: Equatable {
     /// The default icon size for locations, encounters and notes, and the sizes the page offers.
     public var iconSize = "normal"
     public var iconSizes: [SettingChoice] = []
+    /// Whose calendar seasons follow, Climate's or Realistic Skies', and the calendars the page offers.
+    public var seasonCalendar = "climate"
+    public var seasonCalendars: [SettingChoice] = []
     public var dark = true
     public var shareViewSettings = false
     /// Whether a port reached with Voyage Recorder clears its search areas and rough areas.
@@ -68,6 +71,8 @@ public struct AppSettings: Equatable {
         settings.appearances = choices(object["appearances"])
         settings.iconSize = object["iconSize"] as? String ?? "normal"
         settings.iconSizes = choices(object["iconSizes"])
+        settings.seasonCalendar = object["seasonCalendar"] as? String ?? "climate"
+        settings.seasonCalendars = choices(object["seasonCalendars"])
         settings.dark = JSONValue.bool(object["dark"]) != false
         settings.shareViewSettings = JSONValue.bool(object["shareViewSettings"]) == true
         settings.clearReachedAreas = JSONValue.bool(object["clearReachedAreas"]) != false

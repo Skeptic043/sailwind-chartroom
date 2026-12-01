@@ -111,9 +111,16 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(settings?.appearances.map(\.label), ["Match macOS"])
     }
 
+    func testReadsTheSeasonCalendarAndItsChoices() {
+        let settings = parse(#"{"tools":[{"mode":"select","label":"Select","key":"v"}],"seasonCalendar":"realistic-skies","seasonCalendars":[{"id":"climate","label":"Climate"},{"id":"realistic-skies","label":"Realistic Skies"}]}"#)
+        XCTAssertEqual(settings?.seasonCalendar, "realistic-skies")
+        XCTAssertEqual(settings?.seasonCalendars.map(\.id), ["climate", "realistic-skies"])
+    }
+
     func testUnknownInterfaceSizesUseTheDefault() {
         let settings = parse(#"{"tools":[{"mode":"select","label":"Select","key":"v"}],"interfaceSize":137}"#)
         XCTAssertEqual(settings?.interfaceSize, 0)
+        XCTAssertEqual(settings?.seasonCalendar, "climate")
         XCTAssertEqual(settings?.checkForUpdates, true)
         XCTAssertEqual(settings?.clearReachedAreas, true)
         XCTAssertEqual(settings?.shareViewSettings, false)

@@ -52,6 +52,33 @@ export function makeFloating(box, handle, position) {
   window.addEventListener("resize", () => placeFloating(box, position()));
 }
 
+// Every panel over the chart follows the same rules. A top-bar button shows and hides it and is pressed while
+// it's shown; its heading drags it; whether it's shown and where it sits are kept in settings. A panel can be
+// unavailable when it has nothing to show (the route panel without a route, Climate winds with their layer off);
+// it then stays hidden, and a panel that belongs to a layer hides its button too. Renderers call showPanel.
+export function registerPanel({ box, handle, button, position, render, isShown = () => position().shown !== false,
+  setShown = (shown) => { position().shown = shown; }, available = () => true, buttonOnlyWhenAvailable = false }) {
+  makeFloating(box, handle, position);
+  const panel = { box, button, position, isShown, setShown, available, buttonOnlyWhenAvailable };
+  panel.toggle = (shown = !isShown()) => {
+    setShown(shown);
+    persist();
+    render();
+  };
+  button.addEventListener("click", () => panel.toggle());
+  return panel;
+}
+
+// Shows or hides a registered panel by the shared rules, and says whether it's showing.
+export function showPanel(panel, available = panel.available()) {
+  const shown = panel.isShown();
+  panel.button.setAttribute("aria-pressed", String(shown));
+  if (panel.buttonOnlyWhenAvailable) panel.button.hidden = !available;
+  panel.box.hidden = !shown || !available;
+  placeFloating(panel.box, panel.position());
+  return !panel.box.hidden;
+}
+
 // A sidebar changes the chart's width without resizing the window, so panels are placed again the same way.
 export function placeFloatingPanels() {
   for (const { box, position } of floatingPanels) placeFloating(box, position());
@@ -65,23 +92,15 @@ export function placeFloating(box, { x, y }) {
 }
 
 // renderRoute redraws the route panel, which the panels module fills in; this module only moves it.
-export function initOverlay({ renderRoute }) {
-  elements["layer-key-overlay"].addEventListener("change", (event) => setShown(event.target.checked));
-  elements["show-key-overlay"].addEventListener("click", () => setShown(!workspace.settings.overlay.shown));
-  makeFloating(elements["key-overlay"], elements["key-overlay-heading"], () => workspace.settings.overlay);
-  makeFloating(elements["route-summary"], elements["route-summary-heading"], () => workspace.settings.routePanel);
-  elements["show-route-panel"].addEventListener("click", () => {
-    const panel = workspace.settings.routePanel;
-    panel.shown = !panel.shown;
-    persist();
-    renderRoute();
-  });
-}
+let hotkeysPanel = null;
+export let routePanel = null;
 
-function setShown(shown) {
-  workspace.settings.overlay.shown = shown;
-  persist();
-  renderOverlay();
+export function initOverlay({ renderRoute }) {
+  hotkeysPanel = registerPanel({ box: elements["key-overlay"], handle: elements["key-overlay-heading"], button: elements["show-key-overlay"],
+    position: () => workspace.settings.overlay, render: renderOverlay });
+  elements["layer-key-overlay"].addEventListener("change", (event) => hotkeysPanel.toggle(event.target.checked));
+  routePanel = registerPanel({ box: elements["route-summary"], handle: elements["route-summary-heading"], button: elements["show-route-panel"],
+    position: () => workspace.settings.routePanel, render: renderRoute });
 }
 
 function clamp01(value) {
@@ -89,11 +108,8 @@ function clamp01(value) {
 }
 
 export function renderOverlay() {
-  const { shown } = workspace.settings.overlay;
-  elements["layer-key-overlay"].checked = shown;
-  elements["show-key-overlay"].setAttribute("aria-pressed", String(shown));
-  elements["key-overlay"].hidden = !shown;
-  if (!shown) return;
+  elements["layer-key-overlay"].checked = hotkeysPanel.isShown();
+  if (!showPanel(hotkeysPanel)) return;
   const keys = workspace.settings.recorderKeys;
   elements["key-overlay-rows"].replaceChildren(...RECORDER_ROWS.map(({ name, action, fallback }) => {
     const row = document.createElement("tr");

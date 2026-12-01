@@ -62,3 +62,13 @@ export function isNightTime(time) {
   const hours = Number(match[1]) + Number(match[2]) / 60;
   return hours < 8 || hours > 21;
 }
+
+// A coordinate in whole degrees and minutes, as the game and Virtual Crew's navigator write it: "34° 00′ N".
+export function formatDegreesMinutes(value, axis) {
+  const hemisphere = axis === "lat" ? (value < 0 ? "S" : "N") : (value < 0 ? "W" : "E");
+  const size = Math.abs(value);
+  let degrees = Math.floor(size);
+  let minutes = Math.round((size - degrees) * 60);
+  if (minutes === 60) { degrees += 1; minutes = 0; }
+  return `${degrees}° ${String(minutes).padStart(2, "0")}′ ${hemisphere}`;
+}

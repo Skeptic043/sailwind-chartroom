@@ -37,6 +37,8 @@
   --map-line-blue: #6fa8ff;
   --map-line-green: #7bd389;
   --map-track: #6cb9ba;
+  /* Recorded wind by season, after the Okabe-Ito colours so they stay apart in colour blindness. */
+  --map-season-winter: #7fb2e5; --map-season-spring: #4fd1a8; --map-season-summer: #f0c050; --map-season-autumn: #f0895a;
   --map-night: #8f9cf0;
   --map-bearing: #c99ae8;
   --map-search-rgb: 201, 154, 232;
@@ -268,8 +270,6 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 /* One column that can shrink with the panel; range inputs otherwise keep a browser minimum width. */
 .compare-scrub { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .compare-scrub > * { min-width: 0; }
-/* The panel's text-field padding and border would inset a slider's track from its ends. */
-.compare-scrub input[type="range"] { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .compare-scrub[hidden] { display: none; }
 .compare-playback { display: flex; align-items: center; gap: 10px; }
 .compare-playback button { flex: none; width: 34px; padding: 3px 0; }
@@ -323,6 +323,25 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 .track-key table { width: 100%; border-collapse: collapse; margin-top: 4px; }
 .track-key td { padding: 3px 0; vertical-align: middle; color: var(--muted); line-height: 1.35; }
 .track-key td:first-child { width: 46px; }
+.track-key-seasons { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); }
+.season-toggle { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.season-toggle input { margin: 0; }
+.season-swatch { width: 12px; height: 12px; border-radius: 3px; }
+.season-swatch.season-winter { background: var(--map-season-winter); }
+.season-swatch.season-spring { background: var(--map-season-spring); }
+.season-swatch.season-summer { background: var(--map-season-summer); }
+.season-swatch.season-autumn { background: var(--map-season-autumn); }
+.climate-winds-panel { width: min(260px, calc(100% - 28px)); }
+.climate-winds-slider { display: grid; gap: 4px; margin-top: 6px; color: var(--muted); }
+.climate-winds-slider input { width: 100%; }
+.climate-winds-panel button { margin-top: 6px; }
+/* Colourblind colours match climateWindStyle in render.mjs: faint for light winds, full ink for the strongest. The
+   usual colours are set from the same list as the arrows. */
+.climate-winds-key { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+.climate-winds-ramp { flex: 1; height: 6px; border-radius: 3px; }
+.climate-winds-ramp.colourblind { background-image: linear-gradient(to right, color-mix(in srgb, var(--map-ink) 25%, transparent), var(--map-ink)); }
+.climate-winds-colourblind { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.climate-winds-colourblind input { margin: 0; accent-color: var(--accent); }
 .key-overlay-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: grab; user-select: none; touch-action: none; }
 .key-overlay-heading span { display: flex; align-items: center; gap: 6px; }
 .key-overlay table { width: 100%; border-collapse: collapse; margin-top: 4px; }
@@ -398,14 +417,37 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
 .toast.error { border-color: var(--danger); }
 
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* Every panel's heading: the title takes the room that's left and wraps, and its buttons always keep their
+   place at the top right, however narrow the panel gets. */
+.section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.section-heading > :first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.section-heading .eyebrow { letter-spacing: .1em; }
 .section-heading h2 { margin: 0; }
-.heading-actions { display: flex; gap: 6px; }
+.heading-actions { display: flex; flex: none; gap: 6px; align-items: center; }
 .empty-state { text-align: center; padding: 32px 24px; color: var(--muted); }
 .empty-state h2 { color: var(--ink); margin-bottom: 8px; }
 .empty-state p { margin: 0; font-size: 13px; line-height: 1.6; }
 .empty-icon { width: 44px; height: 44px; display: grid; place-items: center; margin: 0 auto 13px; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--accent); font-size: 21px; }
 .inspector .section-heading { margin-bottom: 14px; }
+.reading-position { display: grid; gap: 2px; margin-top: 10px; }
+.reading-position strong { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 14px; }
+.reading-position small { color: var(--muted); font-size: 12px; }
+.reading-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; margin-top: 10px; }
+.reading-card { display: grid; gap: 2px; padding: 7px 9px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); min-width: 0; }
+.reading-card span { color: var(--muted); font-size: 11.5px; }
+.reading-card strong { font-size: 13px; display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.reading-card.hidden-reading strong { color: var(--faint); font-weight: 600; }
+.reading-card svg { flex: none; }
+.hull-bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 3px; }
+.hull-bar > span { display: block; height: 100%; background: var(--danger); }
+.season-chip { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ink); border: 1px solid var(--line-strong); }
+.season-chip::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: currentColor; }
+.season-chip.season-winter::before { background: var(--map-season-winter); }
+.season-chip.season-spring::before { background: var(--map-season-spring); }
+.season-chip.season-summer::before { background: var(--map-season-summer); }
+.season-chip.season-autumn::before { background: var(--map-season-autumn); }
+.reading-edit { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+.reading-edit summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0; }
 .leg-detail { padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .count { min-width: 25px; height: 22px; display: grid; place-items: center; border-radius: 99px; background: var(--panel-2); color: var(--muted); font-size: 12px; }
 .search { width: 100%; margin-bottom: 10px; background: var(--panel-2); font-size: 13px; }
@@ -597,6 +639,7 @@ body.update-bar-shown .route-summary { margin-top: 42px; }
   --route: #c4502c; --search: #7a46a8; --bearing: #5b48b0; --wind: #23807a; --boat: #11798a; --boat-strong: #0b5c69; --backdrop: rgba(20, 35, 40, .35);
   --map-paper-a: #f2f6f4; --map-paper-b: #dfe8e5; --map-grid: rgba(31, 58, 64, .22); --map-fine: rgba(31, 58, 64, .08);
   --map-ink: #1f3036; --map-faded: rgba(31, 48, 54, .55); --map-route: #c4502c; --map-line-red: #c62f2f; --map-line-blue: #2a5fbf; --map-line-green: #2f8a43; --map-track: #23807a; --map-night: #4a55b8;
+  --map-season-winter: #1f63a8; --map-season-spring: #00866a; --map-season-summer: #b07800; --map-season-autumn: #c0461a;
   --map-bearing: #7a46a8; --map-search-rgb: 122, 70, 168; --map-accent: #9a6410; --map-select: #c2410c; --map-area-fill: rgba(154, 100, 16, .10);
   --map-boat: #11798a; --map-boat-fill: rgba(17, 121, 138, .22); --map-boat-sail: rgba(17, 121, 138, .10);
   --map-boat-selected: #0b5c69; --map-boat-selected-fill: rgba(17, 121, 138, .40); --map-boat-selected-sail: rgba(17, 121, 138, .18);
@@ -635,6 +678,7 @@ body.update-bar-shown .route-summary { margin-top: 42px; }
   --route: #9e3222; --search: #6e3f86; --bearing: #5a3d8a; --wind: #2e6b66; --boat: #1f5a7a; --boat-strong: #173f57; --backdrop: rgba(50, 35, 15, .35);
   --map-paper-a: #efe2c2; --map-paper-b: #d9c49a; --map-grid: rgba(90, 62, 28, .28); --map-fine: rgba(90, 62, 28, .10);
   --map-ink: #3a2a18; --map-faded: rgba(58, 42, 24, .55); --map-route: #9e3222; --map-line-red: #a32b20; --map-line-blue: #2f4f8f; --map-line-green: #3f7330; --map-track: #2e6b66; --map-night: #3d4a8f;
+  --map-season-winter: #1f63a8; --map-season-spring: #00866a; --map-season-summer: #b07800; --map-season-autumn: #c0461a;
   --map-bearing: #6e3f86; --map-search-rgb: 110, 63, 134; --map-accent: #8a4f12; --map-select: #b23a12; --map-area-fill: rgba(138, 79, 18, .10);
   --map-boat: #1f5a7a; --map-boat-fill: rgba(31, 90, 122, .22); --map-boat-sail: rgba(31, 90, 122, .10);
   --map-boat-selected: #12384d; --map-boat-selected-fill: rgba(31, 90, 122, .40); --map-boat-selected-sail: rgba(31, 90, 122, .18);
@@ -744,6 +788,7 @@ body.phone:has(.right-panel .inspector:not([hidden])) .touch-actions { bottom: c
 body.phone .route-summary { left: 10px !important; right: auto !important; top: 58px !important; width: auto; max-width: calc(100% - 20px); }
 body.phone .route-summary:not(.expanded) > :not(#route-summary-heading) { display: none !important; }
 body.phone .track-key, body.phone .key-overlay { left: 10px !important; right: auto !important; top: 110px !important; max-width: calc(100% - 20px); }
+body.phone .climate-winds-panel { top: auto !important; bottom: 70px !important; }
 /* A note opens as a sheet along the bottom rather than beside its icon. */
 body.phone .note-popout { position: fixed !important; z-index: 46; left: 0 !important; right: 0 !important; top: auto !important; bottom: var(--toolbar-height) !important; width: auto !important; max-height: 50dvh; border-radius: 14px 14px 0 0; }
 /* Dialogs take the width, with a margin; Export a voyage is a half sheet so the track stays in view. */
@@ -772,3 +817,8 @@ body.tablet .right-panel { top: var(--topbar-height); right: 0; bottom: 0; width
 body.tablet .right-panel:has(.inspector:not([hidden])), body.tablet.panels-open .right-panel { transform: none; }
 body.tablet #dr-panel:not([hidden]) { position: fixed; z-index: 42; left: 76px; top: calc(var(--topbar-height) + 10px); width: 320px; max-height: calc(100dvh - var(--topbar-height) - 20px); overflow-y: auto; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); }
 body.touch #mode-hint { display: none; }
+
+/* Every slider. The text-field padding, border and background that inputs share would inset a slider's track
+   from its ends, so its thumb couldn't reach either end. Last in the file so no field style overrides it. */
+input[type="range"] { padding: 0; margin-inline: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; accent-color: var(--accent); }
+.season-chip[hidden] { display: none; }

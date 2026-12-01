@@ -1,5 +1,8 @@
 // Finds what is under the pointer and where drawing clicks snap to.
 import { destinationPoint, milesPerDegree, insideSearch, legPieces, searchExtent, searchOverlapLayout, itemShown, shownItems, summarizeRoute } from "./model.mjs";
+import { lonOnChart } from "./track.mjs";
+import { fixDistance, fixShape } from "./fixes.mjs";
+import { canvas } from "./dom.mjs";
 import { islandById, islandContains } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
 import { clamp } from "./format.mjs";
@@ -88,6 +91,12 @@ function findHits(x, y) {
     const distance = Math.hypot(screen.x - x, screen.y - y);
     if (distance <= reach(8)) consider("track", point.id, point, point === track.at(-1) ? -1 : distance + 2);
   }
+  // Navigator fixes stay as the navigator reported them; a mark or a line, clickable along its length.
+  const { width, height } = canvas.getBoundingClientRect();
+  for (const fix of shownItems(chart, "fix", layers)) {
+    const distance = fixDistance(fixShape(chart, fix, width, height), x, y);
+    if (distance <= reach(8)) consider("fix", fix.id, fix, distance + 1.5, true);
+  }
   // DR positions stay where they were reckoned, so pressing one selects it and pans the chart.
   for (const position of shownItems(chart, "dr", layers)) {
     const screen = worldToScreen(position);
@@ -156,7 +165,8 @@ export function snapPoint(screen, free = false) {
     const distance = Math.hypot(projected.x - screen.x, projected.y - screen.y);
     if (distance < bestDistance) { best = point; bestDistance = distance; }
   }
-  if (best) return { lat: best.lat, lon: best.lon, snapped: true, anchor: anchorOf(best) };
+  // A recorded position past the chart's edge places new work at the same spot on the chart.
+  if (best) return { lat: best.lat, lon: lonOnChart(best.lon), snapped: true, anchor: anchorOf(best) };
   const near = magnetLines()
     .map((line) => ({ line, point: closestOnSegment(line, screen) }))
     .map((candidate) => ({ ...candidate, distance: Math.hypot(candidate.point.x - screen.x, candidate.point.y - screen.y) }))

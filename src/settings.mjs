@@ -7,6 +7,7 @@ import { elements, showToast } from "./dom.mjs";
 import { host, persist, workspace } from "./state.mjs";
 import { renderEverything } from "./panels.mjs";
 import { renderBoatLibrary, renderIslandLibrary } from "./dialogs.mjs";
+import { SEASON_CALENDARS, SEASON_CALENDAR_IDS } from "./seasons.mjs";
 
 // The theme must be in place before the first render, so app.mjs calls this before drawing.
 export function initTheme() {
@@ -40,9 +41,9 @@ export function initSettings() {
 }
 
 function openSettings() {
-  const { shortcuts, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings } = workspace.settings;
+  const { shortcuts, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar } = workspace.settings;
   const tools = CHART_TOOLS.map(({ mode, label }) => ({ mode, label, key: shortcuts[mode] }));
-  host.openSettings({ tools, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), dark: isDark() },
+  host.openSettings({ tools, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
     CHART_TOOLS.map(({ mode, label, key }) => ({ mode, label, key })));
 }
 
@@ -51,7 +52,7 @@ function appearanceChoices() {
   return host.platform === "mac" ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: "Match macOS" } : choice) : APPEARANCES;
 }
 
-function applySettings({ shortcuts, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings }) {
+function applySettings({ shortcuts, checkForUpdates, clearReachedAreas, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar }) {
   try {
     workspace.settings.shortcuts = validateShortcuts(shortcuts);
   } catch (error) {
@@ -64,6 +65,7 @@ function applySettings({ shortcuts, checkForUpdates, clearReachedAreas, interfac
   if (THEME_IDS.includes(theme)) workspace.settings.theme = theme;
   if (APPEARANCE_IDS.includes(appearance)) workspace.settings.appearance = appearance;
   if (Object.hasOwn(ICON_SIZES, iconSize)) workspace.settings.iconSize = iconSize;
+  if (SEASON_CALENDAR_IDS.includes(seasonCalendar)) workspace.settings.seasonCalendar = seasonCalendar;
   if (typeof shareViewSettings === "boolean") setShareViewSettings(workspace, shareViewSettings);
   persist();
   applyAppearance();
@@ -101,10 +103,11 @@ function initDeviceSettings() {
   const fill = (select, choices, value) => select.replaceChildren(...choices.map(({ id, label }) => new Option(label, id, false, id === value)));
   elements["open-settings"].hidden = false;
   elements["open-settings"].addEventListener("click", () => {
-    const { theme, appearance, iconSize, shareViewSettings } = workspace.settings;
+    const { theme, appearance, iconSize, shareViewSettings, seasonCalendar } = workspace.settings;
     fill(elements["device-theme"], THEMES, theme);
     fill(elements["device-appearance"], APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: "Match this device" } : choice), appearance);
     fill(elements["device-icon-size"], ICON_SIZE_CHOICES, iconSize);
+    fill(elements["device-season-calendar"], SEASON_CALENDARS, seasonCalendar);
     elements["device-share-view"].checked = shareViewSettings;
     elements["device-settings-dialog"].showModal();
   });
@@ -116,6 +119,7 @@ function initDeviceSettings() {
       theme: elements["device-theme"].value,
       appearance: elements["device-appearance"].value,
       iconSize: elements["device-icon-size"].value,
+      seasonCalendar: elements["device-season-calendar"].value,
       shareViewSettings: elements["device-share-view"].checked
     });
   });

@@ -19,6 +19,11 @@ export function wrappedLonDelta(delta) {
   return ((delta + 180) % 360 + 360) % 360 - 180;
 }
 
+// A longitude past the chart's east or west edge, as the same place on the chart. Others stay exactly as they are.
+export function lonOnChart(lon) {
+  return lon > 180 || lon < -180 ? wrappedLonDelta(lon) : lon;
+}
+
 // The second point's longitude moved next to the first, across the chart's edge when that is shorter.
 export function unwrapNear(reference, point) {
   return { lat: point.lat, lon: reference.lon + wrappedLonDelta(point.lon - reference.lon) };
@@ -161,7 +166,7 @@ export function simplifyTrack(points, toleranceNm) {
 
 // Sailed positions as waypoints for a saved route.
 export function trackToRoutePoints(points, toleranceNm) {
-  return simplifyTrack(points, toleranceNm).map((point) => createRoutePoint({ lat: point.lat, lon: point.lon, day: point.day, time: point.time }));
+  return simplifyTrack(points, toleranceNm).map((point) => createRoutePoint({ lat: point.lat, lon: lonOnChart(point.lon), day: point.day, time: point.time }));
 }
 
 // Where a recording picks up on a chart: the positions after the chart's last one from the same kind of

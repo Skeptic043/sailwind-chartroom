@@ -1,20 +1,24 @@
 // Renders the side panels: chart header, layers, route summary, inspectors and the chart item list.
-import { anchorTarget, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
+import { NAVIGATOR_TOOLS, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
 import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
-import { formatBearing, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
+import { formatBearing, formatDegreesMinutes, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
 import { elements } from "./dom.mjs";
 import { activeChart, isSelected, live, selectItem, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
-import { centerOn, drawChart } from "./render.mjs";
+import { centerOn, drawChart, trackWindColour } from "./render.mjs";
+import { mapPalette } from "./theme.mjs";
+import { SEASON_LABELS, seasonAt } from "./seasons.mjs";
 import { renderDeadReckoning } from "./dead-reckoning-panel.mjs";
 import { renderTrackConnect, renderTrackSelection } from "./track-selection.mjs";
 import { latestPosition, positionLabel } from "./dead-reckoning.mjs";
 import { formatGameTime } from "./gametime.mjs";
+import { FIX_ROUNDING_DEG, fixFocus, fixReading } from "./fixes.mjs";
 import { LOCATION_ICONS } from "./icons.mjs";
 import { readingKnowledge } from "./equipment.mjs";
 import { renderEquipment } from "./equipment-panel.mjs";
-import { placeFloating, renderOverlay } from "./overlay.mjs";
+import { placeFloating, renderOverlay, routePanel, showPanel } from "./overlay.mjs";
 import { renderTrackKey } from "./track-key.mjs";
+import { renderClimatePanel } from "./climate-panel.mjs";
 import { chartGroups } from "./folders.mjs";
 import { renderCompare } from "./compare.mjs";
 
@@ -29,6 +33,7 @@ export function renderEverything() {
   renderEquipment();
   renderOverlay();
   renderTrackKey();
+  renderClimatePanel();
   renderCompare();
   updateUndoButtons();
   drawChart();
@@ -95,12 +100,14 @@ export const LAYER_CONTROLS = Object.freeze([
   ["layer-track-voyage-automatic", "trackVoyageAutomaticLocations", ["track", "trackVoyageRecorder"]],
   ["layer-track-voyage-manual", "trackVoyageManualLocations", ["track", "trackVoyageRecorder"]],
   ["layer-track-winds", "trackWinds", ["track"]],
+  ["layer-navigator-fixes", "navigatorFixes", ["track"]],
   ["layer-vanilla", "vanillaMap", []],
   ["layer-imported-map", "importedMap", []],
   // Secret islands are part of whichever map is on.
   ["layer-secrets", "secretIslands", ["vanillaMap|importedMap"]],
   ["layer-trade-winds", "tradeWinds", []],
-  ["layer-expanded-winds", "expandedWinds", ["tradeWinds"]]
+  ["layer-expanded-winds", "expandedWinds", ["tradeWinds"]],
+  ["layer-climate-winds", "climateWinds", []]
 ]);
 
 function renderLayerControls() {
@@ -125,16 +132,14 @@ export function renderRouteSummary() {
   const summary = summarizeRoute(points, chart.circumnavigation);
   elements["route-circumnavigation"].checked = chart.circumnavigation;
   // The Route button turns the panel off; while on, it shows with a route.
-  const panel = workspace.settings.routePanel;
-  elements["show-route-panel"].setAttribute("aria-pressed", String(panel.shown));
-  elements["route-summary"].hidden = !panel.shown || points.length === 0;
+  showPanel(routePanel, points.length > 0);
   elements["route-summary-title"].textContent = saved ? saved.name : "Route";
   elements["route-actions"].hidden = Boolean(saved);
   elements["route-distance"].textContent = `${formatNm(summary.totalNm)} nm`;
   if (document.activeElement !== elements["route-speed"]) elements["route-speed"].value = chart.speedKn;
   if (document.activeElement !== elements["route-clock"]) elements["route-clock"].value = chart.clockPercent;
   elements["route-eta"].textContent = formatDuration(summary.totalNm / chart.speedKn);
-  placeFloating(elements["route-summary"], panel);
+  placeFloating(elements["route-summary"], workspace.settings.routePanel);
 }
 
 export function renderInspector() {
@@ -150,6 +155,9 @@ export function renderInspector() {
   const isMapIsland = selection?.kind === "map-island" && item;
   const isDr = selection?.kind === "dr" && item;
   const isNote = selection?.kind === "note" && item;
+  const isFix = selection?.kind === "fix" && item;
+  elements["fix-inspector"].hidden = !isFix;
+  if (isFix) renderFixInspector(item);
   elements["note-inspector"].hidden = !isNote;
   if (isNote) renderNoteInspector(item);
   elements["dr-inspector"].hidden = !isDr;
@@ -176,9 +184,7 @@ export function renderInspector() {
     elements["track-wind"].placeholder = knowledge.windDir ? "" : "Hidden by equipment";
     elements["track-lat"].value = item.lat.toFixed(4);
     elements["track-lon"].value = item.lon.toFixed(4);
-    const recorded = recordedDetail(item, knowledge);
-    elements["track-recorded"].textContent = recorded;
-    elements["track-recorded"].hidden = !recorded;
+    renderTrackReading(item, knowledge);
     // With voyages to compare, a recorded position can be where your own voyage's elapsed time starts.
     elements["track-compare-start"].hidden = !(activeChart().comparisons.length && item.source === "voyage" && Number.isFinite(item.t));
     // A connection made with Connect track can be taken out again from its first position after the gap.
@@ -387,13 +393,14 @@ export function renderFeatureList() {
     ...chart.segments.map((item) => ({ kind: "line", item, name: `Kept ${item.color} line`, detail: `${formatNm(distanceNm(item, item.end))} nm · ${formatBearing(bearingDegrees(item, item.end))}`, marker: "╱" })),
     ...chart.winds.map((item) => ({ kind: "wind", item, name: item.label || "Wind", detail: withDayTime(`Flows toward ${formatDirection(item.bearing)}`, item), marker: "➤" })),
     ...chart.notes.map((item) => ({ kind: "note", item, name: item.name || firstLine(item.text) || "Note", detail: withDayTime("Note", item), search: item.text, marker: "✎" })),
+    ...chart.navigatorFixes.map((item) => ({ kind: "fix", item, name: `${NAVIGATOR_TOOLS[item.tool] ?? "Navigator"} fix`, detail: [formatGameTime(item.t), fixReading(item)].filter(Boolean).join(" · "), search: item.navigator, marker: "⌖" })),
     ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" }))
   ].filter((entry) => (filter === "all" || entry.kind === filter)
     && `${entry.name} ${entry.detail} ${assignedBoats(entry.item).map((boat) => boat.provider).join(" ")} ${entry.item.notes ?? ""} ${entry.search ?? ""}`.toLowerCase().includes(query));
-  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length;
+  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.navigatorFixes.length;
   elements["feature-list"].replaceChildren(...items.map((entry) => {
     const { kind, item } = entry;
-    const focus = chartItemFocusPoint(kind, item);
+    const focus = kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item);
     const button = document.createElement("button");
     button.type = "button";
     button.className = `feature-row kind-${kind}${item.hidden ? " hidden-item" : ""}${isSelected(kind, item.id) ? " selected" : ""}${selection?.kind === kind && selection.id === item.id ? " is-primary" : ""}`;
@@ -420,6 +427,102 @@ function firstLine(text) {
   return String(text ?? "").trim().split(/\r?\n/)[0].slice(0, 60);
 }
 
+// A recorded position at a glance: when, the season, where in the game's degrees and minutes, then a card each
+// for the boat, its course and speed, the wind and the hull. With equipment readings on, a reading the player's
+// instruments couldn't give says so instead.
+function renderTrackReading(item, knowledge) {
+  const chart = activeChart();
+  elements["track-when"].textContent = item.day ? `Day ${item.day}${item.time ? ` · ${item.time}` : ""}` : "Track position";
+  const season = Number.isFinite(item.t) ? seasonAt(item.t / 24, workspace.settings.seasonCalendar, chart.recording?.climate?.yearLength) : null;
+  elements["track-season"].hidden = !season;
+  if (season) {
+    elements["track-season"].className = `season-chip season-${season.season}`;
+    elements["track-season"].textContent = `${SEASON_LABELS[season.season]} ${season.seasonDay}/${season.seasonLength}`;
+  }
+  elements["track-reading"].textContent = knowledge.lat && knowledge.lon
+    ? `${formatDegreesMinutes(item.lat, "lat")} · ${formatDegreesMinutes(item.lon, "lon")}`
+    : [knowledge.lat ? formatDegreesMinutes(item.lat, "lat") : "", knowledge.lon ? formatDegreesMinutes(item.lon, "lon") : ""].filter(Boolean).join(" · ") || "Position hidden by equipment";
+  elements["track-source"].textContent = [
+    knowledge.lat && knowledge.lon ? `${item.lat.toFixed(4)}, ${item.lon.toFixed(4)}` : "",
+    item.source === "voyage" ? "Voyage Recorder" : "Coordinate Viewer",
+    TRACK_EVENT_TEXT[item.event]
+  ].filter(Boolean).join(" · ");
+  readingCards(elements["track-cards"], [
+    item.boat && { label: "Boat", value: item.boat },
+    motionCard(item, knowledge),
+    windCard(chart, item, knowledge),
+    Number.isFinite(item.hull) && { label: "Hull", value: `${item.hull}% damaged`, hull: item.hull }
+  ]);
+}
+
+// A navigator fix: who took it with what and when, the reading as they reported it, and how far off it could be.
+function renderFixInspector(fix) {
+  const chart = activeChart();
+  elements["fix-navigator"].textContent = fix.navigator ? `Navigator fix · ${fix.navigator}` : "Navigator fix";
+  elements["fix-title"].textContent = `${NAVIGATOR_TOOLS[fix.tool] ?? "Navigator"} · ${formatGameTime(fix.t)}`;
+  elements["fix-reading"].textContent = fixReading(fix);
+  const spread = fix.error + FIX_ROUNDING_DEG;
+  const who = fix.navigator ?? "The navigator";
+  elements["fix-error"].textContent = fix.error > 0
+    ? `As ${fix.navigator ?? "the navigator"} reported it. The dashed box on the chart is where you could really have been: ${who === "The navigator" ? "a navigator's" : `${who}'s`} readings can be off by up to ${Number(spread.toFixed(2))}° each way, from their Intelligence and rounding to the nearest quarter degree.`
+    : `As ${fix.navigator ?? "the navigator"} reported it. The dashed box on the chart is the quarter degree it was rounded to.`;
+  const knowledge = readingKnowledge(chart, { t: fix.t, lat: fix.lat ?? chart.view.lat, lon: fix.lon ?? chart.view.lon });
+  readingCards(elements["fix-cards"], [
+    windCard(chart, { ...fix, windDeg: Number.isFinite(fix.windFrom) ? (fix.windFrom + 180) % 360 : null }, knowledge),
+    motionCard(fix, knowledge),
+    fix.boat && { label: "Boat", value: fix.boat }
+  ]);
+}
+
+function motionCard(item, knowledge) {
+  const course = Number.isFinite(item.course) ? formatBearing(item.course) : "";
+  const speed = Number.isFinite(item.knots) ? `${item.knots.toFixed(1)} kn` : "";
+  if (!course && !speed) return null;
+  const shown = [knowledge.course ? course : "", knowledge.speed ? speed : ""].filter(Boolean).join(" · ");
+  return shown ? { label: "Course and speed", value: shown } : { label: "Course and speed", value: "Needs a compass or chip log", hidden: true };
+}
+
+// The wind as recorded: an arrow pointing where it blew, in its season's colour, where it came from and its speed
+// on the Windicators anemometer's scale.
+function windCard(chart, item, knowledge) {
+  const speed = knowledge.windSpeed !== false && anemometerWind(item) !== null ? ` · ${anemometerWind(item).toFixed(1)}` : "";
+  if (!Number.isFinite(item.windDeg)) return speed ? { label: "Wind", value: `Speed${speed}` } : null;
+  if (!knowledge.windDir) return { label: "Wind", value: "Hidden by equipment", hidden: true };
+  const colour = trackWindColour(chart, item, { ...viewLayers(chart), windWinter: true, windSpring: true, windSummer: true, windAutumn: true }, mapPalette());
+  return { label: "Wind", value: `From ${formatDirection(Math.round((item.windDeg + 180) % 360) % 360)}${speed}`, arrow: { degrees: item.windDeg, colour } };
+}
+
+const ARROW_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><path d="M8 14V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// Small cards of label and value. Values go in as text; only the fixed arrow is markup.
+function readingCards(container, cards) {
+  container.replaceChildren(...cards.filter(Boolean).map((card) => {
+    const box = document.createElement("div");
+    box.className = `reading-card${card.hidden ? " hidden-reading" : ""}`;
+    const label = document.createElement("span");
+    label.textContent = card.label;
+    const value = document.createElement("strong");
+    if (card.arrow) {
+      value.innerHTML = ARROW_SVG;
+      const arrow = value.firstElementChild;
+      arrow.style.transform = `rotate(${card.arrow.degrees}deg)`;
+      arrow.style.color = card.arrow.colour;
+    }
+    value.append(document.createTextNode(card.value));
+    box.append(label, value);
+    if (Number.isFinite(card.hull)) {
+      const bar = document.createElement("div");
+      bar.className = "hull-bar";
+      const fill = document.createElement("span");
+      fill.style.width = `${Math.min(100, Math.max(0, card.hull))}%`;
+      bar.append(fill);
+      box.append(bar);
+    }
+    return box;
+  }));
+  container.hidden = !container.children.length;
+}
+
 const TRACK_EVENT_TEXT = { start: "Recording started", stop: "Recording stopped", sleep: "Fell asleep", wake: "Woke up", mark: "Location recorded", "race-start": "Race start", "race-checkpoint": "Race checkpoint", "race-finish": "Race finish" };
 
 // What Voyage Recorder noted beside the position: the boat, its course and speed, wind speed, and why it was noted.
@@ -428,7 +531,7 @@ function recordedDetail(item, knowledge = { course: true, speed: true, windSpeed
   const course = knowledge.course && Number.isFinite(item.course) ? formatBearing(item.course) : "";
   const speed = knowledge.speed && Number.isFinite(item.knots) ? `${item.knots.toFixed(1)} kn` : "";
   const motion = course && speed ? `${course} at ${speed}` : course || speed;
-  const windSpeed = knowledge.windSpeed !== false && Number.isFinite(item.windKnots) ? `wind ${item.windKnots.toFixed(1)} kn` : "";
+  const windSpeed = knowledge.windSpeed !== false && anemometerWind(item) !== null ? `wind speed ${anemometerWind(item).toFixed(1)}` : "";
   const hull = Number.isFinite(item.hull) ? `hull ${item.hull}% damaged` : "";
   return [item.boat, motion, windSpeed, hull, TRACK_EVENT_TEXT[item.event]].filter(Boolean).join(" · ");
 }
