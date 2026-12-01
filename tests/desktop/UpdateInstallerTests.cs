@@ -44,6 +44,8 @@ public sealed class UpdateInstallerTests : IDisposable
     [Fact]
     public void AFailedSwapPutsTheOldExeBack()
     {
+        // Windows-only updater test: relies on Windows mandatory FileShare.None locking.
+        if (!OperatingSystem.IsWindows()) return;
         Stage();
         using (new FileStream(Path.Combine(Work, "new.exe"), FileMode.Open, FileAccess.Read, FileShare.None))
         {

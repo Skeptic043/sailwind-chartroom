@@ -90,6 +90,8 @@ public sealed class WorkspaceStoreTests : IDisposable
     [Fact]
     public void ARestoreThatCannotBeWrittenStillOpensThePreviousLaunch()
     {
+        // POSIX rename() overwrites read-only files as long as the parent directory is writable.
+        if (!OperatingSystem.IsWindows()) return;
         store.Save("{ not json");
         File.WriteAllText(store.BackupPath, Older);
         File.SetAttributes(store.WorkspacePath, FileAttributes.ReadOnly);

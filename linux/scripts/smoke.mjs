@@ -35,6 +35,7 @@ function launch(name, phase) {
   const env = {
     ...process.env,
     GDK_BACKEND: "x11",
+    GTK_A11Y: "none",
     WEBKIT_DISABLE_DMABUF_RENDERER: "1",
     WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
   };

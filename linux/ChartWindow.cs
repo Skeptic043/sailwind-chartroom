@@ -324,7 +324,7 @@ internal sealed partial class ChartWindow
     {
         if (closed) return;
         string json = JsonSerializer.Serialize(message);
-        _ = webView.EvaluateJavascriptAsync($"window.chartroomReceive && window.chartroomReceive({json});");
+        _ = webView.EvaluateJavascriptAsync($"(() => {{ if (window.chartroomReceive) window.chartroomReceive({json}); return true; }})()");
     }
 
     private void ScheduleSave()

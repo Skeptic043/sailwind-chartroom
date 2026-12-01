@@ -66,6 +66,7 @@ internal sealed class SmokeTest
                     window.__smokeDone = { ok: false, error: String(err && err.stack || err) };
                   }
                 })();
+                true;
                 """;
             await webView.EvaluateJavascriptAsync(wrapped);
 
