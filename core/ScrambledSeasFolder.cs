@@ -26,9 +26,14 @@ internal static class ScrambledSeasFolder
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
 
-    internal static string? Find(string localAppData, string roamingAppData, string programFilesX86, string programFiles)
+    internal static string? Find(string localAppData, string roamingAppData, string programFilesX86, string programFiles) =>
+        FindInRoots(CollectPluginRoots(localAppData, roamingAppData, programFilesX86, programFiles));
+
+    public static string? FindLinux(string home) =>
+        FindInRoots(CollectLinuxPluginRoots(home));
+
+    private static string? FindInRoots(List<(string Root, string Place)> pluginRoots)
     {
-        var pluginRoots = CollectPluginRoots(localAppData, roamingAppData, programFilesX86, programFiles);
         string? bestWithXml = null;
         DateTime bestXmlTime = DateTime.MinValue;
         string? firstPluginFolder = null;
@@ -76,7 +81,15 @@ internal static class ScrambledSeasFolder
         string roamingAppData,
         string programFilesX86,
         string programFiles,
-        string? lastImportFolder = null)
+        string? lastImportFolder = null) =>
+        DiscoverInRoots(CollectPluginRoots(localAppData, roamingAppData, programFilesX86, programFiles), lastImportFolder);
+
+    public static IReadOnlyList<DiscoveredImportFile> DiscoverImportFilesLinux(string home, string? lastImportFolder = null) =>
+        DiscoverInRoots(CollectLinuxPluginRoots(home), lastImportFolder);
+
+    private static IReadOnlyList<DiscoveredImportFile> DiscoverInRoots(
+        List<(string Root, string Place)> pluginRoots,
+        string? lastImportFolder)
     {
         var found = new List<DiscoveredImportFile>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -96,7 +109,7 @@ internal static class ScrambledSeasFolder
             }
         }
 
-        foreach (var (root, place) in CollectPluginRoots(localAppData, roamingAppData, programFilesX86, programFiles))
+        foreach (var (root, place) in pluginRoots)
         {
             if (!Directory.Exists(root)) continue;
             foreach (var dir in CandidateDirs(root))
@@ -184,6 +197,79 @@ internal static class ScrambledSeasFolder
             {
                 Add(Path.Combine(library, "steamapps", "common", "Sailwind", "BepInEx", "plugins"), "Steam");
             }
+        }
+
+        return roots;
+    }
+
+    internal static IReadOnlyList<string> CollectLinuxSteamLibraries(string home)
+    {
+        if (string.IsNullOrWhiteSpace(home)) return [];
+        var libraries = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void AddLibrary(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            try
+            {
+                string full = Path.GetFullPath(path);
+                if (seen.Add(full)) libraries.Add(full);
+            }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+            }
+        }
+
+        string[] steamRoots =
+        [
+            Path.Combine(home, ".local", "share", "Steam"),
+            Path.Combine(home, ".steam", "steam"),
+            Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+            Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".steam", "steam")
+        ];
+        foreach (string steam in steamRoots)
+        {
+            AddLibrary(steam);
+            foreach (string library in ReadSteamLibraries(Path.Combine(steam, "steamapps", "libraryfolders.vdf")))
+            {
+                AddLibrary(library);
+            }
+        }
+        return libraries;
+    }
+
+    private static List<(string Root, string Place)> CollectLinuxPluginRoots(string home)
+    {
+        var roots = new List<(string Root, string Place)>();
+        if (string.IsNullOrWhiteSpace(home)) return roots;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string? path, string place)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            try
+            {
+                string full = Path.GetFullPath(path);
+                if (seen.Add(full)) roots.Add((full, place));
+            }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+            }
+        }
+
+        // 1. Sailwind Mod Synchronizer (XDG data folder, if present).
+        var modSync = Path.Combine(home, ".local", "share", "SailwindModSynchronizer");
+        Add(ReadModSyncGameDir(Path.Combine(modSync, "config.json")) is { } gameDir
+            ? Path.Combine(gameDir, "BepInEx", "plugins")
+            : null, "Mod Sync");
+        AddProfilePlugins(Path.Combine(modSync, "packs"), "Mod Sync", includeInstanceSubdir: true, Add);
+
+        // 2. r2modman Linux profiles.
+        AddProfilePlugins(Path.Combine(home, ".config", "r2modmanPlus-local", "Sailwind", "profiles"), "r2modman", includeInstanceSubdir: false, Add);
+
+        // 3. Native Steam, Flatpak Steam, and any additional libraries listed in libraryfolders.vdf.
+        foreach (string library in CollectLinuxSteamLibraries(home))
+        {
+            Add(Path.Combine(library, "steamapps", "common", "Sailwind", "BepInEx", "plugins"), "Steam");
         }
 
         return roots;

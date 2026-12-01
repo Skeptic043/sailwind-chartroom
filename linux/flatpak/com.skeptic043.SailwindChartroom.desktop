@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sailwind Chartroom
+Comment=A charting desk for Sailwind
+Exec=sailwind-chartroom %u
+Icon=com.skeptic043.SailwindChartroom
+Terminal=false
+Categories=Game;Utility;
+StartupNotify=true
+StartupWMClass=com.skeptic043.SailwindChartroom

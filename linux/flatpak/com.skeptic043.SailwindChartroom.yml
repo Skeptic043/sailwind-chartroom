@@ -1,0 +1,54 @@
+id: com.skeptic043.SailwindChartroom
+runtime: org.gnome.Platform
+runtime-version: '48'
+sdk: org.gnome.Sdk
+command: sailwind-chartroom
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Read-only access to Steam, Proton prefixes, SD card libraries, and mod managers for live track
+  # following and Scrambled Seas discovery.
+  - --filesystem=~/.local/share/Steam:ro
+  - --filesystem=~/.steam:ro
+  - --filesystem=~/.var/app/com.valvesoftware.Steam:ro
+  - --filesystem=~/.config/r2modmanPlus-local:ro
+  - --filesystem=~/.local/share/SailwindModSynchronizer:ro
+  - --filesystem=~/Games:ro
+  - --filesystem=~/.local/share/bottles:ro
+  - --filesystem=~/.var/app/com.usebottles.bottles:ro
+  - --filesystem=~/.wine:ro
+  - --filesystem=/run/media:ro
+
+modules:
+  - name: sailwind-chartroom
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/sailwind-chartroom /app/bin
+      - cp -a publish/. /app/lib/sailwind-chartroom/
+      - chmod +x /app/lib/sailwind-chartroom/SailwindChartroom.Linux
+      - |
+        cat <<'EOF' > /app/bin/sailwind-chartroom
+        #!/usr/bin/env sh
+        exec /app/lib/sailwind-chartroom/SailwindChartroom.Linux "$@"
+        EOF
+      - chmod +x /app/bin/sailwind-chartroom
+      - install -Dm644 com.skeptic043.SailwindChartroom.desktop /app/share/applications/com.skeptic043.SailwindChartroom.desktop
+      - install -Dm644 com.skeptic043.SailwindChartroom.metainfo.xml /app/share/metainfo/com.skeptic043.SailwindChartroom.metainfo.xml
+      - install -Dm644 icon_128x128.png /app/share/icons/hicolor/128x128/apps/com.skeptic043.SailwindChartroom.png
+      - install -Dm644 icon_256x256.png /app/share/icons/hicolor/256x256/apps/com.skeptic043.SailwindChartroom.png
+    sources:
+      - type: dir
+        path: publish
+        dest: publish
+      - type: file
+        path: com.skeptic043.SailwindChartroom.desktop
+      - type: file
+        path: com.skeptic043.SailwindChartroom.metainfo.xml
+      - type: file
+        path: icon_128x128.png
+      - type: file
+        path: icon_256x256.png

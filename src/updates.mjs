@@ -86,6 +86,7 @@ function showNotes(title, summary, releases, offerInstall) {
   elements["update-dialog-summary"].textContent = summary;
   elements["update-dialog-summary"].hidden = !summary;
   elements["update-install"].hidden = !offerInstall;
+  elements["update-install"].textContent = host.platform === "linux" ? "Open on GitHub" : "Install";
   elements["update-dialog-close"].textContent = offerInstall ? "Cancel" : "Close";
   elements["update-notes"].replaceChildren(...releases.flatMap((release) => {
     const heading = document.createElement("h3");
@@ -109,6 +110,10 @@ function showBar(shown) {
 function install() {
   elements["update-dialog"].close();
   showBar(false);
+  if (host.platform === "linux") {
+    host.openReleases();
+    return;
+  }
   installing = true;
   elements["update-progress-title"].textContent = `Updating to Sailwind Chartroom ${newest.newer[0].version}`;
   elements["update-progress-status"].textContent = "Starting…";

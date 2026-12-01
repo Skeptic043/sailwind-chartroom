@@ -157,6 +157,9 @@ internal readonly record struct TrackTail(long Offset, string? Day)
     private static bool IsDayLine(string line) => line.TrimStart().StartsWith("Day", StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>One Voyage Recorder log file and where it was discovered.</summary>
+internal sealed record DiscoveredVoyageLog(string Path, string Name, string Place, DateTime ModifiedUtc);
+
 /// <summary>Where Voyage Recorder writes its logs, beside the game's saves, and the newest of them.</summary>
 internal static class VoyageLogs
 {
@@ -176,5 +179,88 @@ internal static class VoyageLogs
         {
             return [];
         }
+    }
+
+    /// <summary>
+    /// Discovers Voyage Recorder logs on Linux across native Unity data folders, Steam Proton prefixes
+    /// (native and Flatpak Steam, including extra library folders), Heroic, Bottles, Lutris, and Wine.
+    /// </summary>
+    public static IReadOnlyList<DiscoveredVoyageLog> DiscoverLinux(string home)
+    {
+        if (string.IsNullOrWhiteSpace(home)) return [];
+        var found = new List<DiscoveredVoyageLog>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        void CollectFolder(string folder, string place)
+        {
+            foreach (var file in All(folder))
+            {
+                try
+                {
+                    string full = Path.GetFullPath(file.FullName);
+                    if (!seen.Add(full)) continue;
+                    found.Add(new DiscoveredVoyageLog(full, file.Name, place, file.LastWriteTimeUtc));
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                }
+            }
+        }
+
+        void CollectPrefix(string prefixDir, string place)
+        {
+            string usersDir = Path.Combine(prefixDir, "drive_c", "users");
+            if (!Directory.Exists(usersDir)) return;
+            foreach (string userDir in SafeDirectories(usersDir))
+            {
+                CollectFolder(Path.Combine(userDir, "AppData", "LocalLow", "Raw Lion Workshop", "Sailwind", "Voyage Recorder"), place);
+            }
+        }
+
+        // 1. Native Linux Unity folder if a native build ever writes there.
+        CollectFolder(Path.Combine(home, ".config", "unity3d", "Raw Lion Workshop", "Sailwind", "Voyage Recorder"), "Linux");
+
+        // 2. Steam Proton prefixes across native Steam, Flatpak Steam, and libraryfolders.vdf libraries.
+        foreach (string library in ScrambledSeasFolder.CollectLinuxSteamLibraries(home))
+        {
+            string compatData = Path.Combine(library, "steamapps", "compatdata");
+            if (!Directory.Exists(compatData)) continue;
+            foreach (string appDir in SafeDirectories(compatData))
+            {
+                CollectPrefix(Path.Combine(appDir, "pfx"), "Steam");
+            }
+        }
+
+        // 3. Heroic, Bottles, Lutris, and default Wine prefixes.
+        string[] prefixRoots =
+        [
+            Path.Combine(home, "Games", "Heroic", "Prefixes"),
+            Path.Combine(home, ".local", "share", "bottles", "bottles"),
+            Path.Combine(home, ".var", "app", "com.usebottles.bottles", "data", "bottles", "bottles"),
+            Path.Combine(home, "Games")
+        ];
+        foreach (string root in prefixRoots)
+        {
+            foreach (string child in SafeDirectories(root))
+            {
+                string label = Path.GetFileName(child);
+                CollectPrefix(child, label);
+                foreach (string nested in SafeDirectories(child))
+                {
+                    CollectPrefix(nested, Path.GetFileName(nested));
+                }
+            }
+        }
+        CollectPrefix(Path.Combine(home, ".wine"), "Wine");
+
+        found.Sort((a, b) => b.ModifiedUtc.CompareTo(a.ModifiedUtc));
+        return found;
+    }
+
+    private static IEnumerable<string> SafeDirectories(string path)
+    {
+        if (!Directory.Exists(path)) return [];
+        try { return Directory.GetDirectories(path); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
     }
 }

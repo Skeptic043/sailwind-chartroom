@@ -116,4 +116,35 @@ public sealed class VoyageLogsTests
         }
         Assert.Empty(VoyageLogs.All(folder));
     }
+
+    [Fact]
+    public void DiscoversLinuxProtonAndHeroicVoyageLogsNewestFirst()
+    {
+        string home = Path.Combine(Path.GetTempPath(), "chartroom-linux-voyage-" + Guid.NewGuid());
+        try
+        {
+            string protonLogs = Path.Combine(home, ".local", "share", "Steam", "steamapps", "compatdata", "1764530", "pfx", "drive_c", "users", "steamuser", "AppData", "LocalLow", "Raw Lion Workshop", "Sailwind", "Voyage Recorder");
+            string heroicLogs = Path.Combine(home, "Games", "Heroic", "Prefixes", "Sailwind", "drive_c", "users", "steamuser", "AppData", "LocalLow", "Raw Lion Workshop", "Sailwind", "Voyage Recorder");
+            Directory.CreateDirectory(protonLogs);
+            Directory.CreateDirectory(heroicLogs);
+
+            string older = Path.Combine(heroicLogs, "slot1.jsonl");
+            string newer = Path.Combine(protonLogs, "slot2.jsonl");
+            System.IO.File.WriteAllText(older, "{}");
+            System.IO.File.WriteAllText(newer, "{}");
+            System.IO.File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-2));
+            System.IO.File.SetLastWriteTimeUtc(newer, DateTime.UtcNow);
+
+            var discovered = VoyageLogs.DiscoverLinux(home);
+            Assert.Equal(2, discovered.Count);
+            Assert.Equal(newer, discovered[0].Path);
+            Assert.Equal("Steam", discovered[0].Place);
+            Assert.Equal(older, discovered[1].Path);
+            Assert.Equal("Sailwind", discovered[1].Place);
+        }
+        finally
+        {
+            if (Directory.Exists(home)) Directory.Delete(home, true);
+        }
+    }
 }
