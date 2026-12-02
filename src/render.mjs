@@ -12,7 +12,7 @@ import { formatGameTime } from "./gametime.mjs";
 import { drawLocationIcon } from "./icons.mjs";
 import { drawNotes, positionNotePopout } from "./notes.mjs";
 import { readingKnowledge } from "./equipment.mjs";
-import { FIX_ROUNDING_DEG, fixDateTime, fixReading, fixShape } from "./fixes.mjs";
+import { FIX_ROUNDING_DEG, fixDateTime, fixOverlapBox, fixReading, fixShape } from "./fixes.mjs";
 import { drawComparisons } from "./compare.mjs";
 import { drawExportRange, drawHeatmap } from "./share.mjs";
 import { seasonAt, seasonColour } from "./seasons.mjs";
@@ -489,6 +489,20 @@ function drawNavigatorFixes(palette, chart, layers) {
   const { width, height } = canvas.getBoundingClientRect();
   context.save();
   context.lineCap = "round";
+  const selectedFixes = fixes.filter((fix) => isSelected("fix", fix.id));
+  const overlap = fixOverlapBox(selectedFixes, width, height);
+  if (overlap) {
+    context.save();
+    context.globalAlpha = 0.2;
+    context.fillStyle = palette.accent;
+    context.fillRect(overlap.x0, overlap.y0, overlap.x1 - overlap.x0, overlap.y1 - overlap.y0);
+    context.globalAlpha = 0.9;
+    context.strokeStyle = palette.accent;
+    context.lineWidth = 1.6;
+    context.strokeRect(overlap.x0, overlap.y0, overlap.x1 - overlap.x0, overlap.y1 - overlap.y0);
+    context.restore();
+    if (overlap.x1 - overlap.x0 > 44) labelText("Overlap", Math.max(overlap.x0, 0) + 6, Math.max(overlap.y0, 0) + 4, palette, "left");
+  }
   for (const fix of fixes) {
     const shape = fixShape(chart, fix, width, height);
     const selected = isSelected("fix", fix.id);

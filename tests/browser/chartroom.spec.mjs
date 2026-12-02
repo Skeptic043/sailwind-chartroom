@@ -1499,3 +1499,53 @@ test("undo after moving a recorded position puts it back, and earlier history ke
   expect(chart.features).toHaveLength(0);
   expect(chart.track[0].lon).toBe(0);
 });
+
+test("first-boot tutorial banner dismisses and saves, and Help > Tutorial launches the spotlight tour", async ({ chartroom, page }) => {
+  await chartroom.open(null, { tutorial: true });
+  await expect(page.locator("#tutorial-welcome")).toBeVisible();
+  await page.locator("#tutorial-welcome-dismiss").click();
+  await expect(page.locator("#tutorial-welcome")).toBeHidden();
+  expect((await chartroom.saved()).settings.tutorialSeen).toBe(true);
+  await page.reload();
+  await expect(page.locator("#app-version")).toHaveText("9.9.9");
+  await expect(page.locator("#tutorial-welcome")).toBeHidden();
+
+  await page.locator('.app-menu[data-menu="help"] > summary').click();
+  await page.locator("#tutorial").click();
+  await expect(page.locator("#tutorial-overlay")).toBeVisible();
+  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 1 of 7");
+  await page.locator("[data-tutorial-next]").click();
+  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 2 of 7");
+  await page.locator("[data-tutorial-back]").click();
+  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 1 of 7");
+  await page.locator(".tutorial-close").click();
+  await expect(page.locator("#tutorial-overlay")).toBeHidden();
+});
+
+test("selecting overlapping navigator fixes offers Plot location, hides them, and restores them on delete", async ({ chartroom, page }) => {
+  await chartroom.open(seaWith({
+    view: { lat: 32, lon: -4, zoom: 80 },
+    navigatorFixes: [
+      { id: "fix-lat", t: 30, day: "1", time: "06:00", tool: "quadrant", lat: 32, error: 0.75 },
+      { id: "fix-lon", t: 30.2, day: "1", time: "06:12", tool: "chronometer", lon: -4, error: 0.75 }
+    ]
+  }));
+  const rows = page.locator("#feature-list button");
+  await rows.nth(0).click();
+  await rows.nth(1).click({ modifiers: ["Shift"] });
+  await expect(page.locator("#fix-plot-panel")).toBeVisible();
+  await expect(page.locator("#fix-plot-detail")).toContainText("overlapping possible area");
+  await page.locator("#fix-plot-start").click();
+  await chartroom.clickChart(500, 320);
+
+  const afterPlot = await chartroom.chart();
+  expect(afterPlot.track).toHaveLength(1);
+  expect(afterPlot.track[0].source).toBe("plotted");
+  expect(afterPlot.track[0].fromFixes).toEqual(["fix-lat", "fix-lon"]);
+  expect(afterPlot.navigatorFixes.every((fix) => fix.hidden === true)).toBe(true);
+
+  await page.locator("#delete-track").click();
+  const afterDelete = await chartroom.chart();
+  expect(afterDelete.track).toHaveLength(0);
+  expect(afterDelete.navigatorFixes.every((fix) => fix.hidden !== true)).toBe(true);
+});

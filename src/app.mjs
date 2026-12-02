@@ -31,6 +31,7 @@ import { initCompare } from "./compare.mjs";
 import { initShare } from "./share.mjs";
 import { initTrackKey } from "./track-key.mjs";
 import { initClimatePanel } from "./climate-panel.mjs";
+import { initTutorial } from "./tutorial.mjs";
 import "./menus.mjs";
 
 const host = await connectHost();
@@ -423,6 +424,7 @@ initRemote({ renderAll: renderEverything });
 initDeadReckoning();
 initNotes();
 initTrackSelection();
+initTutorial();
 
 // What an encounter was. Encounters are placed with their own tool; plain locations have no icon.
 elements["feature-icon"].replaceChildren(...Object.entries(LOCATION_ICONS).map(([id, { label }]) => new Option(label, id)));

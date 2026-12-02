@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.3
+
+#### New
+- Interactive first-boot `Tutorial` covering Chartroom's basics, also available anytime under `Help` > `Tutorial`
+- Selecting one or more navigator fixes highlights their overlapping possible area and offers `Plot location` to place a track position and hide the used fixes until that position is deleted (thanks StormCleric on Discord for the suggestion)
+- `Mark position on track` under `Voyage` to manually place a track position on a known landmark (thanks StormCleric on Discord for the suggestion)
+- Hover tooltips across the `File`, `Edit`, `View`, `Voyage`, and `Help` menus explaining what each option does
+
+#### Changed
+- Clarified in `README.md` that [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) adds the in-game [Chartroom Voyages](https://skeptic043.github.io/sailwind-chartroom-voyages/) harbor boards while Chartroom is the optional desktop companion
+
 ## 0.14.0
 
 #### New

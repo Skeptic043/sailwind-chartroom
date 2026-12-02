@@ -1,11 +1,11 @@
 // Tool modes and pointer handling on the chart canvas, including the previews tools draw while active.
-import { COMPASS_STEP_DEG, ITEM_KINDS, anemometerWind, MAX_RANGE_NM, MAX_ZOOM, MIN_ZOOM, VIEW_LON_LIMIT, WORLD_BOUNDS, bearingDegrees, chartItemFocusPoint, createFeature, createMeasure, createRoutePoint, createSearch, createWind, distanceNm, formatCoordinate, isEncounter, isLocked, itemForRef, searchExtent, searchesAnsweredBy, shownItems, trackWindText, translateChartItems } from "./model.mjs";
+import { COMPASS_STEP_DEG, ITEM_KINDS, anemometerWind, MAX_RANGE_NM, MAX_ZOOM, MIN_ZOOM, VIEW_LON_LIMIT, WORLD_BOUNDS, bearingDegrees, chartItemFocusPoint, createFeature, createMeasure, createRoutePoint, createSearch, createWind, distanceNm, formatCoordinate, isEncounter, isLocked, itemForRef, makeId, searchExtent, searchesAnsweredBy, shownItems, trackWindText, translateChartItems } from "./model.mjs";
 import { fixFocus } from "./fixes.mjs";
 import { readingKnowledge } from "./equipment.mjs";
 import { assignedIsland, islandById, searchIsland } from "./islands.mjs";
 import { assignedBoats, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatDirection, formatNm } from "./format.mjs";
-import { canvas, context, elements } from "./dom.mjs";
+import { canvas, context, elements, showToast } from "./dom.mjs";
 import { activeChart, commit, host, input, workspace, isSelected, persist, pushUndo, refreshSelection, replaceSelectionState, revealLayer, selectItem, selectedItem, selectedKeys, selectedRefs, selection, selectionKey, setPrimarySelection, viewLayers } from "./state.mjs";
 import { boatRowAt, coordinatePrecision, eventPoint, screenToWorld, worldToScreen } from "./viewport.mjs";
 import { boatColours, drawAreaCircle, drawChart, drawIslandSilhouette, drawLine, drawMeasureLine, drawSearchWedge, drawWindIndicator, labelPill, magnetRing, scheduleDraw } from "./render.mjs";
@@ -34,7 +34,8 @@ const MODE_HINTS = {
   area: "Press where the area is centred and drag out its radius. Drag the edge of a selected area to resize it.",
   search: "Press on the port or position that gave the direction, drag toward the destination and let go at the distance. Snaps to compass points.",
   wind: "Press where the regional wind belongs, then drag in the direction it is blowing toward.",
-  dr: DR_HINT
+  dr: DR_HINT,
+  "plot-track": "Click the chart to place your estimated track position. Press Escape to cancel."
 };
 
 const DRAG_THRESHOLD_PX = 5;
@@ -58,6 +59,9 @@ let islandPlacement = null;
 
 // The saved route Plot Route is adding to, instead of the active route.
 let extendingRoute = null;
+
+// Navigator fix ids being resolved into a plotted track position (empty array for a free landmark plot).
+let plotTrackFixIds = null;
 
 let resolutionDraft = null;
 
@@ -119,6 +123,7 @@ export function setMode(nextMode) {
   if (nextMode !== "location") islandPlacement = null;
   extendingRoute = null;
   if (nextMode !== "resolve") resolutionDraft = null;
+  if (nextMode !== "plot-track") plotTrackFixIds = null;
   stopEdgePan();
   document.querySelectorAll(".tool").forEach((button) => button.classList.toggle("active", button.dataset.mode === mode));
   canvas.className = mode === "select" ? "" : `mode-${mode}`;
@@ -261,6 +266,7 @@ function finishMeasure(end) {
 
 function edgePanEligible() {
   return mode === "resolve"
+    || mode === "plot-track"
     || pointerState?.type === "area"
     || pointerState?.type === "search"
     || (mode === "measure" && measureStart !== null);
@@ -344,6 +350,10 @@ export function startPointer(event) {
   }
   if (mode === "resolve") {
     resolveToLocation(target);
+    return;
+  }
+  if (mode === "plot-track") {
+    placePlottedTrack(target);
     return;
   }
   if (mode === "note") {
@@ -629,6 +639,71 @@ export function beginResolution(ref) {
   resolutionDraft = { ...ref };
   islandPlacement = null;
   setMode("resolve");
+}
+
+export function beginPlotTrack(fixIds = []) {
+  plotTrackFixIds = [...fixIds];
+  islandPlacement = null;
+  setMode("plot-track");
+}
+
+function placePlottedTrack(point) {
+  const fixIds = Array.isArray(plotTrackFixIds) ? plotTrackFixIds : [];
+  let created = null;
+  let hiddenCount = 0;
+  commit((chart) => {
+    const usedFixes = fixIds.length
+      ? chart.navigatorFixes.filter((fix) => fixIds.includes(fix.id))
+      : [];
+    const latestFix = usedFixes.reduce((best, fix) => (!best || fix.t > best.t ? fix : best), null);
+    const id = makeId("track");
+    const entry = {
+      id,
+      lat: point.lat,
+      lon: point.lon,
+      day: latestFix?.day ?? "",
+      time: latestFix?.time ?? "",
+      t: latestFix && Number.isFinite(latestFix.t) ? latestFix.t : null,
+      wind: "",
+      windDeg: latestFix && Number.isFinite(latestFix.windFrom) ? latestFix.windFrom : null,
+      event: "mark",
+      source: "plotted",
+      ...(latestFix?.boat && { boat: latestFix.boat }),
+      ...(latestFix && Number.isFinite(latestFix.course) && { course: latestFix.course }),
+      ...(latestFix && Number.isFinite(latestFix.knots) && { knots: latestFix.knots }),
+      ...(latestFix && Number.isFinite(latestFix.windKnots) && { windKnots: latestFix.windKnots }),
+      ...(latestFix && Number.isFinite(latestFix.windSpeed) && { windSpeed: latestFix.windSpeed }),
+      ...(usedFixes.length && { fromFixes: usedFixes.map((fix) => fix.id) })
+    };
+    if (entry.t !== null) {
+      let insertAt = chart.track.length;
+      for (let i = chart.track.length - 1; i >= 0; i -= 1) {
+        if (Number.isFinite(chart.track[i].t) && chart.track[i].t <= entry.t) {
+          insertAt = i + 1;
+          break;
+        }
+        if (Number.isFinite(chart.track[i].t) && chart.track[i].t > entry.t) {
+          insertAt = i;
+        }
+      }
+      chart.track.splice(insertAt, 0, entry);
+    } else {
+      chart.track.push(entry);
+    }
+    for (const fix of usedFixes) {
+      fix.hidden = true;
+      hiddenCount += 1;
+    }
+    revealLayer(chart, "track", entry);
+    replaceSelectionState("track", entry.id);
+    created = entry;
+  });
+  setMode("select");
+  if (created) {
+    showToast(hiddenCount
+      ? `Track position plotted and ${hiddenCount} navigator fix${hiddenCount === 1 ? "" : "es"} hidden. Delete it to show them again.`
+      : "Track position plotted.");
+  }
 }
 
 function resolveToLocation(point) {

@@ -14,7 +14,8 @@ const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 // Stands in for the WebView2 host: answers "ready" with the latest saved workspace and records saves.
 // The workspace survives reloads in sessionStorage, as the real host keeps it in memory. Update checks
 // answer with the given releases; an install reports progress and then the given failure.
-function fakeHost({ seed, updates, platform, recording, devices, exportWithLink, importChoices }) {
+function fakeHost({ seed, updates, platform, recording, devices, exportWithLink, importChoices, tutorial }) {
+  if (!tutorial) window.__skipFirstRunTutorial = true;
   const key = "fake-host-workspace";
   if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, JSON.stringify(seed ?? null));
   const listeners = new Set();
@@ -149,8 +150,8 @@ export class Chartroom {
 
   // platform "mac" makes the stand-in answer as the macOS host does.
   // devices makes the stand-in a host that phones and tablets can connect to.
-  async open(workspace = null, { updates, platform, recording, devices, exportWithLink, importChoices } = {}) {
-    await this.page.addInitScript(fakeHost, { seed: workspace, updates, platform, recording, devices, exportWithLink, importChoices });
+  async open(workspace = null, { updates, platform, recording, devices, exportWithLink, importChoices, tutorial } = {}) {
+    await this.page.addInitScript(fakeHost, { seed: workspace, updates, platform, recording, devices, exportWithLink, importChoices, tutorial });
     await this.page.goto("https://chartroom.app/index.html");
     await expect(this.page.locator("#app-version")).toHaveText("9.9.9");
   }

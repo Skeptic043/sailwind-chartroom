@@ -708,12 +708,31 @@ test("tool shortcuts are single unique keys that leave Fit and Islands alone", a
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "f" }), /fit the chart/);
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "" }), /Add wind/);
   const restored = sanitizeWorkspace({ charts: [createChart()], settings: { shortcuts: { location: "r" }, checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 137, theme: "neon", appearance: "dusk", searchPoints: 12 } });
-  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false });
+  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), checkForUpdates: false, skippedUpdate: "0.6", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false });
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 8 } }).settings.searchPoints, 8);
   // 64 was a choice before 0.9.0.
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 64 } }).settings.searchPoints, 32);
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { theme: "sailwind", appearance: "dark" } }).settings.theme, "sailwind");
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { interfaceSize: 150 } }).settings.interfaceSize, 150);
+});
+
+test("plotted track position from navigator fixes hides them and restores them on delete", () => {
+  const chart = sanitizeWorkspace({
+    charts: [{
+      ...createChart(),
+      navigatorFixes: [
+        { id: "fix-1", t: 30, day: "1", time: "06:00", tool: "quadrant", lat: 32, error: 0.5, hidden: true },
+        { id: "fix-2", t: 30.5, day: "1", time: "06:30", tool: "chronometer", lon: -4, error: 0.5, hidden: true }
+      ],
+      track: [
+        { id: "track-plotted", lat: 32.1, lon: -4.1, t: 30.5, source: "plotted", event: "mark", fromFixes: ["fix-1", "fix-2"] }
+      ]
+    }]
+  }).charts[0];
+  assert.equal(shownItems(chart, "fix").length, 0);
+  assert.equal(shownItems(chart, "track").length, 1);
+  removeChartItems(chart, [{ kind: "track", id: "track-plotted" }]);
+  assert.equal(shownItems(chart, "fix").length, 2);
 });
 
 test("resolving a named search answers every search with that name, ignoring case", () => {

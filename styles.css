@@ -212,7 +212,7 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 
 .chart-stage { position: relative; min-width: 0; overflow: hidden; background: var(--chart-bg); }
 #chart-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
-#chart-canvas.mode-location, #chart-canvas.mode-area, #chart-canvas.mode-route, #chart-canvas.mode-measure, #chart-canvas.mode-search, #chart-canvas.mode-wind, #chart-canvas.mode-resolve, #chart-canvas.mode-dr, #chart-canvas.mode-note { cursor: crosshair; }
+#chart-canvas.mode-location, #chart-canvas.mode-area, #chart-canvas.mode-route, #chart-canvas.mode-measure, #chart-canvas.mode-search, #chart-canvas.mode-wind, #chart-canvas.mode-resolve, #chart-canvas.mode-plot-track, #chart-canvas.mode-dr, #chart-canvas.mode-note { cursor: crosshair; }
 .equipment-panel > summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
 .equipment-panel > summary::-webkit-details-marker { display: none; }
 .equipment-panel > summary h2 { margin: 0; }
@@ -822,3 +822,55 @@ body.touch #mode-hint { display: none; }
    from its ends, so its thumb couldn't reach either end. Last in the file so no field style overrides it. */
 input[type="range"] { padding: 0; margin-inline: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; accent-color: var(--accent); }
 .season-chip[hidden] { display: none; }
+
+/* ===== Guided tutorial ===== */
+.tutorial-card button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-3);
+  font-size: 0.85rem;
+}
+.tutorial-card button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+.tutorial-spotlight {
+  position: fixed;
+  border-radius: 10px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(3, 8, 10, .48);
+  pointer-events: none;
+  transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease;
+}
+.tutorial-card {
+  position: fixed;
+  pointer-events: auto;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px 16px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.tutorial-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.tutorial-step-count { font-size: 0.78rem; color: var(--muted); }
+.tutorial-close { padding: 2px 8px; font-size: 0.78rem; }
+.tutorial-title { margin: 0 0 6px; font-size: 1rem; }
+.tutorial-body { margin: 0 0 14px; font-size: 0.88rem; line-height: 1.45; color: var(--muted); }
+.tutorial-nav { display: flex; justify-content: flex-end; gap: 8px; }
+.tutorial-nav button:disabled { opacity: 0.45; cursor: default; }

@@ -18,111 +18,113 @@
         <summary role="menuitem" aria-haspopup="true" aria-expanded="false">File</summary>
         <div class="menu-popover" role="menu">
           <label class="menu-field">Active chart<select id="chart-select" aria-label="Active chart"></select></label>
-          <button id="new-chart" type="button">New chart</button>
-          <button id="chart-settings" type="button">Chart details</button>
-          <button id="manage-charts" type="button">Manage charts</button>
+          <button id="new-chart" type="button" title="Start a blank chart for a new save or world">New chart</button>
+          <button id="chart-settings" type="button" title="Rename this chart or set its Scrambled Seas seed and game clock">Chart details</button>
+          <button id="manage-charts" type="button" title="Organize charts into folders, reorder, rename or delete them">Manage charts</button>
           <hr>
-          <button id="import-json" type="button">Import chart, map or Scrambled Seas world</button>
-          <button id="export-json" type="button">Export this chart</button>
-          <button id="export-csv" type="button">Export locations as CSV</button>
-          <button id="export-all" type="button">Back up all charts</button>
-          <button id="open-folder" type="button" hidden>Open save folder</button>
+          <button id="import-json" type="button" title="Load a Chartroom backup, Sailwind Web Map file or Scrambled Seas world XML">Import chart, map or Scrambled Seas world</button>
+          <button id="export-json" type="button" title="Save just this chart to a JSON file you can share or re-import">Export this chart</button>
+          <button id="export-csv" type="button" title="Export all charted locations and coordinates as a spreadsheet CSV">Export locations as CSV</button>
+          <button id="export-all" type="button" title="Save every chart and folder into one backup file">Back up all charts</button>
+          <button id="open-folder" type="button" title="Open the folder on your computer where Chartroom saves your charts" hidden>Open save folder</button>
           <hr id="devices-separator" hidden>
-          <button id="open-devices" type="button" hidden>Mobile device link</button>
+          <button id="open-devices" type="button" title="Use Chartroom on a phone or tablet on the same Wi-Fi" hidden>Mobile device link</button>
           <hr>
-          <button id="open-settings" type="button" hidden>Settings</button>
+          <button id="open-settings" type="button" title="Change theme, text size, keyboard shortcuts and navigator fix limit" hidden>Settings</button>
           <p id="storage-note" class="menu-note">Everything stays in this browser unless you export it.</p>
         </div>
       </details>
       <details class="app-menu" data-menu="edit">
         <summary role="menuitem" aria-haspopup="true" aria-expanded="false">Edit</summary>
         <div class="menu-popover menu-compact" role="menu">
-          <button id="undo" type="button">Undo <kbd>Ctrl Z</kbd></button>
-          <button id="redo" type="button">Redo <kbd>Ctrl Y</kbd></button>
+          <button id="undo" type="button" title="Undo the last change on this chart">Undo <kbd>Ctrl Z</kbd></button>
+          <button id="redo" type="button" title="Redo a change you undid">Redo <kbd>Ctrl Y</kbd></button>
           <hr>
-          <button id="lock-selected" type="button">Lock selected</button>
-          <button id="unlock-selected" type="button">Unlock selected</button>
+          <button id="lock-selected" type="button" title="Prevent the selected items from being dragged or deleted by accident">Lock selected</button>
+          <button id="unlock-selected" type="button" title="Allow the selected items to be moved or deleted again">Unlock selected</button>
         </div>
       </details>
       <details class="app-menu" data-menu="view">
         <summary role="menuitem" aria-haspopup="true" aria-expanded="false">View</summary>
         <div class="menu-popover" role="menu">
           <p class="menu-heading">Chart marks</p>
-          <label class="menu-check"><input id="layer-locations" type="checkbox" checked><span>Locations</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-location-islands" type="checkbox" checked><span>Islands</span></label>
-          <label class="menu-check"><input id="layer-routes" type="checkbox" checked><span>Routes</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-distances" type="checkbox" checked><span>Route distances</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-saved-routes" type="checkbox" checked><span>Saved routes</span></label>
-          <label class="menu-check"><input id="layer-measure" type="checkbox" checked><span>Measure line</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-red-lines" type="checkbox" checked><span>Red lines</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-blue-lines" type="checkbox" checked><span>Blue lines</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-green-lines" type="checkbox" checked><span>Green lines</span></label>
-          <label class="menu-check"><input id="layer-dead-reckoning" type="checkbox" checked><span>Dead reckoning</span></label>
-          <label class="menu-check"><input id="layer-areas" type="checkbox" checked><span>Rough areas</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-area-islands" type="checkbox" checked><span>Islands</span></label>
-          <label class="menu-check"><input id="layer-searches" type="checkbox" checked><span>Search areas</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-search-lines" type="checkbox" checked><span>Search lines</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-search-islands" type="checkbox" checked><span>Islands</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-search-redundant" type="checkbox"><span>Show redundant areas</span></label>
-          <label class="menu-check"><input id="layer-winds" type="checkbox" checked><span>Wind indicators</span></label>
+          <label class="menu-check" title="Show or hide charted locations and islands"><input id="layer-locations" type="checkbox" checked><span>Locations</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide island outlines attached to locations"><input id="layer-location-islands" type="checkbox" checked><span>Islands</span></label>
+          <label class="menu-check" title="Show or hide your active plotted route"><input id="layer-routes" type="checkbox" checked><span>Routes</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide leg distances along routes"><input id="layer-distances" type="checkbox" checked><span>Route distances</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide saved routes"><input id="layer-saved-routes" type="checkbox" checked><span>Saved routes</span></label>
+          <label class="menu-check" title="Show or hide ruler measure lines and coloured reference lines"><input id="layer-measure" type="checkbox" checked><span>Measure line</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide red kept lines"><input id="layer-red-lines" type="checkbox" checked><span>Red lines</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide blue kept lines"><input id="layer-blue-lines" type="checkbox" checked><span>Blue lines</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide green kept lines"><input id="layer-green-lines" type="checkbox" checked><span>Green lines</span></label>
+          <label class="menu-check" title="Show or hide positions estimated with the Dead reckoning tool"><input id="layer-dead-reckoning" type="checkbox" checked><span>Dead reckoning</span></label>
+          <label class="menu-check" title="Show or hide circular rough-area guesses"><input id="layer-areas" type="checkbox" checked><span>Rough areas</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide island outlines inside rough areas"><input id="layer-area-islands" type="checkbox" checked><span>Islands</span></label>
+          <label class="menu-check" title="Show or hide directional search wedges from mission hints"><input id="layer-searches" type="checkbox" checked><span>Search areas</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide the centre bearing lines of search areas"><input id="layer-search-lines" type="checkbox" checked><span>Search lines</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide island outlines inside search areas"><input id="layer-search-islands" type="checkbox" checked><span>Islands</span></label>
+          <label class="menu-check menu-check-sub" title="Show full search wedges even when overlapping searches narrow them down"><input id="layer-search-redundant" type="checkbox"><span>Show redundant areas</span></label>
+          <label class="menu-check" title="Show or hide regional wind arrows you placed on the chart"><input id="layer-winds" type="checkbox" checked><span>Wind indicators</span></label>
           <hr>
           <p class="menu-heading">Chart display</p>
-          <label class="menu-check"><input id="layer-grid" type="checkbox" checked><span>Coordinate grid</span></label>
-          <label class="menu-check"><input id="layer-labels" type="checkbox" checked><span>Chart labels</span></label>
-          <label class="menu-check"><input id="layer-boats" type="checkbox" checked><span>Boat markers</span></label>
-          <label class="menu-check"><input id="layer-islands" type="checkbox" checked><span>Island outlines</span></label>
+          <label class="menu-check" title="Show or hide latitude and longitude grid lines"><input id="layer-grid" type="checkbox" checked><span>Coordinate grid</span></label>
+          <label class="menu-check" title="Show or hide text labels on the chart"><input id="layer-labels" type="checkbox" checked><span>Chart labels</span></label>
+          <label class="menu-check" title="Show or hide boat silhouettes attached to locations"><input id="layer-boats" type="checkbox" checked><span>Boat markers</span></label>
+          <label class="menu-check" title="Show or hide island outlines across the chart"><input id="layer-islands" type="checkbox" checked><span>Island outlines</span></label>
           <hr>
           <p class="menu-heading">Recorded track</p>
-          <label class="menu-check"><input id="layer-track" type="checkbox" checked><span>Recorded track</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-track-lines" type="checkbox" checked><span>Track lines</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-track-cv" type="checkbox" checked><span>Coordinate Viewer</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-track-voyage" type="checkbox" checked><span>Voyage Recorder</span></label>
-          <label class="menu-check menu-check-sub-sub"><input id="layer-track-voyage-automatic" type="checkbox" checked><span>Automatic locations</span></label>
-          <label class="menu-check menu-check-sub-sub"><input id="layer-track-voyage-manual" type="checkbox" checked><span>Manual locations</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-track-winds" type="checkbox" checked><span>Wind direction</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-navigator-fixes" type="checkbox" checked><span>Navigator fixes</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-track-key" type="checkbox"><span>Track key</span></label>
-          <label class="menu-check"><input id="layer-key-overlay" type="checkbox"><span>Voyage Recorder hotkeys</span></label>
+          <label class="menu-check" title="Show or hide all recorded and plotted track positions"><input id="layer-track" type="checkbox" checked><span>Recorded track</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide the lines connecting consecutive track positions"><input id="layer-track-lines" type="checkbox" checked><span>Track lines</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide positions imported from Coordinate Viewer"><input id="layer-track-cv" type="checkbox" checked><span>Coordinate Viewer</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide positions recorded by Voyage Recorder"><input id="layer-track-voyage" type="checkbox" checked><span>Voyage Recorder</span></label>
+          <label class="menu-check menu-check-sub-sub" title="Show or hide automatic periodic positions from Voyage Recorder"><input id="layer-track-voyage-automatic" type="checkbox" checked><span>Automatic locations</span></label>
+          <label class="menu-check menu-check-sub-sub" title="Show or hide manual Location marks pressed in Voyage Recorder"><input id="layer-track-voyage-manual" type="checkbox" checked><span>Manual locations</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide wind arrows recorded along your track"><input id="layer-track-winds" type="checkbox" checked><span>Wind direction</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide Virtual Crew navigator position fixes and error areas"><input id="layer-navigator-fixes" type="checkbox" checked><span>Navigator fixes</span></label>
+          <label class="menu-check menu-check-sub" title="Show or hide the floating legend explaining track line styles and colours"><input id="layer-track-key" type="checkbox"><span>Track key</span></label>
+          <label class="menu-check" title="Show or hide a floating reminder of your Voyage Recorder hotkeys"><input id="layer-key-overlay" type="checkbox"><span>Voyage Recorder hotkeys</span></label>
           <hr>
           <p class="menu-heading">Map layers</p>
-          <label class="menu-check"><input id="layer-vanilla" type="checkbox"><span>Vanilla map</span></label>
-          <label id="layer-imported-row" class="menu-check" hidden><input id="layer-imported-map" type="checkbox" checked><span>Imported map</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-secrets" type="checkbox"><span>Secret islands</span></label>
-          <label class="menu-check"><input id="layer-trade-winds" type="checkbox"><span>Trade winds</span></label>
-          <label class="menu-check menu-check-sub"><input id="layer-expanded-winds" type="checkbox"><span>Border Expander winds</span></label>
-          <label class="menu-check"><input id="layer-climate-winds" type="checkbox"><span>Climate winds</span></label>
+          <label class="menu-check" title="Show the vanilla Sailwind island layout under the chart"><input id="layer-vanilla" type="checkbox"><span>Vanilla map</span></label>
+          <label id="layer-imported-row" class="menu-check" title="Show islands from an imported Scrambled Seas world file" hidden><input id="layer-imported-map" type="checkbox" checked><span>Imported map</span></label>
+          <label class="menu-check menu-check-sub" title="Reveal secret islands on the vanilla or imported map"><input id="layer-secrets" type="checkbox"><span>Secret islands</span></label>
+          <label class="menu-check" title="Show Sailwind's regional trade wind bands"><input id="layer-trade-winds" type="checkbox"><span>Trade winds</span></label>
+          <label class="menu-check menu-check-sub" title="Extend trade wind bands for Border Expander worlds"><input id="layer-expanded-winds" type="checkbox"><span>Border Expander winds</span></label>
+          <label class="menu-check" title="Show seasonal wind patterns from the Climate mod"><input id="layer-climate-winds" type="checkbox"><span>Climate winds</span></label>
           <hr>
           <p class="menu-heading">Layout</p>
-          <button id="fit-chart" type="button">Fit chart data</button>
-          <button id="toggle-left-panel" type="button" aria-pressed="false">Hide chart tools</button>
-          <button id="toggle-right-panel" type="button" aria-pressed="false">Hide chart items</button>
-          <button id="pin-window" type="button" hidden>Keep Chartroom on top</button>
+          <button id="fit-chart" type="button" title="Zoom and pan so all items on this chart fit in view">Fit chart data</button>
+          <button id="toggle-left-panel" type="button" aria-pressed="false" title="Show or hide the left Tools panel">Hide chart tools</button>
+          <button id="toggle-right-panel" type="button" aria-pressed="false" title="Show or hide the right Items panel">Hide chart items</button>
+          <button id="pin-window" type="button" title="Keep the Chartroom window above other windows while sailing" hidden>Keep Chartroom on top</button>
         </div>
       </details>
       <details class="app-menu" data-menu="voyage">
         <summary role="menuitem" aria-haspopup="true" aria-expanded="false">Voyage</summary>
         <div class="menu-popover" role="menu">
           <p class="menu-heading">Recorded track</p>
-          <button id="follow-track" type="button" hidden>Follow live (Voyage Recorder)</button>
-          <button id="follow-track-cv" type="button" hidden>Follow live (Coordinate Viewer)</button>
-          <button id="import-track" type="button">Import file</button>
-          <button id="paste-track" type="button">Paste positions</button>
-          <button id="clear-track" type="button">Clear track</button>
+          <button id="follow-track" type="button" title="Watch a Voyage Recorder log live as you sail" hidden>Follow live (Voyage Recorder)</button>
+          <button id="follow-track-cv" type="button" title="Watch a Coordinate Viewer log live as you sail" hidden>Follow live (Coordinate Viewer)</button>
+          <button id="import-track" type="button" title="Load positions from a Voyage Recorder or Coordinate Viewer log file">Import file</button>
+          <button id="paste-track" type="button" title="Paste copied coordinates or log lines directly onto your track">Paste positions</button>
+          <button id="plot-track-position" type="button" title="Click a landmark or known spot on the chart to add a manual position to your track (useful with Navigator fixes)">Mark position on track</button>
+          <button id="clear-track" type="button" title="Remove the recorded track and navigator fixes from this chart (can be undone)">Clear track</button>
           <hr>
           <p class="menu-heading">Voyage files</p>
-          <button id="export-voyage" type="button">Save voyage to file</button>
-          <button id="compare-voyage" type="button">Compare a voyage</button>
+          <button id="export-voyage" type="button" title="Save a selected stretch of your recorded track as a shareable .voyage.json file">Save voyage to file</button>
+          <button id="compare-voyage" type="button" title="Overlay another .voyage.json file on this chart to compare routes and times">Compare a voyage</button>
           <hr>
           <p class="menu-heading">Chartroom Voyages</p>
-          <button id="browse-voyages" type="button">Browse voyages &amp; races</button>
-          <button id="share-voyage" type="button">Share voyage</button>
-          <button id="enter-race" type="button">Enter a race</button>
+          <button id="browse-voyages" type="button" title="Browse shared worlds, heatmaps, voyages and races from Chartroom Voyages">Browse voyages &amp; races</button>
+          <button id="share-voyage" type="button" title="Export a stretch of your track and open the Chartroom Voyages share form">Share voyage</button>
+          <button id="enter-race" type="button" title="Check a stretch of your track against a race course and open the race entry form">Enter a race</button>
         </div>
       </details>
       <details class="app-menu" data-menu="help">
         <summary role="menuitem" aria-haspopup="true" aria-expanded="false">Help</summary>
         <div class="menu-popover" role="menu">
-          <button id="help" type="button">Help and shortcuts</button>
+          <button id="help" type="button" title="View keyboard shortcuts and quick reference">Help and shortcuts</button>
+          <button id="tutorial" type="button" title="Run the guided walkthrough of Chartroom's basics">Tutorial</button>
           <details id="text-menu" class="menu-sub" hidden>
             <summary>Text</summary>
             <div class="menu-sub-items">
@@ -159,6 +161,16 @@
     <button id="update-bar-install" class="primary" type="button">Update now</button>
     <button id="update-bar-dismiss" type="button">Dismiss</button>
   </div>
+  <dialog id="tutorial-welcome" aria-labelledby="tutorial-welcome-title">
+    <div class="dialog-card">
+      <h2 id="tutorial-welcome-title">Welcome to Sailwind Chartroom</h2>
+      <p>Would you like a short tutorial on the basics? You can also open it anytime from Help &gt; Tutorial.</p>
+      <div class="dialog-actions">
+        <button id="tutorial-welcome-dismiss" type="button">Not now</button>
+        <button id="tutorial-welcome-start" class="primary" type="button">Start tutorial</button>
+      </div>
+    </div>
+  </dialog>
 
   <main class="app-shell">
     <aside class="left-panel panel-scroll" aria-label="Chart controls">
@@ -185,6 +197,12 @@
         <h2>Connect track</h2>
         <p id="track-connect-detail" class="fineprint"></p>
         <button id="track-connect" class="primary" type="button">Connect</button>
+      </section>
+
+      <section id="fix-plot-panel" class="panel-section" hidden>
+        <h2>Plot location</h2>
+        <p id="fix-plot-detail" class="fineprint"></p>
+        <button id="fix-plot-start" class="primary" type="button">Plot location</button>
       </section>
 
       <section id="dr-panel" class="panel-section dr-panel" hidden>

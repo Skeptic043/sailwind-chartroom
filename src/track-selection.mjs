@@ -3,13 +3,17 @@
 // can be connected from the Connect track panel under the tools, making the stretches one.
 import { formatDuration, makeId } from "./model.mjs";
 import { besideGap, connectionBetween, sailedStats, trackToRoutePoints } from "./track.mjs";
+import { fixOverlapBox } from "./fixes.mjs";
+import { beginPlotTrack } from "./interaction.mjs";
 import { formatNm } from "./format.mjs";
-import { elements, showToast } from "./dom.mjs";
+import { canvas, elements, showToast } from "./dom.mjs";
 import { activeChart, commit, replaceSelectionState, revealLayer, selectedRefs } from "./state.mjs";
 
 export function initTrackSelection() {
   elements["track-to-route"].addEventListener("click", trackSelectionToRoute);
   elements["track-connect"].addEventListener("click", connectSelection);
+  elements["fix-plot-start"]?.addEventListener("click", plotFromSelectedFixes);
+  elements["plot-track-position"]?.addEventListener("click", () => beginPlotTrack([]));
 }
 
 // Shown for a position beside a gap, saying how to pick the other side, and for two selected positions,
@@ -45,6 +49,35 @@ function connectSelection() {
 function selectedTrackPoints(chart) {
   const ids = new Set(selectedRefs().filter((ref) => ref.kind === "track").map((ref) => ref.id));
   return chart.track.filter((point) => ids.has(point.id));
+}
+
+function selectedFixes(chart) {
+  const ids = new Set(selectedRefs().filter((ref) => ref.kind === "fix").map((ref) => ref.id));
+  return chart.navigatorFixes.filter((fix) => ids.has(fix.id));
+}
+
+// Shown when one or more navigator fixes are selected, offering to plot a track position from them.
+export function renderFixPlot() {
+  const panel = elements["fix-plot-panel"];
+  if (!panel) return;
+  const chart = activeChart();
+  const fixes = selectedFixes(chart);
+  const shown = fixes.length > 0 && fixes.length === selectedRefs().length;
+  panel.hidden = !shown;
+  if (!shown) return;
+  const { width, height } = canvas.getBoundingClientRect();
+  const overlap = fixes.length >= 2 ? fixOverlapBox(fixes, width, height) : null;
+  elements["fix-plot-detail"].textContent = fixes.length === 1
+    ? "Click Plot location, then click where you think you are. This fix will be hidden until the plotted position is deleted."
+    : overlap
+    ? `${fixes.length} fixes selected with an overlapping possible area highlighted. Click Plot location, then click where you think you are; these fixes will hide until the position is deleted.`
+    : `${fixes.length} fixes selected (their error areas do not overlap). You can still plot a position and hide these fixes.`;
+}
+
+function plotFromSelectedFixes() {
+  const fixes = selectedFixes(activeChart());
+  if (!fixes.length) return;
+  beginPlotTrack(fixes.map((fix) => fix.id));
 }
 
 export function renderTrackSelection() {

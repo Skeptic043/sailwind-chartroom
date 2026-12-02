@@ -158,10 +158,10 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "line") return layers.measure && layers[`${item.color}Lines`];
   // With equipment readings on, a position whose place the player couldn't have found stays hidden until
   // equipment readings are turned off again. Latitude-only readings are drawn as lines of latitude instead.
-  if (kind === "track") return trackLayerShown(chart, item, layers) && (!chart.equipment?.enabled || fullyKnown(chart, item));
+  if (kind === "track") return trackLayerShown(chart, item, layers) && (!chart.equipment?.enabled || item.source === "plotted" || fullyKnown(chart, item));
   if (kind === "dr") return layers.deadReckoning;
   if (kind === "note") return layers.notes;
-  if (kind === "fix") return layers.track && layers.navigatorFixes;
+  if (kind === "fix") return layers.track && layers.navigatorFixes && item?.hidden !== true;
   if (kind === "map-island") return layers.importedMap && (layers.secretIslands || !islandById(item.id)?.secret);
   return true;
 }
@@ -214,7 +214,10 @@ export function revealLayer(chart, kind, item) {
   if (kind === "dr") layers.deadReckoning = true;
   if (kind === "fix") layers.track = layers.navigatorFixes = true;
   if (kind === "note") layers.notes = true;
-  if (kind === "track") layers.track = layers[trackSourceLayer(item)] = true;
+  if (kind === "track") {
+    layers.track = true;
+    if (item?.source !== "plotted") layers[trackSourceLayer(item)] = true;
+  }
 }
 
 // Positions from Voyage Recorder and from Coordinate Viewer show and hide separately.
@@ -226,7 +229,9 @@ function trackSourceLayer(point) {
 // whether it was recorded automatically or by hand. A hidden position takes its dot, wind, line and
 // arrow with it. Race markers follow only their source.
 export function trackLayerShown(chart, point, layers = chart.layers) {
-  if (!layers.track || !layers[trackSourceLayer(point)]) return false;
+  if (!layers.track) return false;
+  if (point?.source === "plotted") return true;
+  if (!layers[trackSourceLayer(point)]) return false;
   if (point?.source !== "voyage" || point.event?.startsWith("race-")) return true;
   return layers[point.event === "mark" ? "trackVoyageManualLocations" : "trackVoyageAutomaticLocations"];
 }
@@ -285,7 +290,7 @@ export const APPEARANCE_IDS = Object.freeze(["system", "light", "dark"]);
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), checkForUpdates: true, skippedUpdate: "", interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
@@ -293,6 +298,7 @@ function sanitizeSettings(value) {
     shortcuts: sanitizeShortcuts(value?.shortcuts),
     checkForUpdates: value?.checkForUpdates !== false,
     skippedUpdate: cleanText(value?.skippedUpdate, 40),
+    tutorialSeen: value?.tutorialSeen === true,
     interfaceSize: INTERFACE_SIZES.includes(value?.interfaceSize) ? value.interfaceSize : 0,
     theme: THEME_IDS.includes(value?.theme) ? value.theme : "chartroom",
     appearance: APPEARANCE_IDS.includes(value?.appearance) ? value.appearance : "system",
@@ -566,11 +572,26 @@ export function removeChartItems(chart, refs) {
   const idsOf = (kind) => new Set(refs.filter((ref) => ref.kind === kind).map((ref) => ref.id));
   const removedNotes = idsOf("note");
   const removedFixes = idsOf("fix");
+  const removedTrack = idsOf("track");
+  const restoredFixIds = new Set();
+  if (removedTrack.size) {
+    for (const point of chart.track) {
+      if (removedTrack.has(point.id) && Array.isArray(point.fromFixes)) {
+        for (const fixId of point.fromFixes) restoredFixIds.add(fixId);
+      }
+    }
+  }
   chart.dismissedFixes = [...new Set([...chart.dismissedFixes, ...chart.navigatorFixes.filter((fix) => removedFixes.has(fix.id)).map(navigatorFixKey)])].slice(-MAX_DISMISSED_NOTES);
   dismissNotes(chart, chart.notes.filter((note) => removedNotes.has(note.id) && note.recorderId).map((note) => note.recorderId));
   for (const [kind, key] of Object.entries(ITEM_LISTS)) {
     const ids = idsOf(kind);
     if (ids.size) chart[key] = chart[key].filter((item) => !ids.has(item.id));
+  }
+  if (restoredFixIds.size) {
+    const stillUsed = new Set(chart.track.flatMap((point) => Array.isArray(point.fromFixes) ? point.fromFixes : []));
+    for (const fix of chart.navigatorFixes) {
+      if (restoredFixIds.has(fix.id) && !stillUsed.has(fix.id)) delete fix.hidden;
+    }
   }
   const mapIslands = idsOf("map-island");
   if (mapIslands.size && chart.scramble) chart.scramble.islands = chart.scramble.islands.filter((island) => !mapIslands.has(island.id));
@@ -1203,7 +1224,11 @@ function sanitizeTrackPoint(value, legacyWind = false) {
     ...(value.joinPrevious === true && { joinPrevious: true }),
     // A recorded location or race marker's id from Voyage Recorder, so its undo can find it.
     ...(cleanText(value.markId, 40) && { markId: cleanText(value.markId, 40) }),
-    ...(value.source === "voyage" && { source: "voyage" }),
+    ...((value.source === "voyage" || value.source === "plotted") && { source: value.source }),
+    // Navigator fix ids hidden when this position was plotted from them, so deleting it brings them back.
+    ...(Array.isArray(value.fromFixes) && value.fromFixes.length && {
+      fromFixes: [...new Set(value.fromFixes.map((id) => cleanText(id, 120)).filter(Boolean))]
+    }),
     // Real time (Unix seconds) and wind strength, from Voyage Recorder 0.2.0 on.
     ...(Number.isFinite(value.utc) && value.utc > 0 && { utc: Number(value.utc) }),
     ...(Number.isFinite(value.windKnots) && value.windKnots >= 0 && { windKnots: Number(value.windKnots) }),
@@ -1685,6 +1710,7 @@ function sanitizeNavigatorFix(value) {
     ...(cleanText(value.navigator, 60) && { navigator: cleanText(value.navigator, 60) }),
     ...(cleanText(value.sky, 40) && { sky: cleanText(value.sky, 40) }),
     ...(value.showLabel === false && { showLabel: false }),
+    ...(value.hidden === true && { hidden: true }),
     // The boat, course, speed and wind when it was taken, as on a recorded position.
     ...(cleanText(value.boat, 60) && { boat: recordedBoatName(value.boat) }),
     ...(Number.isFinite(value.course) && { course: normalizeDegrees(value.course) }),

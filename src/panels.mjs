@@ -9,7 +9,7 @@ import { centerOn, drawChart, trackWindColour } from "./render.mjs";
 import { mapPalette } from "./theme.mjs";
 import { SEASON_LABELS, seasonAt } from "./seasons.mjs";
 import { renderDeadReckoning } from "./dead-reckoning-panel.mjs";
-import { renderTrackConnect, renderTrackSelection } from "./track-selection.mjs";
+import { renderFixPlot, renderTrackConnect, renderTrackSelection } from "./track-selection.mjs";
 import { latestPosition, positionLabel } from "./dead-reckoning.mjs";
 import { formatGameTime } from "./gametime.mjs";
 import { FIX_ROUNDING_DEG, fixFocus, fixReading } from "./fixes.mjs";
@@ -145,6 +145,7 @@ export function renderRouteSummary() {
 export function renderInspector() {
   const item = selectedItem();
   renderTrackConnect();
+  renderFixPlot();
   const isFeature = selection?.kind === "feature" && item;
   const isRoute = (selection?.kind === "route" || selection?.kind === "saved-point") && item;
   const isSavedRoute = selection?.kind === "saved-route" && item;
@@ -444,7 +445,9 @@ function renderTrackReading(item, knowledge) {
     : [knowledge.lat ? formatDegreesMinutes(item.lat, "lat") : "", knowledge.lon ? formatDegreesMinutes(item.lon, "lon") : ""].filter(Boolean).join(" · ") || "Position hidden by equipment";
   elements["track-source"].textContent = [
     knowledge.lat && knowledge.lon ? `${item.lat.toFixed(4)}, ${item.lon.toFixed(4)}` : "",
-    item.source === "voyage" ? "Voyage Recorder" : "Coordinate Viewer",
+    item.source === "voyage" ? "Voyage Recorder"
+      : item.source === "plotted" ? (item.fromFixes?.length ? "Plotted from navigator fixes" : "Plotted manually")
+      : "Coordinate Viewer",
     TRACK_EVENT_TEXT[item.event]
   ].filter(Boolean).join(" · ");
   readingCards(elements["track-cards"], [

@@ -48,7 +48,7 @@ Use Chartroom in the browser of a phone or tablet on the same Wi-Fi without inst
 
 ## Sharing and racing
 
-[Chartroom Voyages](https://skeptic043.github.io/sailwind-chartroom-voyages/) hosts shared voyages, worlds, heatmaps and race boards. The `Voyage` menu's `Chartroom Voyages` commands work with the site: `Browse voyages & races`, `Share voyage` and `Enter a race` (and `Publish as race` in the `Route` panel turns a planned route into a race). Sharing a voyage or publishing a race also publishes its world if the site doesn't have it yet. Submissions require a GitHub account and are made in your browser. Chartroom only saves the file and opens the correct form.
+[Chartroom Voyages](https://skeptic043.github.io/sailwind-chartroom-voyages/) hosts shared voyages, worlds, heatmaps and race boards. If you want the in-game Chartroom Voyages boards at capital harbors to browse, track and enter races directly inside Sailwind, install [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder); Sailwind Chartroom is an optional desktop companion that adds full route customization, open-water race marks and detailed track trimming. The `Voyage` menu's `Chartroom Voyages` commands work with the site: `Browse voyages & races`, `Share voyage` and `Enter a race` (and `Publish as race` in the `Route` panel turns a planned route into a race). Sharing a voyage or publishing a race also publishes its world if the site doesn't have it yet. Submissions require a GitHub account and are made in your browser. Chartroom only saves the file and opens the correct form.
 
 ## Credits
 

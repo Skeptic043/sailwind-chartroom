@@ -99,3 +99,39 @@ export function fixDateTime(chart, fix) {
   const rough = fix.sky || roughTimeOfDay(chart, { t: fix.t, lat: fix.lat ?? chart?.view?.lat, lon: fix.lon ?? chart?.view?.lon });
   return [dayTag, rough].filter(Boolean).join(" ");
 }
+
+// World-space intersection of the error boxes of two or more navigator fixes, projected to screen coordinates.
+// Returns null if fewer than two fixes are given or their possible areas do not overlap.
+export function fixOverlapBox(fixes, width, height) {
+  if (!Array.isArray(fixes) || fixes.length < 2) return null;
+  let latMin = -Infinity, latMax = Infinity;
+  let lonMin = -Infinity, lonMax = Infinity;
+  for (const fix of fixes) {
+    const spread = (Number.isFinite(fix.error) ? fix.error : 0) + FIX_ROUNDING_DEG;
+    if (Number.isFinite(fix.lat)) {
+      latMin = Math.max(latMin, fix.lat - spread);
+      latMax = Math.min(latMax, fix.lat + spread);
+    }
+    if (Number.isFinite(fix.lon)) {
+      lonMin = Math.max(lonMin, fix.lon - spread);
+      lonMax = Math.min(lonMax, fix.lon + spread);
+    }
+  }
+  if (latMin > latMax || lonMin > lonMax) return null;
+  const hasLat = Number.isFinite(latMin) && Number.isFinite(latMax);
+  const hasLon = Number.isFinite(lonMin) && Number.isFinite(lonMax);
+  if (!hasLat && !hasLon) return null;
+  const nw = worldToScreen({ lat: hasLat ? latMax : 0, lon: hasLon ? lonMin : 0 });
+  const se = worldToScreen({ lat: hasLat ? latMin : 0, lon: hasLon ? lonMax : 0 });
+  return {
+    x0: hasLon ? Math.min(nw.x, se.x) : 0,
+    x1: hasLon ? Math.max(nw.x, se.x) : width,
+    y0: hasLat ? Math.min(nw.y, se.y) : 0,
+    y1: hasLat ? Math.max(nw.y, se.y) : height,
+    latMin: hasLat ? latMin : null,
+    latMax: hasLat ? latMax : null,
+    lonMin: hasLon ? lonMin : null,
+    lonMax: hasLon ? lonMax : null,
+    bounded: hasLat && hasLon
+  };
+}
