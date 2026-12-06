@@ -13,6 +13,7 @@ import { renderFixPlot, renderTrackConnect, renderTrackSelection } from "./track
 import { latestPosition, positionLabel } from "./dead-reckoning.mjs";
 import { formatGameTime } from "./gametime.mjs";
 import { FIX_ROUNDING_DEG, fixFocus, fixReading } from "./fixes.mjs";
+import { isModIslandDetected } from "./mod-islands.mjs";
 import { LOCATION_ICONS } from "./icons.mjs";
 import { readingKnowledge } from "./equipment.mjs";
 import { renderEquipment } from "./equipment-panel.mjs";
@@ -103,6 +104,9 @@ export const LAYER_CONTROLS = Object.freeze([
   ["layer-navigator-fixes", "navigatorFixes", ["track"]],
   ["layer-vanilla", "vanillaMap", []],
   ["layer-secrets", "secretIslands", ["vanillaMap"]],
+  ["layer-mod-bottleneck", "modBottleneck", ["vanillaMap"]],
+  ["layer-mod-huelva", "modHuelva", ["vanillaMap"]],
+  ["layer-mod-tamarack", "modTamarack", ["vanillaMap"]],
   ["layer-terra-incognita", "terraIncognita", []],
   ["layer-trade-winds", "tradeWinds", []],
   ["layer-expanded-winds", "expandedWinds", ["tradeWinds"]],
@@ -116,6 +120,17 @@ function renderLayerControls() {
   for (const [elementId, key, parents] of LAYER_CONTROLS) {
     elements[elementId].checked = layers[key];
     elements[elementId].disabled = parents.some((parent) => !parent.split("|").some(shown));
+  }
+  for (const [elementId, key, defaultTitle] of [
+    ["layer-mod-bottleneck", "modBottleneck", "Show Bottleneck Isle from Better Ports on the map"],
+    ["layer-mod-huelva", "modHuelva", "Show Huelva from Age of Exploration on the map"],
+    ["layer-mod-tamarack", "modTamarack", "Show Tamarack Island and Dalkey Reef on the map"]
+  ]) {
+    const detected = isModIslandDetected(chart.recording, key);
+    if (detected) elements[elementId].checked = true;
+    elements[elementId].disabled = !layers.vanillaMap || detected;
+    const label = elements[elementId].closest("label");
+    if (label) label.title = detected ? "Detected in this chart's recording" : defaultTitle;
   }
   elements["layer-terra-incognita"].disabled = !terraIncognitaRecorded(chart);
   elements["clear-track"].disabled = activeChart().track.length === 0;

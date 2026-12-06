@@ -17,6 +17,7 @@ const HULLS = Object.freeze({
   leopard: { deckY: 25, points: [[2, 18], [16, 19], [25, 25], [98, 22], [89, 41], [23, 44], [6, 35]] },
   santaMaria: { deckY: 27, points: [[4, 16], [18, 17], [27, 27], [91, 25], [96, 29], [86, 43], [30, 46], [9, 38]] },
   asturias: { deckY: 24, points: [[2, 14], [18, 15], [27, 24], [90, 23], [98, 17], [92, 36], [83, 45], [24, 46], [6, 35]] },
+  cagafuego: { deckY: 25, points: [[2, 12], [14, 13], [21, 18], [29, 25], [88, 24], [98, 18], [92, 37], [82, 46], [22, 47], [5, 36]] },
   paraw: { deckY: 35, points: [[5, 34], [24, 36], [94, 31], [85, 39], [27, 41], [10, 38]] },
   sanJuan: { deckY: 28, points: [[4, 20], [19, 21], [27, 28], [89, 26], [96, 29], [86, 42], [29, 45], [9, 38]] },
   cutter: { deckY: 35, points: [[9, 34], [27, 36], [91, 32], [82, 40], [31, 42], [14, 39]] }
@@ -46,6 +47,7 @@ export const BOAT_CATALOG = Object.freeze([
 
   boat("age-of-exploration/santa-maria", "Santa Maria", "Age of Exploration", "Medium", null, { hull: "santaMaria", rigs: [rig(28, 10, "lateen", 19, -1), rig(53, 3, "square", 24, 1, { tiers: 2 }), rig(76, 7, "square", 19)], structures: [[[5, 14], [22, 14], [28, 26], [7, 26]]], bowsprit: true, sternFlag: true }),
   boat("age-of-exploration/asturias", "Asturias", "Age of Exploration", "Large", null, { hull: "asturias", rigs: [rig(24, 9, "lateen", 17, -1), rig(44, 3, "square", 20, 1, { tiers: 2 }), rig(63, 2, "square", 22, 1, { tiers: 2 }), rig(81, 6, "square", 18, 1, { tiers: 2 })], structures: [[[3, 11], [20, 11], [27, 23], [5, 23]]], bowsprit: true, gunports: 6, sternFlag: true }),
+  boat("age-of-exploration/cagafuego", "Cagafuego", "Age of Exploration", "Large", 43.3, { hull: "cagafuego", rigs: [rig(18, 11, "lateen", 14, -1), rig(34, 8, "lateen", 17, -1), rig(55, 2, "square", 22, 1, { tiers: 2 }), rig(76, 4, "square", 19, 1, { tiers: 2 }), rig(86, 10, "staysail", 18, 1, { mast: false })], structures: [[[3, 10], [16, 10], [22, 18], [4, 18]], [[16, 16], [24, 16], [29, 24], [18, 24]]], bowsprit: true, gunports: 8, sternFlag: true }),
   boat("dinghies/cutter", "Cutter", "Dinghies", "Small", 7.9, { hull: "cutter", rigs: [rig(54, 9, "gaff", 23, -1), rig(55, 12, "staysail", 30, 1, { mast: false })], bowsprit: true }),
   boat("happy-bay/boat", "Happy Bay Boat", "Happy Bay Boat", "Medium", 18.6, { hull: "happyBay", rigs: [rig(47, 5, "junk", 24, -1), rig(71, 9, "junk", 19, -1), rig(72, 11, "staysail", 22, 1, { mast: false })], structures: [[[5, 18], [24, 18], [30, 23], [28, 29], [6, 29]]], bowsprit: true }),
   boat("hms-leopard/leopard", "HMS Leopard", "HMS Leopard", "Large", 53.0, { hull: "leopard", rigs: [rig(30, 2, "square", 21, 1, { tiers: 2 }), rig(52, 1, "square", 24, 1, { tiers: 2 }), rig(74, 4, "square", 20, 1, { tiers: 2 })], structures: [[[3, 12], [20, 12], [28, 24], [5, 24]]], bowsprit: true, gunports: 8, sternFlag: true }),

@@ -35,7 +35,7 @@ test("Escape closes a menu and the note popout when focus is outside them", asyn
   await chartroom.open();
   const blur = () => page.evaluate(() => document.activeElement?.blur());
   const view = page.locator('.app-menu[data-menu="view"]');
-  await view.locator("summary").click();
+  await view.locator("> summary").click();
   await page.locator("#layer-track-key").check();
   await blur();
   await page.keyboard.press("Escape");
@@ -43,7 +43,7 @@ test("Escape closes a menu and the note popout when focus is outside them", asyn
   await expect(page.locator("#layer-track-key")).toBeChecked();
   await expect(page.locator("#track-key")).toBeVisible();
   // A dialog that opens by itself over an open menu, like Follow live's, closes with one Escape.
-  await view.locator("summary").click();
+  await view.locator("> summary").click();
   await page.evaluate(() => document.querySelector("#missing-dialog").showModal());
   await page.keyboard.press("Escape");
   await expect(page.locator("#missing-dialog")).toBeHidden();

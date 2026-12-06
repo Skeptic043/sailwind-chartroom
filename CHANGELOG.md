@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.9
+
+#### New
+- `Huelva` island and port outline and `Cagafuego` ship marker from [Age of Exploration](https://thunderstore.io/c/sailwind/p/WinterSpicesEnterprises/AgeOfExploration/)
+- `Mod islands` submenu under `Show map` in `View`, with automatic detection for [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) sessions so [Tamarack Island & Dalkey Reef](https://github.com/Dixiecapt/Tamarack-Island) and Huelva appear on the map when installed (thanks Cap'n Beaver on Discord for the report)
+
+#### Changed
+- Desktop submenus (`Help` > `Text` and `View` > `Mod islands`) open as hover flyouts beside their menu row
+
 ## 0.14.8
 
 #### New

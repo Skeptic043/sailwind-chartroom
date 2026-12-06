@@ -259,7 +259,7 @@ test("menus open from the keyboard and close with Escape", async ({ chartroom, p
   await file.focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator('.app-menu[data-menu="edit"] summary')).toBeFocused();
-  const view = page.locator('.app-menu[data-menu="view"] summary');
+  const view = page.locator('.app-menu[data-menu="view"] > summary');
   await view.focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator('.app-menu[data-menu="voyage"] summary')).toBeFocused();
@@ -955,7 +955,7 @@ test("View hides each tool's items, and its parts wait for them", async ({ chart
   await toggle("#layer-locations");
   await chartroom.clickChart(700, 400);
   expect((await chartroom.chart()).layers.locations, "adding a location shows locations again").toBe(true);
-  await page.locator('.app-menu[data-menu="view"] summary').click();
+  await page.locator('.app-menu[data-menu="view"] > summary').click();
   await page.locator("#layer-grid").click();
   await expect(page.locator('.app-menu[data-menu="view"]'), "checkboxes leave the menu open").toHaveAttribute("open", "");
 });

@@ -1,5 +1,5 @@
 import { VANILLA_ISLANDS, islandById } from "./islands.mjs";
-import { modIslandByRootName, sanitizeTerraIncognita, terraIslandName, terraMapIslands } from "./mod-islands.mjs";
+import { isModIslandDetected, modIslandByRootName, modMapIslands, sanitizeTerraIncognita, terraIslandName, terraMapIslands } from "./mod-islands.mjs";
 import { lagoonGroup, scrambledIslands, scrambledMapIslands } from "./scrambled-seas.mjs";
 import { clockText, parseDayTime } from "./gametime.mjs";
 import { isLocationIcon } from "./icons.mjs";
@@ -114,7 +114,7 @@ const LAYER_DEFAULTS = Object.freeze({
   windWinter: true, windSpring: true, windSummer: true, windAutumn: true,
   navigatorFixes: true,
   // vanillaMap is the one Map layer: the game's own map, or the chart's Scrambled Seas world when it has one.
-  vanillaMap: false, secretIslands: false, terraIncognita: false,
+  vanillaMap: false, secretIslands: false, modBottleneck: false, modHuelva: false, modTamarack: false, terraIncognita: false,
   tradeWinds: false, expandedWinds: false, climateWinds: false
 });
 
@@ -123,7 +123,7 @@ function defaultLayers() {
 }
 
 // Layers each chart keeps for itself while View settings are shared: its maps belong to its own world.
-const CHART_ONLY_LAYERS = new Set(["vanillaMap", "terraIncognita", "notes"]);
+const CHART_ONLY_LAYERS = new Set(["vanillaMap", "modBottleneck", "modHuelva", "modTamarack", "terraIncognita", "notes"]);
 
 export function isChartOnlyLayer(key) {
   return CHART_ONLY_LAYERS.has(key);
@@ -187,16 +187,21 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
 const VANILLA_MAP = Object.freeze(VANILLA_ISLANDS.map((island) => ({ island, centre: island.sourceCenter, kind: "vanilla" })));
 
 // The chart's map: its Scrambled Seas world ("imported" from its file, as chart items, or "scrambled" from its
-// recording) when it has one, or else the game's own map ("vanilla").
-function chartMap(chart) {
-  return chart.scramble || chart.recording?.world?.kind === "scrambled" ? scrambledMapIslands(chart) : VANILLA_MAP;
+// recording) when it has one, or else the game's own map ("vanilla"), plus any mod islands enabled or detected.
+function chartMap(chart, layers = chart.layers) {
+  const base = chart.scramble || chart.recording?.world?.kind === "scrambled" ? scrambledMapIslands(chart) : VANILLA_MAP;
+  const modIslands = modMapIslands(chart.recording, layers);
+  if (!modIslands.length) return base;
+  const seen = new Set(base.map(({ island }) => island.id));
+  const extra = modIslands.filter(({ island }) => !seen.has(island.id));
+  return extra.length ? [...base, ...extra] : base;
 }
 
 // The map islands on show, each { island, centre, kind, item?, id?, name? }: the chart's map, with secret islands
 // at their switch, and the islands Terra Incognita built for the recorded game ("terra").
 export function mapIslands(chart, layers = chart.layers) {
   return [
-    ...(layers.vanillaMap ? chartMap(chart).filter(({ island }) => layers.secretIslands || !island.secret) : []),
+    ...(layers.vanillaMap ? chartMap(chart, layers).filter(({ island }) => layers.secretIslands || !island.secret) : []),
     ...(layers.terraIncognita ? terraIslands(chart) : [])
   ];
 }
@@ -220,7 +225,7 @@ function searchIslandOnMap(chart, search, layers) {
   if (!search?.recorded || !layers.vanillaMap) return false;
   const target = islandById(search.islandId);
   if (!target || (target.secret && !layers.secretIslands)) return false;
-  return chartMap(chart).some(({ island }) => island.id === target.id || island.partOf === target.id || island.id === target.partOf);
+  return chartMap(chart, layers).some(({ island }) => island.id === target.id || island.partOf === target.id || island.id === target.partOf);
 }
 
 // The items of one kind the chart draws. A saved route also hides on its own.

@@ -1,6 +1,48 @@
 // Makes the File, Edit, View, Voyage and Help menus behave like one desktop menu bar.
 
 const appMenus = [...document.querySelectorAll(".app-menu")];
+const submenus = [...document.querySelectorAll(".menu-sub")];
+const submenuCloseTimers = new WeakMap();
+
+function isPhoneLayout() {
+  return document.body.classList.contains("phone");
+}
+
+function cancelSubmenuClose(submenu) {
+  const timer = submenuCloseTimers.get(submenu);
+  if (timer) {
+    clearTimeout(timer);
+    submenuCloseTimers.delete(submenu);
+  }
+}
+
+function positionSubmenu(submenu) {
+  if (!submenu.open || isPhoneLayout()) return;
+  const summary = submenu.querySelector(":scope > summary");
+  const panel = submenu.querySelector(":scope > .menu-sub-items");
+  const popover = submenu.closest(".menu-popover");
+  if (!summary || !panel || !popover) return;
+  const rect = summary.getBoundingClientRect();
+  const popoverRect = popover.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  let left = popoverRect.right - 2;
+  if (left + panelRect.width > window.innerWidth - 8) {
+    left = Math.max(8, popoverRect.left - panelRect.width + 2);
+  }
+  const top = Math.max(8, Math.min(rect.top - 8, window.innerHeight - panelRect.height - 8));
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.top = `${Math.round(top)}px`;
+}
+
+function closeSiblingSubmenus(popover, except = null) {
+  if (!popover) return;
+  for (const other of popover.querySelectorAll(".menu-sub")) {
+    if (other !== except) {
+      cancelSubmenuClose(other);
+      other.open = false;
+    }
+  }
+}
 
 function closeAppMenus({ restoreFocus = false } = {}) {
   const openMenu = appMenus.find((menu) => menu.open);
@@ -12,7 +54,10 @@ function closeAppMenus({ restoreFocus = false } = {}) {
     menu.querySelector("summary").setAttribute("aria-expanded", "false");
   }
   // Submenus start folded the next time their menu opens.
-  for (const submenu of document.querySelectorAll(".menu-sub")) submenu.open = false;
+  for (const submenu of submenus) {
+    cancelSubmenuClose(submenu);
+    submenu.open = false;
+  }
   if (restoreFocus) openMenu?.querySelector("summary").focus();
 }
 
@@ -53,6 +98,62 @@ for (const menu of appMenus) {
   menu.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => closeAppMenus()));
   // Checkboxes leave the menu open, so several layers can be switched in one visit.
   menu.querySelectorAll("select").forEach((control) => control.addEventListener("change", () => closeAppMenus()));
+  const popover = menu.querySelector(".menu-popover");
+  popover?.addEventListener("scroll", () => {
+    if (isPhoneLayout()) return;
+    const popoverRect = popover.getBoundingClientRect();
+    for (const submenu of popover.querySelectorAll(".menu-sub[open]")) {
+      const rect = submenu.querySelector(":scope > summary")?.getBoundingClientRect();
+      if (!rect || rect.bottom < popoverRect.top || rect.top > popoverRect.bottom) submenu.open = false;
+      else positionSubmenu(submenu);
+    }
+  });
+  popover?.addEventListener("pointermove", (event) => {
+    if (isPhoneLayout() || event.target.closest(".menu-sub")) return;
+    if (event.target.closest("button, .menu-check, .menu-field")) closeSiblingSubmenus(popover);
+  });
+}
+
+for (const submenu of submenus) {
+  const summary = submenu.querySelector(":scope > summary");
+  const panel = submenu.querySelector(":scope > .menu-sub-items");
+  const popover = submenu.closest(".menu-popover");
+  submenu.addEventListener("toggle", () => {
+    if (submenu.open && !isPhoneLayout()) {
+      closeSiblingSubmenus(popover, submenu);
+      positionSubmenu(submenu);
+    }
+  });
+  submenu.addEventListener("pointerenter", () => {
+    if (isPhoneLayout()) return;
+    cancelSubmenuClose(submenu);
+    closeSiblingSubmenus(popover, submenu);
+    if (!submenu.open) submenu.open = true;
+    positionSubmenu(submenu);
+  });
+  submenu.addEventListener("pointerleave", () => {
+    if (isPhoneLayout()) return;
+    cancelSubmenuClose(submenu);
+    submenuCloseTimers.set(submenu, setTimeout(() => {
+      submenu.open = false;
+      submenuCloseTimers.delete(submenu);
+    }, 400));
+  });
+  summary?.addEventListener("keydown", (event) => {
+    if (isPhoneLayout() || event.key !== "ArrowRight") return;
+    event.preventDefault();
+    closeSiblingSubmenus(popover, submenu);
+    submenu.open = true;
+    positionSubmenu(submenu);
+    panel?.querySelector('button:not([hidden]), input:not([disabled]):not([type="hidden"])')?.focus();
+  });
+  panel?.addEventListener("keydown", (event) => {
+    if (isPhoneLayout() || (event.key !== "ArrowLeft" && event.key !== "Escape")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    submenu.open = false;
+    summary?.focus();
+  });
 }
 // Escape closes an open menu wherever focus is, before anything else sees the key: Safari's engine, which
 // the macOS app uses, doesn't focus a checkbox when it's clicked, so focus is often outside the menu.

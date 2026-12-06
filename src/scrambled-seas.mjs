@@ -18,7 +18,7 @@ const GAME_ISLANDS = Object.freeze({
   31: "firefish/fire_fish_islands/north_sandbar", 32: "alankh/eleann_island", 33: "aestrin/firefly_grotto",
   34: "aestrin/aestra_abbey", 35: "aestrin/fey_valley", 36: "aestrin/bone_isle", 37: "emerald/dead_cove",
   38: "emerald/turtle_island", 39: "emerald/pondering_peak", 40: "alankh/old_ankh_town", 41: "alankh/mirage_mountain",
-  42: "alankh/saffron", 67: "better-ports/bottleneck"
+  42: "alankh/saffron", 67: "better-ports/bottleneck", 68: "age-of-exploration/huelva"
 });
 
 // The chart's island for a game island number, or "" for one it doesn't show.
@@ -88,7 +88,7 @@ export function lagoonGroup(record, vanilla) {
   return [{ source: "native", islandId: String(number), ...root, ...offset }, ...islets];
 }
 
-const MAP_ISLANDS = Object.freeze([...VANILLA_ISLANDS, islandById("better-ports/bottleneck")].filter(Boolean));
+const MAP_ISLANDS = Object.freeze([...VANILLA_ISLANDS, islandById("better-ports/bottleneck"), islandById("age-of-exploration/huelva")].filter(Boolean));
 
 // Reads the XML file Scrambled Seas writes: its world preset, or the scramble_<slot>.xml it saves
 // beside itself when its ExternalSave setting is on. Only that second kind says where the islands went.

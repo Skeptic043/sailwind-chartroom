@@ -407,14 +407,21 @@ test("formats passage times", () => {
 });
 
 test("bundles the licensed island catalog and matches location names exactly", () => {
-  assert.equal(ISLAND_CATALOG.length, 93);
-  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 93);
+  assert.equal(ISLAND_CATALOG.length, 94);
+  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 94);
   assert.equal(islandByName("Chronos").region, "Aestrin");
   assert.equal(islandByName("  dead COVE ").id, "emerald/dead_cove");
   const tamarack = islandByName("Tamarack");
   assert.equal(tamarack.id, "tamarack-island/tamarack");
   assert.deepEqual(tamarack.sourceCenter, { lon: 5, lat: 42 });
   assert.deepEqual(tamarack.shapes.map((shape) => shape.kind), [2, 0, 1]);
+  const huelva = islandByName("Huelva");
+  assert.equal(huelva.id, "age-of-exploration/huelva");
+  assert.equal(huelva.provider, "Age of Exploration");
+  assert.equal(huelva.port, true);
+  assert.deepEqual(huelva.sourceCenter, { lon: -9.83, lat: 37.29 });
+  assert.deepEqual(huelva.shapes.map((shape) => shape.kind), [0, 1]);
+  assert.equal(VANILLA_ISLANDS.includes(huelva), false);
   assert.equal(normalizeIslandName("Al’Nilem"), normalizeIslandName("Al'Nilem"));
   assert.equal(islandByName("Dead Cove harbor"), null, "partial names do not create surprising silhouettes");
   const feature = { name: "Dead Cove", showIsland: true };
@@ -442,11 +449,13 @@ test("preserves deliberately blank location and rough-area names", () => {
 });
 
 test("bundles distinct stock and mod boat markers without Leopard's companion cutter", () => {
-  assert.equal(BOAT_CATALOG.length, 21);
+  assert.equal(BOAT_CATALOG.length, 22);
   assert.equal(new Set(BOAT_CATALOG.map((boat) => boat.id)).size, BOAT_CATALOG.length);
   assert.equal(BOAT_CATALOG.filter((boat) => boat.provider === "Vanilla").length, 8);
   assert.equal(boatById("dinghies/cutter").name, "Cutter");
   assert.equal(boatById("san-juan/san-juan").name, "San Juan");
+  assert.equal(boatById("age-of-exploration/cagafuego").name, "Cagafuego");
+  assert.equal(boatById("age-of-exploration/cagafuego").lengthM, 43.3);
   assert.equal(BOAT_CATALOG.some((boat) => boat.id === "hms-leopard/cutter"), false);
   assert.equal(new Set(BOAT_CATALOG.map((boat) => JSON.stringify(boat.profile))).size, BOAT_CATALOG.length, "each catalog boat has its own profile");
 });
@@ -828,7 +837,7 @@ test("a Scrambled Seas save moves each Fire Fish Lagoon islet with the island it
 });
 
 test("a Scrambled Seas save moves each island by its own offset", () => {
-  const chart = importScrambledSeas(parseScrambledSeasXml(scrambleXml(67)));
+  const chart = importScrambledSeas(parseScrambledSeasXml(scrambleXml(68)));
   assert.equal(chart.seed, "-42");
   assert.equal(chart.layers.vanillaMap, true, "the map shows the imported world");
   assert.equal(chart.layers.expandedWinds, true, "the save says Border Expander was installed");
@@ -839,6 +848,7 @@ test("a Scrambled Seas save moves each island by its own offset", () => {
   assert.ok(Math.abs(moved("firefish/fire_fish_town").lon - (fireFish.lon + 26)) < 1e-4, "island 26 is Fire Fish Town");
   const map = importedMapIslands(chart);
   assert.ok(map.some(({ island }) => island.id === "better-ports/bottleneck"), "island 67 is Better Ports' Bottleneck Isle");
+  assert.ok(map.some(({ island }) => island.id === "age-of-exploration/huelva"), "island 68 is Age of Exploration's Huelva");
   const restored = sanitizeWorkspace({ activeChartId: chart.id, charts: [chart] }).charts[0];
   assert.deepEqual(restored.scramble, chart.scramble);
   const old = sanitizeWorkspace({ charts: [{ ...createChart(), scramble: { islands: { "alankh/oasis": { lat: 1, lon: 2 } } } }] }).charts[0];
@@ -1232,4 +1242,50 @@ test("a voyage carries its game's Terra Incognita islands, and comparing it draw
   other.comparisons[0].shown = true;
   other.recording = sailed.recording;
   assert.equal(mapIslands(other).length, 1, "the same game's islands are drawn once");
+});
+
+test("Show map includes detected mod islands when Voyage Recorder reports their plugin", async () => {
+  const { mapIslands, readVoyageRecorder } = await import("../src/model.mjs");
+  const plain = createChart();
+  plain.layers.vanillaMap = true;
+  assert.equal(mapIslands(plain).some(({ island }) => island.id === "tamarack-island/tamarack" || island.id === "age-of-exploration/huelva" || island.id === "better-ports/bottleneck"), false);
+
+  plain.layers.modBottleneck = true;
+  plain.layers.modHuelva = true;
+  plain.layers.modTamarack = true;
+  assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "better-ports/bottleneck")?.centre, { lon: 3.27618, lat: 31.1206 });
+  assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "age-of-exploration/huelva")?.centre, { lon: -9.83, lat: 37.29 });
+  assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "tamarack-island/tamarack")?.centre, { lon: 5, lat: 42 });
+  plain.layers.vanillaMap = false;
+  assert.equal(mapIslands(plain).length, 0, "turning off Show map hides manual mod islands too");
+
+  const vanilla = createChart();
+  vanilla.layers.vanillaMap = true;
+  vanilla.recording = readVoyageRecorder(JSON.stringify({
+    type: "session", day: 0, hour: 9, game: "g1", world: { kind: "vanilla" },
+    plugins: [
+      { guid: "com.dixiecapt.sailwind.martellotower", name: "Tamarack Island", version: "0.22.19" },
+      { guid: "com.winter.ageofexploration", name: "Age of Exploration", version: "0.3.0" }
+    ]
+  })).session;
+  const vanillaShown = mapIslands(vanilla);
+  assert.deepEqual(vanillaShown.find(({ island }) => island.id === "tamarack-island/tamarack")?.centre, { lon: 5, lat: 42 });
+  assert.deepEqual(vanillaShown.find(({ island }) => island.id === "age-of-exploration/huelva")?.centre, { lon: -9.83, lat: 37.29 });
+
+  const scrambled = createChart();
+  scrambled.layers.vanillaMap = true;
+  const islandOffsets = Array.from({ length: 68 }, (_, i) => i === 67 ? [9000, -9000] : [0, 0]).flat();
+  scrambled.recording = readVoyageRecorder(JSON.stringify({
+    type: "session", day: 0, hour: 9, game: "g2", world: { kind: "scrambled", seed: 7 },
+    islandOffsets,
+    plugins: [
+      { guid: "com.dixiecapt.sailwind.martellotower", name: "Tamarack Island", version: "0.22.19" },
+      { guid: "com.winter.ageofexploration", name: "Age of Exploration", version: "0.3.0" }
+    ]
+  })).session;
+  const scrambledShown = mapIslands(scrambled);
+  assert.deepEqual(scrambledShown.find(({ island }) => island.id === "tamarack-island/tamarack")?.centre, { lon: 5, lat: 42 });
+  const huelvaMatches = scrambledShown.filter(({ island }) => island.id === "age-of-exploration/huelva");
+  assert.equal(huelvaMatches.length, 1, "Huelva is not duplicated when already in the scrambled map");
+  assert.deepEqual(huelvaMatches[0].centre, { lon: -8.83, lat: 36.29 });
 });
