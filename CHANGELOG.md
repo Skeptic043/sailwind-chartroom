@@ -9,7 +9,7 @@
 - Multi-select in `Manage charts` to move or delete several charts at once, along with an `Open` button and arrow-key navigation
 
 #### Changed
-- Search areas recorded from missions and island hints from now on stay hidden if you have `Show map` enabled
+- Search areas recorded from missions and island hints stay hidden if you have `Show map` enabled
 - Wind direction arrows on your recorded track grow as you zoom in for easier viewing up close
 - The Linux Flatpak uses the GNOME 50 runtime instead of GNOME 48 (thank you to Nhbdy on Discord for the report)
 
