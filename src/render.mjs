@@ -1,8 +1,7 @@
 // Draws the chart canvas and moves its view. Tool previews are drawn by interaction.mjs through setOverlay().
 import { mapPalette, paperTile } from "./theme.mjs";
-import { MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
+import { MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
-import { VANILLA_MAP, importedMapIslands } from "./scrambled-seas.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatBearing, formatDirection, formatNm, isNightTime, nearlyMultiple, shortCoordinate } from "./format.mjs";
 import { canvas, context, elements } from "./dom.mjs";
@@ -59,7 +58,7 @@ function chartLabelCandidates(chart, layers) {
     candidates.push({ id: labelKey(kind, id), name, x: screen.x, y: screen.y + below, width: context.measureText(name).width, selected, priority });
   };
   // The player's own names come first; a vanilla name shows only where it has room.
-  for (const { island, centre, item } of vanillaIslands(chart, layers)) if (!island.partOf) add(item ? "imported" : "vanilla", island.id, island.name, centre, false, 60);
+  for (const entry of vanillaIslands(chart, layers)) if (!entry.island.partOf) add(entry.kind, entry.id ?? entry.island.id, entry.name ?? entry.island.name, entry.centre, false, 60);
   for (const feature of shownItems(chart, "feature", layers)) if (feature.showName !== false) add("feature", feature.id, feature.name, feature, isSelected("feature", feature.id), 0);
   for (const search of searches) {
     const selected = isSelected("search", search.id);
@@ -724,25 +723,28 @@ function drawClimateWinds(width, height, palette, chart) {
 // The wind recorded with a track position, pointing where it blew toward. A comparison's wind takes its colour.
 export function drawTrackWind(screen, degrees, palette, colour = palette.wind) {
   // The same arrow as a wind mark: a line with its head where the wind blows, outlined in the paper colour so
-  // it reads apart from the dashed track beneath it.
-  const { start, end } = centredArrowEnds(screen, degrees, 24);
+  // it reads apart from the dashed track beneath it. It grows as the chart zooms in, as other symbols do.
+  const size = symbolSize("trackWind");
+  const scale = size / 26;
+  const { start, end } = centredArrowEnds(screen, degrees, size);
   context.save();
   context.translate(start.x, start.y);
   context.rotate(Math.atan2(end.y - start.y, end.x - start.x));
   const length = Math.hypot(end.x - start.x, end.y - start.y);
   const arrow = () => {
     context.beginPath();
-    context.moveTo(0, 0); context.lineTo(length - 4, 0);
+    context.moveTo(0, 0); context.lineTo(length - 4 * scale, 0);
     context.stroke();
-    context.beginPath(); context.moveTo(length, 0); context.lineTo(length - 9, -5); context.lineTo(length - 6, 0); context.lineTo(length - 9, 5); context.closePath();
+    const head = Math.max(7, 10 * scale);
+    context.beginPath(); context.moveTo(length, 0); context.lineTo(length - head, -head * 0.55); context.lineTo(length - head * 0.65, 0); context.lineTo(length - head, head * 0.55); context.closePath();
   };
   context.lineCap = "round";
   context.lineJoin = "round";
   context.strokeStyle = palette.paperB;
-  context.lineWidth = 4;
+  context.lineWidth = 1.4 + 2.4 * scale;
   arrow(); context.stroke();
   context.strokeStyle = context.fillStyle = colour;
-  context.lineWidth = 1.8;
+  context.lineWidth = 1 + 1 * scale;
   arrow(); context.fill();
   context.restore();
 }
@@ -1073,7 +1075,7 @@ function drawRoute(palette, chart, layers) {
   context.restore();
 }
 
-// The map islands on show: the game's own map, and the chart's imported Scrambled Seas world.
+// The map islands on show: the game's own map, the chart's Scrambled Seas world and Terra Incognita's islands.
 function vanillaIslands(chart, layers) {
   const discoveryOutlines = layers.vanillaMap && layers.locations && layers.islands && layers.locationIslands ? new Set() : null;
   if (discoveryOutlines) {
@@ -1084,15 +1086,17 @@ function vanillaIslands(chart, layers) {
     }
   }
   // The interactive location already draws this outline at the vanilla position.
-  return [...(layers.vanillaMap ? VANILLA_MAP : []), ...(layers.importedMap ? importedMapIslands(chart) : [])]
-    .filter(({ island, item }) => (item || !discoveryOutlines?.has(island.id)) && (layers.secretIslands || !island.secret));
+  // A Terra Incognita island the player landed on is drawn by its location.
+  const landed = layers.locations && layers.islands && layers.locationIslands
+    ? new Set(chart.features.filter((feature) => feature.showIsland && feature.discovery?.source === "terra-incognita").map((feature) => feature.discovery.islandId)) : null;
+  return mapIslands(chart, layers).filter(({ island, kind, rootName }) => kind === "vanilla" ? !discoveryOutlines?.has(island.id) : kind !== "terra" || !landed?.has(rootName));
 }
 
 // The game's own map, drawn faintly beneath the player's chart. It cannot be selected or edited.
 function drawVanillaMap(width, height, palette, chart, layers) {
   context.save();
   context.globalAlpha = 0.55;
-  for (const { island, centre, item } of vanillaIslands(chart, layers)) {
+  for (const { island, centre, item, kind, id, name } of vanillaIslands(chart, layers)) {
     const screen = worldToScreen(centre);
     const selected = item ? isSelected("map-island", item.id) : false;
     if (selected) context.globalAlpha = 1;
@@ -1104,7 +1108,7 @@ function drawVanillaMap(width, height, palette, chart, layers) {
       context.arc(screen.x, screen.y, symbolSize("mark"), 0, Math.PI * 2);
       context.fill();
     }
-    if (layers.labels && labelVisible(item ? "imported" : "vanilla", island.id)) labelText(island.name, screen.x, screen.y + 13, palette);
+    if (layers.labels && labelVisible(kind, id ?? island.id)) labelText(name ?? island.name, screen.x, screen.y + 13, palette);
   }
   context.restore();
 }
@@ -1409,7 +1413,7 @@ export function fitData() {
   const points = [...shownItems(chart, "route", layers), ...shownItems(chart, "saved-point", layers), ...shownItems(chart, "track", layers), ...shownItems(chart, "dr", layers),
     ...shownItems(chart, "measure", layers).flatMap((measure) => [measure, measure.end]), ...shownItems(chart, "wind", layers), ...shownItems(chart, "line", layers).flatMap((line) => [line, line.end])];
   // A Scrambled Seas world's map counts while it is shown, so the whole world fits on screen.
-  for (const { centre, item } of vanillaIslands(chart, layers)) if (item) points.push(centre);
+  for (const { centre, kind } of vanillaIslands(chart, layers)) if (kind === "imported" || kind === "scrambled") points.push(centre);
   for (const feature of shownItems(chart, "feature", layers)) {
     points.push(feature);
     if (feature.rangeNm) points.push(...[0, 90, 180, 270].map((bearing) => destinationPoint(feature, bearing, feature.rangeNm)));

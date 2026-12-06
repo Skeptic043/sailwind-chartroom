@@ -300,6 +300,62 @@ test("Manage charts sorts charts into folders that the Active chart menu shows",
   await expect.poll(async () => (await chartroom.saved()).charts.map((chart) => chart.folderId ?? "")).toEqual(["", ""]);
 });
 
+test("Manage charts supports multi-select move, bulk delete, arrow keys, and Open", async ({ chartroom, page }) => {
+  await chartroom.open({
+    folders: [{ id: "f1", name: "Expeditions" }],
+    charts: [
+      { id: "a", name: "Alpha", folderId: "f1" },
+      { id: "b", name: "Bravo" },
+      { id: "c", name: "Charlie" },
+      { id: "d", name: "Delta" }
+    ],
+    activeChartId: "a"
+  });
+  await page.locator('.app-menu[data-menu="file"] > summary').click();
+  await page.locator("#manage-charts").click();
+  await expect(page.locator("#manage-open")).toBeDisabled();
+
+  // ArrowDown moves selection from Alpha to Bravo and enables Open.
+  await page.locator('#manage-list [data-chart="a"]').press("ArrowDown");
+  await expect(page.locator("#manage-path")).toHaveText("Bravo");
+  await expect(page.locator("#manage-open")).toBeEnabled();
+  await page.locator("#manage-open").click();
+  await expect(page.locator("#manage-dialog")).toBeHidden();
+  expect((await chartroom.saved()).activeChartId).toBe("b");
+
+  // Re-open, Shift-click from Charlie to Delta, then Ctrl-click Alpha to see Mixed folders.
+  await page.locator('.app-menu[data-menu="file"] > summary').click();
+  await page.locator("#manage-charts").click();
+  await page.locator('#manage-list [data-chart="c"]').click();
+  await page.locator('#manage-list [data-chart="d"]').click({ modifiers: ["Shift"] });
+  await expect(page.locator("#manage-path")).toHaveText("2 charts selected");
+  await expect(page.locator("#manage-delete")).toHaveText("Delete (2)");
+  await expect(page.locator("#manage-rename")).toBeDisabled();
+  await expect(page.locator("#manage-open")).toBeDisabled();
+
+  // Move both selected charts into Expeditions at once.
+  await page.locator("#manage-move").selectOption({ label: "Expeditions" });
+  await expect.poll(async () => (await chartroom.saved()).charts.filter((c) => c.folderId === "f1").map((c) => c.id)).toEqual(["a", "c", "d"]);
+
+  // Select Bravo (no folder) together with Charlie (Expeditions) using the row checkbox.
+  await page.locator('#manage-list [data-chart="c"]').click();
+  await page.locator('#manage-list [data-chart="b"] .manage-check').click();
+  await expect(page.locator("#manage-move")).toHaveValue("__mixed__");
+  await expect(page.locator("#manage-delete")).toHaveText("Delete (2)");
+
+  // Delete both selected charts in one confirmation.
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#manage-delete").click();
+  await expect.poll(async () => (await chartroom.saved()).charts.map((c) => c.id)).toEqual(["a", "d"]);
+
+  // Selecting every remaining chart and deleting is blocked cleanly.
+  await page.locator('#manage-list [data-chart="a"]').press("Control+a");
+  await expect(page.locator("#manage-delete")).toHaveText("Delete (2)");
+  await page.locator("#manage-delete").click();
+  await expect(page.locator("#toast")).toContainText("Keep at least one chart");
+  expect((await chartroom.saved()).charts.map((c) => c.id)).toEqual(["a", "d"]);
+});
+
 test("a voyage exports with the chosen parts and compares on another chart", async ({ chartroom, page }) => {
   const runs = [lines(
     { type: "session", day: 3, hour: 9, game: "g1", world: { kind: "vanilla" }, plugins: [{ guid: "a.b", name: "A", version: "1" }] },

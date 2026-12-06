@@ -1,5 +1,5 @@
 // Owns the workspace, the selection and undo history. Every chart edit goes through commit().
-import { createWorkspace, followAnchors, itemForRef, resolveViewLayers, revealLayer as revealChartLayer, sanitizeWorkspace, useGameClock } from "./model.mjs";
+import { createWorkspace, followAnchors, isChartOnlyLayer, itemForRef, resolveViewLayers, revealLayer as revealChartLayer, sanitizeWorkspace, useGameClock } from "./model.mjs";
 import { elements } from "./dom.mjs";
 
 const UNDO_LIMIT = 60;
@@ -110,10 +110,10 @@ export function resetHistory() {
   updateUndoButtons();
 }
 
-// Shows or hides a View layer: for every chart while View settings are shared (except the per-chart vanilla
-// map), otherwise for this chart. Not an edit, so it stays out of undo.
+// Shows or hides a View layer: for every chart while View settings are shared (except the layers each chart
+// keeps, such as its maps), otherwise for this chart. Not an edit, so it stays out of undo.
 export function setViewLayer(key, shown) {
-  if (workspace.settings.shareViewSettings && key !== "vanillaMap") {
+  if (workspace.settings.shareViewSettings && !isChartOnlyLayer(key)) {
     workspace.settings.sharedViewLayers[key] = shown;
     persist();
     views.everything();

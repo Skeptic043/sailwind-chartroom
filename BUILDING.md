@@ -65,7 +65,7 @@ The app updates itself with [Sparkle](https://sparkle-project.org) from an appca
 
 ## Linux
 
-The Linux app needs .NET 10, GTK4, WebKitGTK 6.0, `flatpak`, and `flatpak-builder` (with the Flathub `org.gnome.Platform//48` and `org.gnome.Sdk//48` runtimes) to package. It builds as a self-contained `linux-x64` Flatpak bundle (`com.skeptic043.SailwindChartroom`).
+The Linux app needs .NET 10, GTK4, WebKitGTK 6.0, `flatpak`, and `flatpak-builder` (with the Flathub `org.gnome.Platform//50` and `org.gnome.Sdk//50` runtimes) to package. It builds as a self-contained `linux-x64` Flatpak bundle (`com.skeptic043.SailwindChartroom`).
 
 ```bash
 dotnet test tests/desktop

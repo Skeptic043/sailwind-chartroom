@@ -30,7 +30,7 @@ const STEPS = [
   },
   {
     title: "Map layers",
-    body: "Open View to turn Vanilla map, Island outlines, Trade winds and recorded track layers on or off whenever you want more reference or less clutter.",
+    body: "Open View to turn Show map, Island outlines, Trade winds and recorded track layers on or off whenever you want more reference or less clutter.",
     target: () => document.querySelector('.app-menu[data-menu="view"] > summary'),
     placement: "bottom"
   },

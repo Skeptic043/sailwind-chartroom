@@ -329,6 +329,7 @@ test("the vanilla map draws under the chart with its secrets, and trade winds st
   const picture = () => page.locator("canvas").first().evaluate((canvas) => canvas.toDataURL());
   const toggle = (id) => page.locator(id).evaluate((input) => input.click());
   await expect(page.locator("#layer-secrets")).toBeDisabled();
+  await expect(page.locator("#layer-terra-incognita"), "Terra Incognita islands wait for a recording that has them").toBeDisabled();
   await expect(page.locator("#layer-trade-winds")).toBeEnabled();
   await expect(page.locator("#layer-expanded-winds")).toBeDisabled();
   const empty = await picture();
@@ -996,8 +997,7 @@ test("imports a Scrambled Seas save as a chart of its moved islands", async ({ c
   const vectors = Array.from({ length: 67 }, () => "<Vector3><x>90000</x><y>0</y><z>0</z></Vector3>").join("");
   const xml = `<?xml version="1.0" encoding="utf-8"?><ScrambledSeasSaveContainer><worldScramblerSeed>7</worldScramblerSeed><borderExpander>0</borderExpander><islandOffsets>${vectors}</islandOffsets></ScrambledSeasSaveContainer>`;
   await page.locator("#json-file").setInputFiles({ name: "scramble_0.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
-  await expect(page.locator("#layer-imported-map")).toBeChecked();
-  await expect(page.locator("#layer-vanilla")).not.toBeChecked();
+  await expect(page.locator("#layer-vanilla")).toBeChecked();
   const chart = await chartroom.chart();
   expect(chart.name).toContain("Scrambled Seas 7");
   expect(chart.scramble.islands.find((island) => island.id === "alankh/gold_rock_city").lon).toBeCloseTo(-4.867 + 10, 2);

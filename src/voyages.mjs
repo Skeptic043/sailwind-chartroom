@@ -2,10 +2,13 @@
 // Chartroom or to send to Chartroom Voyages. Format (version 1):
 // { format: "sailwind-voyage", version: 1, exported, chartroom, name, note, world, game, plugins?,
 //   points: [{ t, utc?, lat, lon, knots?, course?, windFrom?, windKnots?, windSpeed?, boat?, hull?, event? }],
-//   visits?: [{ kind, port, island, t, utc? }], notes?: [{ t, lat, lon, text }] }
+//   visits?: [{ kind, port, island, t, utc? }], notes?: [{ t, lat, lon, text }],
+//   terraIncognita?: { seed?, version?, islands: [{ id, name?, prefab?, yaw?, lat, lon }] } }
 // The save slot, file paths and the game id never leave the player's computer: game is a one-way hash of
 // the game id, used only to recognise the same game twice. A voyage without world data says "unknown" and
 // can be compared but not entered on Chartroom Voyages.
+
+import { sanitizeTerraIncognita } from "./mod-islands.mjs";
 
 export const VOYAGE_FORMAT = "sailwind-voyage";
 export const VOYAGE_VERSION = 1;
@@ -72,6 +75,8 @@ export function buildVoyageFile(chart, { from, to, share = defaultShare(), name 
     ...(worldDeclared === true && effectiveWorld.kind !== "unknown" && { worldDeclared: true }),
     game: gameHash,
     ...(share.plugins && chart.recording?.plugins && { plugins: chart.recording.plugins }),
+    // The islands Terra Incognita built for the game, so a chart comparing the voyage can draw them.
+    ...(chart.recording?.terraIncognita && { terraIncognita: chart.recording.terraIncognita }),
     points: points.map((point, index) => exportPoint(point, share, index))
   };
   if (share.visits) file.visits = chart.visits.filter((visit) => visit.t >= start && visit.t <= end).map((visit) => ({ ...visit }));
@@ -146,6 +151,7 @@ export function parseVoyageFile(value) {
   const notes = (Array.isArray(value.notes) ? value.notes : []).slice(0, MAX_NOTES).filter((entry) => Number.isFinite(entry?.t) && Number.isFinite(entry?.lat) && Number.isFinite(entry?.lon))
     .map((entry) => ({ t: Number(entry.t), lat: Number(entry.lat), lon: Number(entry.lon), text: String(entry.text ?? "").slice(0, 20000) }));
   const world = value.world && typeof value.world === "object" && typeof value.world.kind === "string" ? value.world : { kind: "unknown" };
+  const terraIncognita = sanitizeTerraIncognita(value.terraIncognita);
   return {
     name: String(value.name ?? "").trim().slice(0, 80),
     note: String(value.note ?? "").trim().slice(0, 500),
@@ -154,7 +160,8 @@ export function parseVoyageFile(value) {
     game: String(value.game ?? "").slice(0, 40),
     points,
     visits,
-    notes
+    notes,
+    ...(terraIncognita && { terraIncognita })
   };
 }
 

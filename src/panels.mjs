@@ -1,5 +1,5 @@
 // Renders the side panels: chart header, layers, route summary, inspectors and the chart item list.
-import { NAVIGATOR_TOOLS, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
+import { NAVIGATOR_TOOLS, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
 import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
 import { formatBearing, formatDegreesMinutes, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
@@ -102,9 +102,8 @@ export const LAYER_CONTROLS = Object.freeze([
   ["layer-track-winds", "trackWinds", ["track"]],
   ["layer-navigator-fixes", "navigatorFixes", ["track"]],
   ["layer-vanilla", "vanillaMap", []],
-  ["layer-imported-map", "importedMap", []],
-  // Secret islands are part of whichever map is on.
-  ["layer-secrets", "secretIslands", ["vanillaMap|importedMap"]],
+  ["layer-secrets", "secretIslands", ["vanillaMap"]],
+  ["layer-terra-incognita", "terraIncognita", []],
   ["layer-trade-winds", "tradeWinds", []],
   ["layer-expanded-winds", "expandedWinds", ["tradeWinds"]],
   ["layer-climate-winds", "climateWinds", []]
@@ -113,13 +112,12 @@ export const LAYER_CONTROLS = Object.freeze([
 function renderLayerControls() {
   const chart = activeChart();
   const layers = viewLayers(chart);
-  // The imported map is offered only on a chart imported from Scrambled Seas.
-  elements["layer-imported-row"].hidden = !chart.scramble;
-  const shown = (key) => key === "importedMap" ? layers.importedMap && Boolean(chart.scramble) : layers[key];
+  const shown = (key) => layers[key];
   for (const [elementId, key, parents] of LAYER_CONTROLS) {
     elements[elementId].checked = layers[key];
     elements[elementId].disabled = parents.some((parent) => !parent.split("|").some(shown));
   }
+  elements["layer-terra-incognita"].disabled = !terraIncognitaRecorded(chart);
   elements["clear-track"].disabled = activeChart().track.length === 0;
 }
 

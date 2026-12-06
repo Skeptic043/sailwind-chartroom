@@ -1,6 +1,7 @@
 // Island outlines added by mods. Each was traced at sea level from the mod's own island terrain and
 // converted to chart degrees (9000 world metres per degree, latitude 36 at world zero).
-// Mod islands are offered in the island library only; the vanilla map does not draw them.
+// Mod islands are offered in the island library; the vanilla map does not draw them. Terra Incognita's islands for a
+// recorded game draw on their own View layer (terraMapIslands).
 
 import { TERRA_INCOGNITA_ISLANDS } from "./terra-incognita-islands.generated.mjs";
 import { TAMARACK_SHAPES } from "./tamarack-island.generated.mjs";
@@ -58,6 +59,54 @@ export const MOD_ISLANDS = [
   modIsland("tamarack-island/tamarack", "Tamarack", "Tamarack Island", true, { lon: 5, lat: 42 }, TAMARACK_SHAPES, "Dalkey Island (Martello Tower)"),
   ...TERRA_INCOGNITA_ISLANDS
 ];
+
+// A Terra Incognita island root such as "terra incognita SeaStacks (route) #12" is shown as "Sea Stacks #12".
+export function terraIslandName(rootName) {
+  const generated = /^terra incognita ([A-Za-z]+) \(.+\) (#\d+)$/.exec(String(rootName ?? ""));
+  return generated ? `${generated[1].replace(/([a-z])([A-Z])/g, "$1 $2")} ${generated[2]}` : null;
+}
+
+// The islands Terra Incognita built for one game, as Voyage Recorder or a voyage file lists them.
+export function sanitizeTerraIncognita(value) {
+  if (!value || typeof value !== "object" || !Array.isArray(value.islands)) return null;
+  const islands = value.islands.slice(0, 200).filter((island) => Number.isFinite(island?.lat) && Number.isFinite(island?.lon) && Math.abs(island.lat) <= 90 && Math.abs(island.lon) <= 360).map((island) => ({
+    id: text(island.id, 120),
+    ...(text(island.name, 100) && { name: text(island.name, 100) }),
+    ...(typeof island.prefab === "string" && /^[a-z]+_\d+$/.test(island.prefab) && { prefab: island.prefab }),
+    ...([0, 90, 180, 270].includes(island.yaw) && { yaw: island.yaw }),
+    lat: Number(island.lat), lon: Number(island.lon)
+  }));
+  if (!islands.length) return null;
+  return {
+    ...(Number.isInteger(value.seed) && { seed: value.seed }),
+    ...(text(value.version, 40) && { version: text(value.version, 40) }),
+    islands
+  };
+}
+
+function text(value, max) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+const TERRA_BY_ID = new Map(TERRA_INCOGNITA_ISLANDS.map((island) => [island.id, island]));
+const terraMaps = new WeakMap();
+
+// The islands Terra Incognita built for a game, each turned as the game turned it. One whose variant the
+// recording couldn't tell has no outline to draw.
+export function terraMapIslands(terra) {
+  if (!terra?.islands?.length) return [];
+  if (!terraMaps.has(terra)) {
+    terraMaps.set(terra, terra.islands.flatMap((entry) => {
+      const outline = TERRA_BY_ID.get(`terra-incognita/${entry.prefab ?? ""}`);
+      if (!outline) return [];
+      const island = entry.yaw ? terraOutlineAtYaw(outline, entry.yaw) : outline;
+      // Two games can each have an island with the same root name; its position tells them apart.
+      return [{ island, centre: { lat: entry.lat, lon: entry.lon }, kind: "terra", id: `${entry.id}@${entry.lat},${entry.lon}`, rootName: entry.id,
+        name: terraIslandName(entry.id) ?? entry.name ?? island.name }];
+    }));
+  }
+  return terraMaps.get(terra);
+}
 
 const MOD_BY_ROOT = new Map(MOD_ISLANDS.filter((island) => island.rootName).map((island) => [island.rootName, island]));
 

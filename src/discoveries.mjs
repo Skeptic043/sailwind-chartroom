@@ -74,7 +74,7 @@ export function discoveredMarks(chart, { ports = [], landfalls = [], missions = 
       const drawn = [...chart.searches, ...searches].some((search) => !answered.has(search.id) && sameName(search.label, mission.destination) && distanceNm(search, origin) <= SAME_ORIGIN_NM);
       if (drawn) continue;
       // A direction covers half the gap to the next either side, on the compass the hint was given on.
-      searches.push(createSearch({ ...origin, bearing: mission.heading, distanceNm: mission.miles, spreadDeg: 180 / mission.points, label: mission.destination }));
+      searches.push(createSearch({ ...origin, bearing: mission.heading, distanceNm: mission.miles, spreadDeg: 180 / mission.points, label: mission.destination, islandId, recorded: true }));
     } else if (Number.isFinite(mission.approxLat)) {
       // Rounded coordinates put the destination somewhere in a cell of that size round them.
       const cellDegrees = 10 ** -mission.decimals;

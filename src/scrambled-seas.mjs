@@ -121,12 +121,26 @@ export function scrambledIslands({ offsets }) {
   return positions;
 }
 
-// The islands of the game's own map, where the game places them.
-export const VANILLA_MAP = Object.freeze(VANILLA_ISLANDS.map((island) => ({ island, centre: island.sourceCenter })));
-
 // The islands of the chart's imported Scrambled Seas world, where it put them. They are also chart items.
 export function importedMapIslands(chart) {
-  return (chart.scramble?.islands ?? []).map((item) => ({ island: islandById(item.id), centre: item, item })).filter(({ island }) => island);
+  return (chart.scramble?.islands ?? []).map((item) => ({ island: islandById(item.id), centre: item, item, kind: "imported" })).filter(({ island }) => island);
+}
+
+const recordedMaps = new WeakMap();
+
+// The chart's Scrambled Seas world: its imported file's, or else the one its recording says where Scrambled Seas
+// moved each island.
+export function scrambledMapIslands(chart) {
+  if (chart.scramble) return importedMapIslands(chart);
+  const offsets = chart.recording?.islandOffsets;
+  if (!offsets?.length) return [];
+  if (!recordedMaps.has(offsets)) {
+    const pairs = [];
+    for (let index = 0; index + 1 < offsets.length; index += 2) pairs.push({ x: offsets[index], z: offsets[index + 1] });
+    recordedMaps.set(offsets, Object.entries(scrambledIslands({ offsets: pairs }))
+      .map(([id, centre]) => ({ island: islandById(id), centre, kind: "scrambled" })).filter(({ island }) => island));
+  }
+  return recordedMaps.get(offsets);
 }
 
 function round(value) {

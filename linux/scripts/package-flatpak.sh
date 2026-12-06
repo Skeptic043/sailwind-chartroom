@@ -46,7 +46,8 @@ flatpak-builder --user --force-clean --disable-rofiles-fuse \
   "$STAGE/com.skeptic043.SailwindChartroom.yml"
 
 BUNDLE="$OUT_DIR/SailwindChartroom-linux-x64-$VERSION.flatpak"
-flatpak build-bundle "$WORK/repo" "$BUNDLE" com.skeptic043.SailwindChartroom
+# Naming Flathub lets installing the bundle fetch the GNOME runtime when the player doesn't have it.
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$WORK/repo" "$BUNDLE" com.skeptic043.SailwindChartroom
 
 test -s "$BUNDLE"
 echo "Built Flatpak bundle: $BUNDLE"

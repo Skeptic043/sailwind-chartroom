@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.8
+
+#### New
+- `Vanilla map` and `Imported map` have merged to become `Show map` in `View`. `Show map` displays the vanilla map, and automatically changes to display a Scrambled Seas map when importing a world file or [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) has recorded a location
+- `Terra Incognita islands` in `View` displays all Terra Incognita islands in your world seed when detected
+- Voyages you share or save to file contain Terra Incognita island placements when detected
+- Multi-select in `Manage charts` to move or delete several charts at once, along with an `Open` button and arrow-key navigation
+
+#### Changed
+- Search areas recorded from missions and island hints from now on stay hidden if you have `Show map` enabled
+- Wind direction arrows on your recorded track grow as you zoom in for easier viewing up close
+- The Linux Flatpak uses the GNOME 50 runtime instead of GNOME 48 (thank you to Nhbdy on Discord for the report)
+
 ## 0.14.3
 
 #### New

@@ -85,9 +85,9 @@
           <label class="menu-check" title="Show or hide a floating reminder of your Voyage Recorder hotkeys"><input id="layer-key-overlay" type="checkbox"><span>Voyage Recorder hotkeys</span></label>
           <hr>
           <p class="menu-heading">Map layers</p>
-          <label class="menu-check" title="Show the vanilla Sailwind island layout under the chart"><input id="layer-vanilla" type="checkbox"><span>Vanilla map</span></label>
-          <label id="layer-imported-row" class="menu-check" title="Show islands from an imported Scrambled Seas world file" hidden><input id="layer-imported-map" type="checkbox" checked><span>Imported map</span></label>
-          <label class="menu-check menu-check-sub" title="Reveal secret islands on the vanilla or imported map"><input id="layer-secrets" type="checkbox"><span>Secret islands</span></label>
+          <label class="menu-check" title="Show Sailwind's islands under the chart, or where Scrambled Seas put them when this chart's world is scrambled"><input id="layer-vanilla" type="checkbox"><span>Show map</span></label>
+          <label class="menu-check menu-check-sub" title="Reveal secret islands on the map"><input id="layer-secrets" type="checkbox"><span>Secret islands</span></label>
+          <label class="menu-check" title="Show islands from the Terra Incognita mod"><input id="layer-terra-incognita" type="checkbox"><span>Terra Incognita islands</span></label>
           <label class="menu-check" title="Show Sailwind's regional trade wind bands"><input id="layer-trade-winds" type="checkbox"><span>Trade winds</span></label>
           <label class="menu-check menu-check-sub" title="Extend trade wind bands for Border Expander worlds"><input id="layer-expanded-winds" type="checkbox"><span>Border Expander winds</span></label>
           <label class="menu-check" title="Show seasonal wind patterns from the Climate mod"><input id="layer-climate-winds" type="checkbox"><span>Climate winds</span></label>
@@ -96,7 +96,7 @@
           <button id="fit-chart" type="button" title="Zoom and pan so all items on this chart fit in view">Fit chart data</button>
           <button id="toggle-left-panel" type="button" aria-pressed="false" title="Show or hide the left Tools panel">Hide chart tools</button>
           <button id="toggle-right-panel" type="button" aria-pressed="false" title="Show or hide the right Items panel">Hide chart items</button>
-          <button id="pin-window" type="button" title="Keep the Chartroom window above other windows while sailing" hidden>Keep Chartroom on top</button>
+          <button id="pin-window" type="button" title="Keep the Chartroom window pinned at the front" hidden>Keep Chartroom on top</button>
         </div>
       </details>
       <details class="app-menu" data-menu="voyage">
@@ -669,13 +669,14 @@
       <h2>Manage charts</h2>
       <div class="manage-toolbar" role="toolbar" aria-label="Chart and folder actions">
         <button id="manage-new-folder" type="button">New folder</button>
+        <button id="manage-open" type="button" title="Open selected chart">Open</button>
         <button id="manage-rename" type="button" title="Rename (F2)">Rename</button>
         <label class="manage-move-label">Move to <select id="manage-move" aria-label="Move the chart to a folder"></select></label>
         <button id="manage-up" type="button" title="Move up" aria-label="Move up">↑</button>
         <button id="manage-down" type="button" title="Move down" aria-label="Move down">↓</button>
         <button id="manage-delete" class="danger-text" type="button" title="Delete (Del)">Delete</button>
       </div>
-      <div id="manage-list" class="manage-list" role="tree" aria-label="Charts and folders"></div>
+      <div id="manage-list" class="manage-list" role="tree" aria-label="Charts and folders" aria-multiselectable="true"></div>
       <p id="manage-path" class="manage-path"></p>
       <div class="dialog-actions">
         <button class="primary" type="button" data-close>Done</button>
@@ -841,7 +842,7 @@
       <p class="help-note"><strong>Without a recording:</strong> Dead reckoning carries your position forward from your last known position, using your compass course, chip log speed and hours sailed. Plot a new DR position whenever you change course or speed. Each circle shows how far that DR position may be off.</p>
       <p class="help-note"><strong>Following your boat:</strong>
  press J in game to start recording with Voyage Recorder, then choose Voyage, Recorded track, Follow live. Chartroom finds the recording by itself. When it finds none, it asks for the file instead, such as the coords file in Coordinate Viewer's plugin folder. Each position recorded joins the chart you started on.</p>
-      <p class="help-note"><strong>Scrambled Seas:</strong> turn on ExternalSave in Scrambled Seas' settings and save your game, then use File, Import to open the scramble_&lt;slot&gt;.xml file in its plugin folder. Chartroom makes a new chart with the Scrambled Seas map in View, showing where that world's islands are.</p>
+      <p class="help-note"><strong>Scrambled Seas:</strong> turn on ExternalSave in Scrambled Seas' settings and save your game, then use File, Import to open the scramble_&lt;slot&gt;.xml file in its plugin folder. Chartroom makes a new chart with Show map on in View, showing where that world's islands are.</p>
       <p class="help-note"><strong>Your charts:</strong> Chartroom saves automatically and keeps a copy from your previous launch. Use File, Back up all charts to keep your own copy, or to move your charts to another computer.</p>
       <p class="help-note"><strong>Layout:</strong> use the two panel buttons at the top to hide either sidebar. Drag a sidebar's inner edge to resize it.</p>
       <div class="dialog-actions"><button class="primary" type="button" data-close>Back to chart</button></div>

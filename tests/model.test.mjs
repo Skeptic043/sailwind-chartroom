@@ -830,7 +830,7 @@ test("a Scrambled Seas save moves each Fire Fish Lagoon islet with the island it
 test("a Scrambled Seas save moves each island by its own offset", () => {
   const chart = importScrambledSeas(parseScrambledSeasXml(scrambleXml(67)));
   assert.equal(chart.seed, "-42");
-  assert.equal(chart.layers.importedMap, true);
+  assert.equal(chart.layers.vanillaMap, true, "the map shows the imported world");
   assert.equal(chart.layers.expandedWinds, true, "the save says Border Expander was installed");
   const goldRock = islandById("alankh/gold_rock_city").sourceCenter;
   const moved = (id) => chart.scramble.islands.find((island) => island.id === id);
@@ -844,7 +844,7 @@ test("a Scrambled Seas save moves each island by its own offset", () => {
   const old = sanitizeWorkspace({ charts: [{ ...createChart(), scramble: { islands: { "alankh/oasis": { lat: 1, lon: 2 } } } }] }).charts[0];
   assert.deepEqual(old.scramble.islands, [{ id: "alankh/oasis", lat: 1, lon: 2, notes: "" }], "0.6.10 charts keep their world");
   const shown = sanitizeWorkspace({ charts: [{ ...createChart(), layers: { vanillaMap: true }, scramble: { islands: { "alankh/oasis": { lat: 1, lon: 2 } } } }] }).charts[0].layers;
-  assert.deepEqual([shown.importedMap, shown.vanillaMap], [true, false], "and show it as the imported map");
+  assert.equal(shown.vanillaMap, true, "and show it on the map");
 });
 
 test("shared map settings keep the imported wind default until the user chooses one", () => {
@@ -856,12 +856,14 @@ test("shared map settings keep the imported wind default until the user chooses 
   assert.equal(resolveViewLayers(scrambled, workspace.settings).expandedWinds, true);
 
   workspace.settings.sharedViewLayers.expandedWinds = false;
-  workspace.settings.sharedViewLayers.importedMap = false;
   const restored = sanitizeWorkspace(JSON.parse(JSON.stringify(workspace)));
   const [, restoredWorld] = restored.charts;
   const shared = resolveViewLayers(restoredWorld, restored.settings);
   assert.equal(shared.expandedWinds, false);
-  assert.deepEqual(shownItems(restoredWorld, "map-island", shared), []);
+  assert.ok(shownItems(restoredWorld, "map-island", shared).length > 0, "each chart keeps its own Scrambled Seas map setting");
+  restoredWorld.layers.vanillaMap = false;
+  assert.deepEqual(shownItems(restoredWorld, "map-island", resolveViewLayers(restoredWorld, restored.settings)), []);
+  restoredWorld.layers.vanillaMap = true;
   setShareViewSettings(restored, false);
   assert.equal(resolveViewLayers(restoredWorld, restored.settings).expandedWinds, true);
   assert.ok(shownItems(restoredWorld, "map-island").length > 0);
@@ -873,7 +875,7 @@ test("an imported map's islands take notes and can be removed, but stay where th
   const before = { lat: oasis.lat, lon: oasis.lon };
   translateChartItems(chart, [{ kind: "map-island", id: oasis.id }], { lat: 1, lon: 1 });
   assert.deepEqual({ lat: oasis.lat, lon: oasis.lon }, before);
-  chart.layers.importedMap = false;
+  chart.layers.vanillaMap = false;
   assert.equal(itemShown(chart, "map-island", oasis), false);
   removeChartItems(chart, [{ kind: "map-island", id: oasis.id }]);
   assert.equal(itemForRef(chart, { kind: "map-island", id: oasis.id }), null);
@@ -1109,4 +1111,125 @@ test("Voyage Recorder unnumbered landfall at Tamarack charts the full outline on
     assert.equal(chart.features[0].showIsland, true);
     assert.deepEqual([chart.features[0].lat, chart.features[0].lon], [42, 5]);
   }
+});
+
+test("the map shows where a recording's Scrambled Seas world put the islands, and Terra Incognita's on their own layer", async () => {
+  const { readVoyageRecorder, mapIslands, terraIncognitaRecorded } = await import("../src/model.mjs");
+  const { terraOutlineAtYaw } = await import("../src/mod-islands.mjs");
+  // Every island one degree south of where the game puts it.
+  const islandOffsets = Array.from({ length: 42 }, () => [0, -9000]).flat();
+  const session = { type: "session", day: 1, hour: 6, game: "g1", world: { kind: "scrambled", seed: 5, layout: "00ff" }, islandOffsets,
+    terraIncognita: { seed: 42, version: "0.1.2", islands: [
+      { id: "terra incognita Atoll (route) #12", name: "Atoll (route) #12", prefab: "atoll_17", yaw: 90, lat: 31, lon: 2 },
+      { id: "terra incognita Mesa (route) #13", lat: 32, lon: 3 }] } };
+  const chart = createChart();
+  assert.equal(terraIncognitaRecorded(chart), false, "a chart without a Terra Incognita recording has nothing to show");
+  chart.recording = readVoyageRecorder(JSON.stringify(session)).session;
+  assert.equal(terraIncognitaRecorded(chart), true);
+  assert.deepEqual(sanitizeWorkspace({ activeChartId: chart.id, charts: [chart] }).charts[0].recording, chart.recording, "a chart keeps its recording's islands");
+  assert.deepEqual(mapIslands(chart), [], "the map starts hidden");
+
+  chart.layers.vanillaMap = true;
+  assert.ok(mapIslands(chart).every(({ kind }) => kind === "scrambled"), "a scrambled recording shows its world in place of the vanilla map");
+  const oracle = mapIslands(chart).find(({ island }) => island.id === "aestrin/oracle");
+  assert.equal(oracle.centre.lat, Math.round((islandById("aestrin/oracle").sourceCenter.lat - 1) * 1e5) / 1e5);
+  assert.ok(!mapIslands(chart).some(({ island }) => island.secret), "secret islands wait for their switch");
+  chart.layers.secretIslands = true;
+  assert.ok(mapIslands(chart).some(({ island }) => island.id === "aestrin/bone_isle"));
+
+  chart.layers.vanillaMap = false;
+  chart.layers.terraIncognita = true;
+  const terra = mapIslands(chart);
+  assert.equal(terra.length, 1, "an island whose variant wasn't recorded has no outline");
+  assert.deepEqual([terra[0].name, terra[0].centre], ["Atoll #12", { lat: 31, lon: 2 }]);
+  assert.deepEqual(terra[0].island.bounds, terraOutlineAtYaw(islandById("terra-incognita/atoll_17"), 90).bounds, "turned as the game turned it");
+
+  chart.recording = readVoyageRecorder(JSON.stringify({ ...session, game: "g2", terraIncognita: undefined, world: { kind: "vanilla" } })).session;
+  assert.equal(terraIncognitaRecorded(chart), false);
+  assert.deepEqual(mapIslands(chart), [], "a later game without them shows none");
+  chart.layers.vanillaMap = true;
+  assert.ok(mapIslands(chart).length && mapIslands(chart).every(({ kind }) => kind === "vanilla"), "and a vanilla game shows the vanilla map");
+});
+
+test("charts from before the single map layer keep showing the map they had", () => {
+  const scramble = { islands: [{ id: "alankh/oasis", lat: 1, lon: 2 }] };
+  const [scrambled, vanilla, older] = sanitizeWorkspace({ charts: [
+    { ...createChart(), scramble, layers: { vanillaMap: false, secretIslands: false, importedMap: true, scrambledSecrets: true, terraIncognita: false } },
+    { ...createChart(), layers: { vanillaMap: true, secretIslands: false, importedMap: false, scrambledSecrets: true, terraIncognita: false } },
+    // The Scrambled Seas map's switch did nothing on a vanilla chart.
+    { ...createChart(), layers: { importedMap: true, secretIslands: true, terraIncognita: false } }] }).charts;
+  assert.deepEqual([scrambled.layers.vanillaMap, scrambled.layers.secretIslands], [true, true], "the Scrambled Seas map and its secrets carry over");
+  assert.deepEqual([vanilla.layers.vanillaMap, vanilla.layers.secretIslands], [true, false], "the vanilla map keeps its own secrets switch");
+  assert.deepEqual([older.layers.vanillaMap, older.layers.secretIslands], [false, true]);
+  for (const chart of [scrambled, vanilla, older]) assert.ok(!("importedMap" in chart.layers) && !("scrambledSecrets" in chart.layers));
+  const again = sanitizeWorkspace(JSON.parse(JSON.stringify({ charts: [{ ...vanilla, layers: { ...vanilla.layers, vanillaMap: false } }] }))).charts[0];
+  assert.equal(again.layers.vanillaMap, false, "after that the player's choices stay");
+});
+
+test("a search toward an island a map shows hides until a landfall answers it", async () => {
+  const { readVoyageRecorder } = await import("../src/model.mjs");
+  const { answeredByLocation, applyMarks, discoveredMarks } = await import("../src/discoveries.mjs");
+  const lines = (world, extra = {}) => [
+    { type: "session", day: 1, hour: 6, game: "g1", world, ...extra },
+    { type: "mission", day: 1, hour: 7, source: "capital", origin: "Fort Aestrin", originIsland: 15, originLat: 40.3, originLon: 1.5, destination: "Oracle", destinationIsland: 23, heading: 90, points: 32, miles: 120 },
+    { type: "mission", day: 1, hour: 7, source: "capital", origin: "Fort Aestrin", originIsland: 15, originLat: 40.3, originLon: 1.5, destination: "Bone Isle", destinationIsland: 36, heading: 135, points: 32, miles: 150 }
+  ].map((line) => JSON.stringify(line)).join("\n");
+
+  const vanilla = createChart();
+  const found = readVoyageRecorder(lines({ kind: "vanilla" }));
+  vanilla.recording = found.session;
+  applyMarks(vanilla, discoveredMarks(vanilla, found));
+  const [oracle, bone] = vanilla.searches;
+  assert.deepEqual([oracle.islandId, bone.islandId, oracle.recorded], ["aestrin/oracle", "aestrin/bone_isle", true], "a recorded search knows its island");
+  assert.ok(itemShown(vanilla, "search", oracle) && itemShown(vanilla, "search", bone));
+  vanilla.layers.vanillaMap = true;
+  assert.equal(itemShown(vanilla, "search", oracle), false, "the vanilla map shows Oracle, so its search hides");
+  assert.equal(itemShown(vanilla, "search", bone), true, "a secret island's search stays while its island is hidden");
+  vanilla.layers.secretIslands = true;
+  assert.equal(itemShown(vanilla, "search", bone), false);
+  assert.equal(vanilla.searches.length, 2, "hidden searches stay on the chart");
+  assert.deepEqual(answeredByLocation(vanilla, { name: "Oracle", islandId: "aestrin/oracle" }).answered, [oracle.id], "and a landfall still answers them");
+  vanilla.layers.vanillaMap = false;
+  assert.equal(itemShown(vanilla, "search", oracle), true, "turning the map off shows the search again");
+  const drawn = createChart();
+  drawn.searches.push(createSearch({ lat: 40, lon: 1, bearing: 90, distanceNm: 100, label: "oracle" }));
+  drawn.layers.vanillaMap = true;
+  assert.equal(itemShown(drawn, "search", drawn.searches[0]), true, "a search the player drew stays in sight");
+
+  const scrambled = createChart();
+  const islandOffsets = Array.from({ length: 42 }, () => [9000, 0]).flat();
+  const recorded = readVoyageRecorder(lines({ kind: "scrambled", seed: 5, layout: "00ff" }, { islandOffsets }));
+  scrambled.recording = recorded.session;
+  applyMarks(scrambled, discoveredMarks(scrambled, recorded));
+  scrambled.layers.vanillaMap = true;
+  assert.deepEqual(scrambled.searches.map((search) => itemShown(scrambled, "search", search)), [false, true], "the map shows where the world put Oracle, and secret islands wait for their switch");
+  scrambled.layers.secretIslands = true;
+  assert.ok(scrambled.searches.every((search) => !itemShown(scrambled, "search", search)));
+});
+
+test("a voyage carries its game's Terra Incognita islands, and comparing it draws them", async () => {
+  const { buildVoyageFile, parseVoyageFile } = await import("../src/voyages.mjs");
+  const { createComparison, mapIslands, readVoyageRecorder } = await import("../src/model.mjs");
+  const terraIncognita = { seed: 42, islands: [{ id: "terra incognita Atoll (route) #12", prefab: "atoll_17", yaw: 0, lat: 31, lon: 2 }] };
+  const log = [
+    { type: "session", day: 1, hour: 6, game: "g1", world: { kind: "vanilla" }, terraIncognita },
+    { type: "position", day: 1, hour: 6, lat: 30, lon: 1 },
+    { type: "position", day: 1, hour: 7, lat: 30.1, lon: 1.1 }
+  ].map((line) => JSON.stringify(line)).join("\n");
+  const sailed = createChart();
+  const found = readVoyageRecorder(log);
+  sailed.track = found.points;
+  sailed.recording = found.session;
+  const file = parseVoyageFile(JSON.parse(JSON.stringify(buildVoyageFile(sailed, { from: 0, to: 1 }))));
+  assert.deepEqual(file.terraIncognita, terraIncognita);
+
+  const other = createChart();
+  other.comparisons.push(createComparison(file));
+  other.layers.terraIncognita = true;
+  assert.deepEqual(mapIslands(other).map(({ name }) => name), ["Atoll #12"]);
+  other.comparisons[0].shown = false;
+  assert.deepEqual(mapIslands(other), [], "a hidden voyage hides its islands");
+  other.comparisons[0].shown = true;
+  other.recording = sailed.recording;
+  assert.equal(mapIslands(other).length, 1, "the same game's islands are drawn once");
 });

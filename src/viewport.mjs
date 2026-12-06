@@ -80,6 +80,7 @@ const SYMBOLS = Object.freeze({
   waypoint: { full: 5.5, min: 3, max: 5.5 },  // radius of an active route waypoint
   dot: { full: 2, min: 2, max: 3.5 },         // search and bearing origins, saved route waypoints
   wind: { full: 34, min: 10, max: 41 },       // length of a wind arrow
+  trackWind: { full: 22, min: 18, max: 26 },  // length of a recorded wind arrow, at most a Climate wind arrow's
   boat: { full: 0.52, min: 0.35, max: 1.5 }   // boat marker, as a share of its own marker size
 });
 

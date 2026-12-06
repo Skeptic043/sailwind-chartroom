@@ -1,6 +1,6 @@
-import { islandById } from "./islands.mjs";
-import { modIslandByRootName } from "./mod-islands.mjs";
-import { lagoonGroup, scrambledIslands } from "./scrambled-seas.mjs";
+import { VANILLA_ISLANDS, islandById } from "./islands.mjs";
+import { modIslandByRootName, sanitizeTerraIncognita, terraIslandName, terraMapIslands } from "./mod-islands.mjs";
+import { lagoonGroup, scrambledIslands, scrambledMapIslands } from "./scrambled-seas.mjs";
 import { clockText, parseDayTime } from "./gametime.mjs";
 import { isLocationIcon } from "./icons.mjs";
 import { defaultEquipment, fullyKnown, sanitizeEquipment } from "./equipment.mjs";
@@ -98,7 +98,7 @@ export function createChart({ name = "Uncharted Sea", seed = "" } = {}) {
 }
 
 // The View menu's layers. The first group follows the chart tools, each with its own parts beneath it;
-// the vanilla map and the trade winds start hidden. The imported map shows on charts that have one.
+// the maps and the trade winds start hidden. A chart imported from a Scrambled Seas file starts with its map on.
 const LAYER_DEFAULTS = Object.freeze({
   locations: true, locationIslands: true,
   routes: true, routeDistances: true, savedRoutes: true,
@@ -113,14 +113,21 @@ const LAYER_DEFAULTS = Object.freeze({
   // Recorded wind by season, from the track key.
   windWinter: true, windSpring: true, windSummer: true, windAutumn: true,
   navigatorFixes: true,
-  vanillaMap: false, importedMap: true, secretIslands: false, tradeWinds: false, expandedWinds: false, climateWinds: false
+  // vanillaMap is the one Map layer: the game's own map, or the chart's Scrambled Seas world when it has one.
+  vanillaMap: false, secretIslands: false, terraIncognita: false,
+  tradeWinds: false, expandedWinds: false, climateWinds: false
 });
 
 function defaultLayers() {
   return { ...LAYER_DEFAULTS };
 }
 
-const CHART_ONLY_LAYERS = new Set(["vanillaMap", "notes"]);
+// Layers each chart keeps for itself while View settings are shared: its maps belong to its own world.
+const CHART_ONLY_LAYERS = new Set(["vanillaMap", "terraIncognita", "notes"]);
+
+export function isChartOnlyLayer(key) {
+  return CHART_ONLY_LAYERS.has(key);
+}
 
 function sanitizeSharedViewLayers(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -130,6 +137,8 @@ function sanitizeSharedViewLayers(value) {
     if (typeof value[key] === "boolean") layers[key] = value[key];
     else if (key !== "expandedWinds") layers[key] = fallback;
   }
+  upgradeMapLayers(layers, value);
+  for (const key of CHART_ONLY_LAYERS) delete layers[key];
   return layers;
 }
 
@@ -147,12 +156,21 @@ export function resolveViewLayers(chart, settings) {
   return { ...chart.layers, expandedWinds: chart.scramble?.borderExpander === true, ...settings.sharedViewLayers };
 }
 
+// Until 0.14, the Scrambled Seas map had its own layer and Secret islands switch beside the vanilla map's. One Map
+// layer now shows whichever world the chart has, so a scrambled chart that showed its Scrambled Seas map keeps it
+// and its secrets.
+function upgradeMapLayers(layers, value, scrambled = false) {
+  if (!scrambled || value?.importedMap !== true) return;
+  layers.vanillaMap = true;
+  if (typeof value.scrambledSecrets === "boolean") layers.secretIslands = value.scrambledSecrets;
+}
+
 // Whether a chart item is drawn, clickable and a magnet. Hidden items stay listed under Chart items.
 export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "feature") return item.rangeNm ? layers.areas : layers.locations;
   if (kind === "route") return layers.routes;
   if (kind === "saved-point" || kind === "saved-route") return layers.routes && layers.savedRoutes;
-  if (kind === "search") return layers.searches;
+  if (kind === "search") return layers.searches && !searchIslandOnMap(chart, item, layers);
   if (kind === "wind") return layers.winds;
   if (kind === "measure") return layers.measure;
   if (kind === "line") return layers.measure && layers[`${item.color}Lines`];
@@ -162,8 +180,47 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "dr") return layers.deadReckoning;
   if (kind === "note") return layers.notes;
   if (kind === "fix") return layers.track && layers.navigatorFixes && item?.hidden !== true;
-  if (kind === "map-island") return layers.importedMap && (layers.secretIslands || !islandById(item.id)?.secret);
+  if (kind === "map-island") return layers.vanillaMap && (layers.secretIslands || !islandById(item.id)?.secret);
   return true;
+}
+
+const VANILLA_MAP = Object.freeze(VANILLA_ISLANDS.map((island) => ({ island, centre: island.sourceCenter, kind: "vanilla" })));
+
+// The chart's map: its Scrambled Seas world ("imported" from its file, as chart items, or "scrambled" from its
+// recording) when it has one, or else the game's own map ("vanilla").
+function chartMap(chart) {
+  return chart.scramble || chart.recording?.world?.kind === "scrambled" ? scrambledMapIslands(chart) : VANILLA_MAP;
+}
+
+// The map islands on show, each { island, centre, kind, item?, id?, name? }: the chart's map, with secret islands
+// at their switch, and the islands Terra Incognita built for the recorded game ("terra").
+export function mapIslands(chart, layers = chart.layers) {
+  return [
+    ...(layers.vanillaMap ? chartMap(chart).filter(({ island }) => layers.secretIslands || !island.secret) : []),
+    ...(layers.terraIncognita ? terraIslands(chart) : [])
+  ];
+}
+
+// Whether the chart's recording, or a voyage shown beside it, has Terra Incognita islands to show.
+export function terraIncognitaRecorded(chart) {
+  return terraIslands(chart).length > 0;
+}
+
+// Terra Incognita's islands for the chart's recorded game and for each voyage shown beside it. A voyage from the
+// same game lists the same islands, which are drawn once.
+function terraIslands(chart) {
+  const seen = new Set();
+  return [chart.recording, ...(chart.comparisons ?? []).filter((comparison) => comparison.shown)].flatMap((source) =>
+    terraMapIslands(source?.terraIncognita).filter(({ id }) => !seen.has(id) && seen.add(id)));
+}
+
+// A search made from a recorded mission or hint, toward an island the chart's maps already show where it is, stays on
+// the chart but out of sight.
+function searchIslandOnMap(chart, search, layers) {
+  if (!search?.recorded || !layers.vanillaMap) return false;
+  const target = islandById(search.islandId);
+  if (!target || (target.secret && !layers.secretIslands)) return false;
+  return chartMap(chart).some(({ island }) => island.id === target.id || island.partOf === target.id || island.id === target.partOf);
 }
 
 // The items of one kind the chart draws. A saved route also hides on its own.
@@ -385,6 +442,7 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
     zoom: clampNumber(view.zoom, MIN_ZOOM, MAX_ZOOM, base.view.zoom)
   };
   base.layers = Object.fromEntries(Object.entries(LAYER_DEFAULTS).map(([key, shown]) => [key, shown ? value.layers?.[key] !== false : value.layers?.[key] === true]));
+  upgradeMapLayers(base.layers, value.layers ?? {}, Boolean(value.scramble) || value.recording?.world?.kind === "scrambled");
   base.circumnavigation = value.circumnavigation === true;
   base.speedKn = clampNumber(value.speedKn, 0.1, 30, base.speedKn);
   base.measureSpeedKn = clampNumber(value.measureSpeedKn ?? base.speedKn, 0.1, 30, base.speedKn);
@@ -417,11 +475,6 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   // Older imports saved the wind choice as a layer. Use that as the default when no import flag was saved.
   const scramble = sanitizeScramble(value.scramble, base.layers.expandedWinds);
   if (scramble) base.scramble = scramble;
-  // In 0.6.10 an imported world showed under Vanilla map; it now has its own layer.
-  if (scramble && value.layers?.importedMap === undefined) {
-    base.layers.importedMap = value.layers?.vanillaMap === true;
-    base.layers.vanillaMap = false;
-  }
   // 0.9.13 and 0.9.14 kept 140 miles a degree whatever the game clock. A search's distance came from the
   // mission screen in the game's miles, so it stays as entered and now lands where the game means. Rough areas
   // and DR error circles were sized on the chart, so they're rescaled once to stay where they were drawn.
@@ -516,8 +569,8 @@ export const DEFAULT_SEARCH_POINTS = 16;
 export const DEFAULT_SPREAD_DEG = 11.25;
 export const DEFAULT_TOLERANCE_PCT = 10;
 
-export function createSearch({ lat, lon, bearing, distanceNm, spreadDeg = DEFAULT_SPREAD_DEG, tolerancePct = DEFAULT_TOLERANCE_PCT, label = "", anchor = null, boatIds = [] }) {
-  return sanitizeSearch({ id: makeId("search"), lat, lon, bearing, distanceNm, spreadDeg, tolerancePct, label, anchor, boatIds });
+export function createSearch({ lat, lon, bearing, distanceNm, spreadDeg = DEFAULT_SPREAD_DEG, tolerancePct = DEFAULT_TOLERANCE_PCT, label = "", anchor = null, boatIds = [], islandId = "", recorded = false }) {
+  return sanitizeSearch({ id: makeId("search"), lat, lon, bearing, distanceNm, spreadDeg, tolerancePct, label, anchor, boatIds, islandId, recorded });
 }
 
 // A search drawn from a mark or waypoint stays locked to it: its origin follows that item when it moves,
@@ -673,6 +726,7 @@ function sanitizeSearch(value) {
   return {
     ...bearing,
     ...(islandId && { islandId }),
+    ...(value.recorded === true && { recorded: true }),
     ...(value.showIsland === false && { showIsland: false }),
     distanceNm: distance,
     spreadDeg: clampNumber(value.spreadDeg, 0, 90, DEFAULT_SPREAD_DEG),
@@ -1024,9 +1078,9 @@ function sanitizeFeature(value) {
 
 function discoveryLabel(name, discovery) {
   if (discovery?.source !== "terra-incognita") return name;
-  const generated = /^terra incognita (([A-Za-z]+) \(.+\) (#\d+))$/.exec(discovery.islandId);
+  const generated = /^terra incognita (.+)$/.exec(discovery.islandId);
   if (!generated || (name !== cleanText(generated[1], 100) && name !== cleanText(discovery.islandId, 100))) return name;
-  return `${generated[2].replace(/([a-z])([A-Z])/g, "$1 $2")} ${generated[3]}`;
+  return terraIslandName(discovery.islandId) ?? name;
 }
 
 // The recorder's identity and island root stay with the location when the player renames or moves it.
@@ -1668,9 +1722,15 @@ export function sanitizeRecording(value) {
     guid: cleanText(plugin?.guid, 200), name: cleanText(plugin?.name, 200), version: cleanText(plugin?.version, 40)
   })).filter((plugin) => plugin.guid) : null;
   const climate = sanitizeClimate(value.climate);
+  // Where Scrambled Seas moved each island, in metres east and north, by island number.
+  const offsets = world?.kind === "scrambled" && Array.isArray(value.islandOffsets) && value.islandOffsets.length <= 400 &&
+    value.islandOffsets.length % 2 === 0 && value.islandOffsets.every(Number.isFinite) ? value.islandOffsets.map(Number) : null;
+  const terra = sanitizeTerraIncognita(value.terraIncognita);
   return {
     game: cleanText(value.game, 40),
     ...(world && { world }),
+    ...(offsets?.length && { islandOffsets: offsets }),
+    ...(terra && { terraIncognita: terra }),
     ...(plugins && { plugins }),
     ...(climate && { climate })
   };
@@ -1900,7 +1960,7 @@ export function importScrambledSeas(world) {
   // Scrambled Seas records whether Border Expander was installed, and so whether its trade winds blow.
   chart.layers.expandedWinds = world.borderExpander === true;
   chart.scramble = sanitizeScramble({ islands: scrambledIslands(world), borderExpander: chart.layers.expandedWinds });
-  chart.layers.importedMap = true;
+  chart.layers.vanillaMap = true;
   return chart;
 }
 

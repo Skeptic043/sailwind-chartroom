@@ -32,7 +32,7 @@ Steps 3 and 4 are only needed the first time. Chartroom needs macOS 13 or later 
 2. Double-click the file to install it with your software center (such as Discover on SteamOS/KDE), or install it from a terminal with `flatpak install --user ./SailwindChartroom-linux-x64-<version>.flatpak`.
 3. Open `Sailwind Chartroom` from your application launcher.
 
-Linux support is currently in beta and has been tested on SteamOS (Steam Deck Desktop Mode), not yet on desktop Linux distributions. Chartroom uses Flatpak with the Flathub GNOME 48 runtime and requests read-only access to Steam, Proton prefixes, and common mod manager folders so it can find Voyage Recorder logs and Scrambled Seas worlds.
+Linux support is currently in beta and has been tested on SteamOS (Steam Deck Desktop Mode), not yet on desktop Linux distributions. Chartroom uses Flatpak with the Flathub GNOME 50 runtime, which installs along with it if you don't have it yet, and requests read-only access to Steam, Proton prefixes, and common mod manager folders so it can find Voyage Recorder logs and Scrambled Seas worlds.
 
 ## Updating
 
