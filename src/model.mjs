@@ -1,5 +1,5 @@
 import { VANILLA_ISLANDS, islandById } from "./islands.mjs";
-import { isModIslandDetected, modIslandByRootName, modMapIslands, sanitizeTerraIncognita, terraIslandName, terraMapIslands } from "./mod-islands.mjs";
+import { modIslandByRootName, modIslandSwitchedOn, modMapIslands, sanitizeTerraIncognita, terraIslandName, terraMapIslands } from "./mod-islands.mjs";
 import { lagoonGroup, scrambledIslands, scrambledMapIslands } from "./scrambled-seas.mjs";
 import { clockText, parseDayTime } from "./gametime.mjs";
 import { isLocationIcon } from "./icons.mjs";
@@ -97,8 +97,8 @@ export function createChart({ name = "Uncharted Sea", seed = "" } = {}) {
   };
 }
 
-// The View menu's layers. The first group follows the chart tools, each with its own parts beneath it;
-// the maps and the trade winds start hidden. A chart imported from a Scrambled Seas file starts with its map on.
+// The View and Map menus' layers. The first group follows the chart tools, each with its own parts beneath it;
+// everything in the Map menu starts hidden. A chart imported from a Scrambled Seas file starts with its map on.
 const LAYER_DEFAULTS = Object.freeze({
   locations: true, locationIslands: true,
   routes: true, routeDistances: true, savedRoutes: true,
@@ -113,7 +113,7 @@ const LAYER_DEFAULTS = Object.freeze({
   // Recorded wind by season, from the track key.
   windWinter: true, windSpring: true, windSummer: true, windAutumn: true,
   navigatorFixes: true,
-  // vanillaMap is the one Map layer: the game's own map, or the chart's Scrambled Seas world when it has one.
+  // vanillaMap is Show map: the game's own map, or the chart's Scrambled Seas world when it has one.
   vanillaMap: false, secretIslands: false, modBottleneck: false, modHuelva: false, modTamarack: false, terraIncognita: false,
   tradeWinds: false, expandedWinds: false, climateWinds: false
 });
@@ -180,17 +180,22 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "dr") return layers.deadReckoning;
   if (kind === "note") return layers.notes;
   if (kind === "fix") return layers.track && layers.navigatorFixes && item?.hidden !== true;
-  if (kind === "map-island") return layers.vanillaMap && (layers.secretIslands || !islandById(item.id)?.secret);
+  if (kind === "map-island") {
+    const island = islandById(item.id);
+    return layers.vanillaMap && (layers.secretIslands || !island?.secret) && modIslandSwitchedOn(island, layers);
+  }
   return true;
 }
 
 const VANILLA_MAP = Object.freeze(VANILLA_ISLANDS.map((island) => ({ island, centre: island.sourceCenter, kind: "vanilla" })));
 
 // The chart's map: its Scrambled Seas world ("imported" from its file, as chart items, or "scrambled" from its
-// recording) when it has one, or else the game's own map ("vanilla"), plus any mod islands enabled or detected.
+// recording) when it has one, or else the game's own map ("vanilla"), plus any mod islands switched on. A
+// scrambled world lists the mod islands it moved, which wait for their switches too.
 function chartMap(chart, layers = chart.layers) {
-  const base = chart.scramble || chart.recording?.world?.kind === "scrambled" ? scrambledMapIslands(chart) : VANILLA_MAP;
-  const modIslands = modMapIslands(chart.recording, layers);
+  const scrambled = chart.scramble || chart.recording?.world?.kind === "scrambled";
+  const base = scrambled ? scrambledMapIslands(chart).filter(({ island }) => modIslandSwitchedOn(island, layers)) : VANILLA_MAP;
+  const modIslands = modMapIslands(layers);
   if (!modIslands.length) return base;
   const seen = new Set(base.map(({ island }) => island.id));
   const extra = modIslands.filter(({ island }) => !seen.has(island.id));

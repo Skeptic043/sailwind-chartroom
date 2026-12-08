@@ -1,7 +1,7 @@
 // Island outlines added by mods. Each was traced at sea level from the mod's own island terrain and
 // converted to chart degrees (9000 world metres per degree, latitude 36 at world zero).
 // Mod islands are offered in the island library; the vanilla map does not draw them. Terra Incognita's islands for a
-// recorded game draw on their own View layer (terraMapIslands).
+// recorded game draw on their own Map layer (terraMapIslands).
 
 import { TERRA_INCOGNITA_ISLANDS } from "./terra-incognita-islands.generated.mjs";
 import { TAMARACK_SHAPES } from "./tamarack-island.generated.mjs";
@@ -43,8 +43,8 @@ export function terraOutlineAtYaw(island, yaw) {
   return rotatedTerraOutlines.get(key);
 }
 
-function modIsland(id, name, provider, port, sourceCenter, shapes, rootName = null, pluginGuid = null, layerKey = null) {
-  return { id, name, region: provider, provider, port, secret: false, sourceCenter, ...(rootName && { rootName }), ...(pluginGuid && { pluginGuid }), ...(layerKey && { layerKey }), bounds: ringBounds(shapes.flatMap((shape) => shape.rings)), shapes };
+function modIsland(id, name, provider, port, sourceCenter, shapes, rootName = null, layerKey = null) {
+  return { id, name, region: provider, provider, port, secret: false, sourceCenter, ...(rootName && { rootName }), ...(layerKey && { layerKey }), bounds: ringBounds(shapes.flatMap((shape) => shape.rings)), shapes };
 }
 
 export const MOD_ISLANDS = [
@@ -55,11 +55,11 @@ export const MOD_ISLANDS = [
     [0.02764, -0.00727, 0.02693, -0.00526, 0.02875, -0.00328, 0.0297, -0.00009, 0.02879, 0.0028, 0.02932, 0.00583, 0.02683, 0.0113, 0.02221, 0.01632, 0.02224, 0.01738, 0.0233, 0.01819, 0.0246, 0.01798, 0.03121, 0.01282, 0.03305, 0.00978, 0.03254, 0.00112, 0.02974, -0.00404, 0.02959, -0.00577],
     [-0.01837, -0.0162, -0.02271, -0.01391, -0.02922, -0.00724, -0.03215, -0.00176, -0.0322, 0.00249, -0.03104, 0.00204, -0.02938, -0.00404, -0.02683, -0.0074, -0.02538, -0.00784, -0.02256, -0.01118, -0.01766, -0.01498, -0.01699, -0.01619],
     [0.01788, 0.01721, 0.00203, 0.01906, 0.00088, 0.02011, 0.00268, 0.02081, 0.0105, 0.02064, 0.01874, 0.01958, 0.02001, 0.0189, 0.02016, 0.01799]
-  ] }], null, null, "modBottleneck"),
+  ] }], null, "modBottleneck"),
   // Tamarack Island & Dalkey Reef 0.22.19-beta, the Dalkey Islands chain at 42 N 5 E: Tamarack, reef islets, Maiden Rock, Dalkey Lighthouse and the barrier reef.
-  modIsland("tamarack-island/tamarack", "Tamarack", "Tamarack Island", true, { lon: 5, lat: 42 }, TAMARACK_SHAPES, "Dalkey Island (Martello Tower)", "com.dixiecapt.sailwind.martellotower", "modTamarack"),
+  modIsland("tamarack-island/tamarack", "Tamarack", "Tamarack Island", true, { lon: 5, lat: 42 }, TAMARACK_SHAPES, "Dalkey Island (Martello Tower)", "modTamarack"),
   // Age of Exploration 0.3.0, island 68 Huelva with port "Huelva" at 37.29 N 9.83 W.
-  modIsland("age-of-exploration/huelva", "Huelva", "Age of Exploration", true, { lon: -9.83, lat: 37.29 }, HUELVA_SHAPES, null, "com.winter.ageofexploration", "modHuelva"),
+  modIsland("age-of-exploration/huelva", "Huelva", "Age of Exploration", true, { lon: -9.83, lat: 37.29 }, HUELVA_SHAPES, null, "modHuelva"),
   ...TERRA_INCOGNITA_ISLANDS
 ];
 
@@ -117,22 +117,14 @@ export function modIslandByRootName(rootName) {
   return MOD_BY_ROOT.get(String(rootName ?? "")) ?? null;
 }
 
-function recordingPluginGuids(recording) {
-  const plugins = recording?.plugins;
-  if (!Array.isArray(plugins) || !plugins.length) return new Set();
-  return new Set(plugins.map((plugin) => String(plugin?.guid ?? "").toLowerCase()).filter(Boolean));
+// Whether an island may show: a mod island only while its own Map menu switch is on. They start off, so a
+// recording or a scrambled world that has the mod doesn't reveal them on its own.
+export function modIslandSwitchedOn(island, layers) {
+  return !island?.layerKey || layers?.[island.layerKey] === true;
 }
 
-export function isModIslandDetected(recording, layerKey) {
-  if (!layerKey) return false;
-  const guids = recordingPluginGuids(recording);
-  return guids.size > 0 && MOD_ISLANDS.some((island) => island.layerKey === layerKey && island.pluginGuid && guids.has(island.pluginGuid.toLowerCase()));
-}
-
-export function modMapIslands(recording, layers) {
-  const guids = recordingPluginGuids(recording);
-  return MOD_ISLANDS.filter((island) => island.sourceCenter && (
-    (island.layerKey && layers?.[island.layerKey] === true) ||
-    (island.pluginGuid && guids.has(island.pluginGuid.toLowerCase()))
-  )).map((island) => ({ island, centre: island.sourceCenter, kind: "vanilla" }));
+// The mod islands whose own switch is on, at the places their mods put them.
+export function modMapIslands(layers) {
+  return MOD_ISLANDS.filter((island) => island.sourceCenter && island.layerKey && modIslandSwitchedOn(island, layers))
+    .map((island) => ({ island, centre: island.sourceCenter, kind: "vanilla" }));
 }

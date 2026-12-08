@@ -248,7 +248,7 @@ test("chart items filter and search narrow the list", async ({ chartroom, page }
 
 test("menus open from the keyboard and close with Escape", async ({ chartroom, page }) => {
   await chartroom.open();
-  await expect(page.locator(".app-menu > summary")).toHaveText(["File", "Edit", "View", "Voyage", "Help"]);
+  await expect(page.locator(".app-menu > summary")).toHaveText(["File", "Edit", "View", "Map", "Voyage", "Help"]);
   await expect(page.locator("#save-chart")).toHaveCount(0);
   const file = page.locator('.app-menu[data-menu="file"] summary');
   await file.focus();
@@ -262,7 +262,7 @@ test("menus open from the keyboard and close with Escape", async ({ chartroom, p
   const view = page.locator('.app-menu[data-menu="view"] > summary');
   await view.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator('.app-menu[data-menu="voyage"] summary')).toBeFocused();
+  await expect(page.locator('.app-menu[data-menu="map"] summary')).toBeFocused();
 });
 
 test("saving shows only a dot, so the top bar buttons stay put", async ({ chartroom, page }) => {
@@ -1131,6 +1131,36 @@ test("a new game is noticed after a first run without positions, and its later l
   const chart = await chartroom.chart();
   expect(chart.track, "the new game's position isn't charted").toHaveLength(0);
   expect(chart.features.map((feature) => feature.name), "the port came while following, so it stays").toEqual(["Gold Rock City"]);
+});
+
+test("a submenu opens in place and stays open when its row is clicked after hovering", async ({ chartroom, page }) => {
+  await chartroom.open(null, { platform: "mac" });
+  const help = page.locator('.app-menu[data-menu="help"]');
+  await help.locator("> summary").click();
+  const text = page.locator("#text-menu > summary");
+  await text.hover();
+  await text.click();
+  await expect(page.locator("#zoom-in")).toBeVisible();
+  await page.locator("#zoom-in").click();
+  await expect(help).not.toHaveAttribute("open", "");
+  await help.locator("> summary").click();
+  await expect(page.locator("#zoom-in"), "a submenu starts folded the next time its menu opens").toBeHidden();
+});
+
+test("the Map menu holds the map layers, and mod islands are switched on by hand", async ({ chartroom, page }) => {
+  await chartroom.open();
+  await page.locator('.app-menu[data-menu="view"] > summary').click();
+  await expect(page.locator('.app-menu[data-menu="view"] #layer-vanilla')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator('.app-menu[data-menu="map"] > summary').click();
+  const tamarack = page.locator("#layer-mod-tamarack");
+  await expect(tamarack).toBeVisible();
+  await expect(tamarack).toBeDisabled();
+  await page.locator("#layer-vanilla").check();
+  await expect(tamarack).toBeEnabled();
+  await expect(tamarack).not.toBeChecked();
+  await tamarack.check();
+  await expect.poll(async () => (await chartroom.chart()).layers.modTamarack).toBe(true);
 });
 
 test("the macOS app offers live following too", async ({ chartroom, page }) => {

@@ -29,9 +29,9 @@ const STEPS = [
     placement: "left"
   },
   {
-    title: "Map layers",
-    body: "Open View to turn Show map, Island outlines, Trade winds and recorded track layers on or off whenever you want more reference or less clutter.",
-    target: () => document.querySelector('.app-menu[data-menu="view"] > summary'),
+    title: "View and Map",
+    body: "Open View to turn chart marks, island outlines and your recorded track on or off. Map shows Sailwind's islands, mod islands and the winds whenever you want more reference.",
+    target: () => document.querySelector('.app-menu[data-menu="map"] > summary'),
     placement: "bottom"
   },
   {

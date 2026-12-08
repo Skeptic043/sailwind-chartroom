@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.11
+
+#### New
+- Added a new `Map` menu and moved several options from `View` into the new menu
+
+#### Changed
+- Submenus such as `Help` > `Text` open in place when clicked instead of as hover flyouts beside the menu
+- Mod islands stay hidden until you switch them on in `Map`
+
 ## 0.14.9
 
 #### New

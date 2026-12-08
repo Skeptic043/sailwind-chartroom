@@ -1244,7 +1244,7 @@ test("a voyage carries its game's Terra Incognita islands, and comparing it draw
   assert.equal(mapIslands(other).length, 1, "the same game's islands are drawn once");
 });
 
-test("Show map includes detected mod islands when Voyage Recorder reports their plugin", async () => {
+test("Show map draws a mod island only while its own switch is on, even when Voyage Recorder reports the mod", async () => {
   const { mapIslands, readVoyageRecorder } = await import("../src/model.mjs");
   const plain = createChart();
   plain.layers.vanillaMap = true;
@@ -1268,6 +1268,10 @@ test("Show map includes detected mod islands when Voyage Recorder reports their 
       { guid: "com.winter.ageofexploration", name: "Age of Exploration", version: "0.3.0" }
     ]
   })).session;
+  const isModIsland = ({ island }) => island.id === "tamarack-island/tamarack" || island.id === "age-of-exploration/huelva";
+  assert.equal(mapIslands(vanilla).some(isModIsland), false, "a recording that used the mods doesn't reveal their islands");
+  vanilla.layers.modTamarack = true;
+  vanilla.layers.modHuelva = true;
   const vanillaShown = mapIslands(vanilla);
   assert.deepEqual(vanillaShown.find(({ island }) => island.id === "tamarack-island/tamarack")?.centre, { lon: 5, lat: 42 });
   assert.deepEqual(vanillaShown.find(({ island }) => island.id === "age-of-exploration/huelva")?.centre, { lon: -9.83, lat: 37.29 });
@@ -1283,9 +1287,23 @@ test("Show map includes detected mod islands when Voyage Recorder reports their 
       { guid: "com.winter.ageofexploration", name: "Age of Exploration", version: "0.3.0" }
     ]
   })).session;
+  assert.equal(mapIslands(scrambled).some(({ island }) => isModIsland({ island }) || island.id === "better-ports/bottleneck"), false,
+    "a scrambled world's mod islands wait for their own switches too");
+  scrambled.layers.modTamarack = true;
+  scrambled.layers.modHuelva = true;
   const scrambledShown = mapIslands(scrambled);
+  assert.equal(scrambledShown.some(({ island }) => island.id === "better-ports/bottleneck"), false, "Bottleneck Isle stays hidden while only Huelva and Tamarack are on");
   assert.deepEqual(scrambledShown.find(({ island }) => island.id === "tamarack-island/tamarack")?.centre, { lon: 5, lat: 42 });
   const huelvaMatches = scrambledShown.filter(({ island }) => island.id === "age-of-exploration/huelva");
   assert.equal(huelvaMatches.length, 1, "Huelva is not duplicated when already in the scrambled map");
   assert.deepEqual(huelvaMatches[0].centre, { lon: -8.83, lat: 36.29 });
+
+  const imported = createChart();
+  imported.layers.vanillaMap = true;
+  imported.scramble = { islands: [{ id: "age-of-exploration/huelva", lat: 36.29, lon: -8.83 }, { id: "better-ports/bottleneck", lat: 31, lon: 3 }] };
+  assert.equal(mapIslands(imported).length, 0, "an imported Scrambled Seas world's mod islands wait for their switches");
+  assert.equal(shownItems(imported, "map-island").length, 0, "and can't be picked while hidden");
+  imported.layers.modHuelva = true;
+  assert.deepEqual(mapIslands(imported).map(({ island }) => island.id), ["age-of-exploration/huelva"]);
+  assert.deepEqual(shownItems(imported, "map-island").map((item) => item.id), ["age-of-exploration/huelva"]);
 });

@@ -101,13 +101,13 @@ button { cursor: pointer; }
 .menu-popover button kbd { margin-left: auto; color: var(--faint); border: 0; background: transparent; }
 .menu-heading { margin: 2px 9px 0; color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .menu-popover hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
-/* A submenu opens as a flyout panel beside its row on desktop, or folds inline on phones. */
+/* A submenu folds open in place under its row. */
 .menu-sub > summary { display: flex; justify-content: space-between; align-items: center; padding: 8px 9px; border-radius: 6px; font-size: 12.5px; cursor: pointer; list-style: none; }
-.menu-sub-indent > summary { padding-left: 26px; }
 .menu-sub > summary::-webkit-details-marker { display: none; }
 .menu-sub > summary::after { content: "›"; color: var(--faint); transition: transform .15s; }
 .menu-sub[open] > summary, .menu-sub > summary:hover { background: var(--panel-3); }
-.menu-sub-items { position: fixed; z-index: 60; min-width: 230px; max-height: calc(100vh - 24px); overflow-y: auto; display: grid; gap: 3px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); }
+.menu-sub[open] > summary::after { transform: rotate(90deg); }
+.menu-sub-items { display: grid; gap: 3px; padding: 3px 0 0 12px; }
 .menu-field { display: grid; gap: 5px; padding: 5px 7px 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .menu-field select { width: 100%; min-width: 0; background: var(--panel-2); font-size: 12.5px; }
 .menu-check { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; color: var(--muted); font-size: 12.5px; cursor: pointer; }
@@ -769,8 +769,6 @@ body.phone.menu-open .app-menu { display: block; margin-bottom: 8px; }
 body.phone.menu-open .app-menu > summary { pointer-events: none; padding: 10px 4px 4px; color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; background: none; }
 body.phone.menu-open .app-menu > .menu-popover { display: grid; position: static; width: auto; max-height: none; box-shadow: none; }
 body.phone.menu-open .menu-popover button { min-height: 44px; text-align: left; }
-body.phone.menu-open .menu-sub[open] > summary::after { transform: rotate(90deg); }
-body.phone.menu-open .menu-sub-items { position: static; min-width: 0; max-height: none; overflow: visible; border: 0; border-radius: 0; padding: 0 0 0 12px; box-shadow: none; }
 /* The chart fills the screen between the top bar and the tool bar. */
 body.phone .app-shell { display: block; height: auto; }
 body.phone .chart-stage { position: fixed; top: var(--topbar-height); left: 0; right: 0; bottom: var(--toolbar-height); min-height: 0; }
