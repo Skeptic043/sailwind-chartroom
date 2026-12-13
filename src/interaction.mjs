@@ -1,3 +1,4 @@
+import { artScreen, beginArt, extendStroke, artModeChanged, imageHandle, transformImage } from "./art.mjs";
 // Tool modes and pointer handling on the chart canvas, including the previews tools draw while active.
 import { COMPASS_STEP_DEG, ITEM_KINDS, anemometerWind, MAX_RANGE_NM, MAX_ZOOM, MIN_ZOOM, VIEW_LON_LIMIT, WORLD_BOUNDS, bearingDegrees, chartItemFocusPoint, createFeature, createMeasure, createRoutePoint, createSearch, createWind, distanceNm, formatCoordinate, isEncounter, isLocked, itemForRef, makeId, searchExtent, searchesAnsweredBy, shownItems, trackWindText, translateChartItems } from "./model.mjs";
 import { fixFocus } from "./fixes.mjs";
@@ -7,7 +8,7 @@ import { assignedBoats, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatDirection, formatNm } from "./format.mjs";
 import { canvas, context, elements, showToast } from "./dom.mjs";
 import { activeChart, commit, host, input, workspace, isSelected, persist, pushUndo, refreshSelection, replaceSelectionState, revealLayer, selectItem, selectedItem, selectedKeys, selectedRefs, selection, selectionKey, setPrimarySelection, viewLayers } from "./state.mjs";
-import { boatRowAt, coordinatePrecision, eventPoint, screenToWorld, worldToScreen } from "./viewport.mjs";
+import { boatRowAt, canvasSize, coordinatePrecision, eventPoint, screenToWorld, worldToScreen } from "./viewport.mjs";
 import { boatColours, drawAreaCircle, drawChart, drawIslandSilhouette, drawLine, drawMeasureLine, drawSearchWedge, drawWindIndicator, labelPill, magnetRing, scheduleDraw } from "./render.mjs";
 import { findHit, resetHitCycle, nearestTrackPoint, onSelectedAreaEdge, selectedLineEnd, snapAlongRay, snapPoint } from "./hits.mjs";
 import { addLocation, addNote, addSearch, addWind, answerSearches, reportAnswered, setAnchor } from "./edits.mjs";
@@ -25,6 +26,8 @@ const placesFreely = (event) => event.free === true || (host.platform === "mac" 
 const labelOffset = () => input.touch ? -40 : 20;
 
 const MODE_HINTS = {
+  draw: "Drag to draw. Use the eraser to click away a stroke. Select to edit.",
+  art: "Choose an image, drop it here or paste it. Click to place.",
   select: "Drag the chart to pan. Shift-click or Shift-drag to select several chart items. Drag either end of a selected line to adjust it.",
   location: "Click anywhere to add a location. Double-click also works from Select mode.",
   encounter: "Click where you saw it, then choose what it was.",
@@ -117,7 +120,12 @@ function drawReckoningStart(palette) {
 let edgePan = null;
 
 export function setMode(nextMode) {
+  if (pointerState?.type === "draw") pointerState = null;
+  const previous = mode;
   mode = nextMode;
+  artModeChanged();
+  if (mode === "draw" || mode === "art") selectItem(null, null);
+  else if (previous === "draw" || previous === "art") renderInspector();
   measureStart = null;
   resetHitCycle();
   if (nextMode !== "location") islandPlacement = null;
@@ -130,7 +138,6 @@ export function setMode(nextMode) {
   elements["mode-hint"].textContent = MODE_HINTS[mode] ?? "Click the resolved position. Press Escape to cancel.";
   // Dead reckoning fills in a form in its own panel.
   showDeadReckoning(mode === "dr");
-  elements["search-points-row"].hidden = mode !== "search";
   drawChart();
 }
 
@@ -341,6 +348,11 @@ export function startPointer(event) {
   const forcePan = event.button === 1 || spacePressed;
   if (forcePan) return startPan(event, screen);
   if (pickExportPoint(screen)) return;
+  if (mode === "draw" || mode === "art") {
+    pointerState = beginArt(screen, event.pointerId);
+    if (pointerState) scheduleDraw();
+    return;
+  }
 
   const target = snapPoint(screen, placesFreely(event));
   if (mode === "dr") {
@@ -416,6 +428,11 @@ export function startPointer(event) {
     pointerState = { type: "line-end", end: selectedLineEnd(screen), pointerId: event.pointerId, start: screen, moved: false };
     return;
   }
+  const handle = !event.shiftKey && imageHandle(screen);
+  if (handle) {
+    pointerState = { type: "art-handle", pointerId: event.pointerId, start: screen, handle, moved: false };
+    return;
+  }
   if (!event.shiftKey && onSelectedAreaEdge(screen)) {
     pointerState = { type: "resize-area", pointerId: event.pointerId, start: screen, moved: false };
     return;
@@ -460,7 +477,8 @@ function startPan(event, screen) {
 export function movePointer(event) {
   const screen = eventPoint(event);
   hoverWorld = screenToWorld(screen.x, screen.y);
-  hoverTarget = mode === "select" ? hoverWorld : snapPoint(screen, placesFreely(event));
+  if (pointerState?.type === "draw" && pointerState.pointerId === event.pointerId) return extendStroke(pointerState, screen);
+  hoverTarget = ["draw","art","select"].includes(mode) ? hoverWorld : snapPoint(screen, placesFreely(event));
   updateEdgePan(screen, placesFreely(event));
   const precision = coordinatePrecision();
   elements["cursor-coordinates"].textContent = `${formatCoordinate(hoverWorld.lat, "lat", precision)} · ${formatCoordinate(hoverWorld.lon, "lon", precision)}`;
@@ -493,6 +511,13 @@ export function movePointer(event) {
     scheduleDraw();
   } else if (pointerState.type === "measure") {
     pointerState.moved ||= Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) >= DRAG_THRESHOLD_PX;
+    scheduleDraw();
+  } else if (pointerState.type === "art-handle") {
+    if (!pointerState.moved && Math.hypot(screen.x-pointerState.start.x, screen.y-pointerState.start.y) < DRAG_THRESHOLD_PX) return;
+    if (!pointerState.moved) pushUndo();
+    pointerState.moved = true;
+    transformImage(pointerState.handle, screen);
+    renderInspector();
     scheduleDraw();
   } else if (pointerState.type === "line-end") {
     if (!pointerState.moved && Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) < DRAG_THRESHOLD_PX) return;
@@ -534,9 +559,12 @@ export function movePointer(event) {
       translateChartItems(activeChart(), selectedRefs(), { lat: target.lat - item.lat, lon: target.lon - item.lon });
       setAnchor(item, target.anchor);
     } else {
+      const size = canvasSize();
       translateChartItems(activeChart(), selectedRefs(), {
         lat: -(screen.y - pointerState.last.y) / activeChart().view.zoom,
-        lon: (screen.x - pointerState.last.x) / activeChart().view.zoom
+        lon: (screen.x - pointerState.last.x) / activeChart().view.zoom,
+        screenX: (screen.x - pointerState.last.x) / size.width,
+        screenY: (screen.y - pointerState.last.y) / size.height
       });
     }
     pointerState.last = screen;
@@ -548,6 +576,12 @@ export function movePointer(event) {
 
 export function endPointer(event) {
   if (!pointerState || pointerState.pointerId !== event.pointerId) return;
+  if (pointerState.type === "draw") {
+    const draft = pointerState;
+    pointerState = null;
+    extendStroke(draft, eventPoint(event), true);
+    return;
+  }
   if (pointerState.type === "measure") {
     const { moved } = pointerState;
     pointerState = null;
@@ -596,7 +630,7 @@ export function endPointer(event) {
     else drawChart();
     return;
   }
-  if (pointerState.type === "move-items" || pointerState.type === "resize-area" || pointerState.type === "line-end") {
+  if (pointerState.type === "art-handle" || pointerState.type === "move-items" || pointerState.type === "resize-area" || pointerState.type === "line-end") {
     // Clicking a note without dragging it opens its popout. Clicking an encounter opens the same popout for its notes.
     if (pointerState.type === "move-items" && !pointerState.moved && selectedKeys.size === 1) {
       if (selection?.kind === "note") openNote(selection.id);
@@ -624,7 +658,8 @@ function selectMarquee(start, end) {
   const layers = viewLayers(chart);
   for (const kind of ITEM_KINDS.filter((candidate) => candidate !== "saved-route")) {
     for (const item of shownItems(chart, kind, layers)) {
-      const point = worldToScreen(kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item));
+      const point = kind === "art" && item.fixed ? artScreen(item)
+        : worldToScreen(kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item));
       if (point.x < left || point.x > right || point.y < top || point.y > bottom) continue;
       selectedKeys.add(selectionKey(kind, item.id));
       last = { kind, id: item.id };

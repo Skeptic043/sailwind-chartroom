@@ -5,6 +5,7 @@ import { islandWorldBounds } from "./islands.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatBearing, formatDirection, formatNm, isNightTime, nearlyMultiple, shortCoordinate } from "./format.mjs";
 import { canvas, context, elements } from "./dom.mjs";
+import { addArtBounds, drawArt, drawArtOverlay } from "./art.mjs";
 import { activeChart, isSelected, persist, viewLayers, workspace } from "./state.mjs";
 import { trackBearing, trackSegments, unwrapNear, unwrapStretch } from "./track.mjs";
 import { formatGameTime } from "./gametime.mjs";
@@ -157,6 +158,7 @@ export function drawChart() {
   if (layers.climateWinds) drawClimateWinds(width, height, palette, chart);
   drawVanillaMap(width, height, palette, chart, layers);
   drawHeatmap(palette);
+  drawArt(chart, layers);
   drawLines(palette, chart, layers);
   drawAreas(palette, chart, layers);
   drawSearches(palette, chart, layers);
@@ -174,6 +176,7 @@ export function drawChart() {
   // Where you are now stays in sight above islands and locations.
   if (lastPosition) drawLastPosition(lastPosition, palette, layers.labels);
   overlay(palette);
+  drawArtOverlay(chart, layers);
   drawCompassRose(width - 56, height - 64, palette);
   updateZoomLabel();
   positionNotePopout();
@@ -1412,6 +1415,7 @@ export function fitData() {
   // Only what the chart shows; hidden layers stay out of the fit.
   const points = [...shownItems(chart, "route", layers), ...shownItems(chart, "saved-point", layers), ...shownItems(chart, "track", layers), ...shownItems(chart, "dr", layers),
     ...shownItems(chart, "measure", layers).flatMap((measure) => [measure, measure.end]), ...shownItems(chart, "wind", layers), ...shownItems(chart, "line", layers).flatMap((line) => [line, line.end])];
+  addArtBounds(chart, layers, points);
   // A Scrambled Seas world's map counts while it is shown, so the whole world fits on screen.
   for (const { centre, kind } of vanillaIslands(chart, layers)) if (kind === "imported" || kind === "scrambled") points.push(centre);
   for (const feature of shownItems(chart, "feature", layers)) {

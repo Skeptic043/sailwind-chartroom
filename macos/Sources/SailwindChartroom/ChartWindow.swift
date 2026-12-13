@@ -546,6 +546,7 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
             self?.post(["type": "settings-changed", "settings": [
                 "shortcuts": Dictionary(uniqueKeysWithValues: applied.tools.map { ($0.mode, $0.key) }),
                 "checkForUpdates": applied.checkForUpdates,
+                "searchPoints": applied.searchPoints,
                 "clearReachedAreas": applied.clearReachedAreas,
                 "shareViewSettings": applied.shareViewSettings,
                 "interfaceSize": applied.interfaceSize,

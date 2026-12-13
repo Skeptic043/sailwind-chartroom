@@ -80,15 +80,19 @@ test("drags out a search area that snaps to a compass point", async ({ chartroom
   expect(search.distanceNm).toBeGreaterThan(0);
 });
 
-test("search areas snap to the chosen 16, 32 or 64-point compass", async ({ chartroom, page }) => {
+test("search areas snap to the compass chosen in Settings", async ({ chartroom, page }) => {
   await chartroom.open();
   await chartroom.press("s");
-  await expect(page.locator("#search-points")).toHaveValue("16");
-  // About 8.5° east of north: north on a 16-point compass, 11.25° on a 64-point one.
+  await expect(page.locator("#search-points")).toBeHidden();
+  // About 8.5° east of north: north on a 16-point compass, 11.25° on a 32-point one.
   await chartroom.dragChart({ x: 500, y: 450 }, { x: 530, y: 250 });
   await page.keyboard.press("Escape");
   await chartroom.press("s");
-  await page.locator("#search-points").selectOption("32");
+  const shortcuts = (await chartroom.saved()).settings.shortcuts;
+  await page.evaluate((shortcuts) => { window.__host.settingsReply = { shortcuts, searchPoints: 32 }; }, shortcuts);
+  await page.locator('.app-menu[data-menu="file"] summary').click();
+  await page.locator("#open-settings").click();
+  expect(await page.evaluate(() => window.__host.settingsOpened.settings.searchPoints)).toBe(16);
   await chartroom.dragChart({ x: 300, y: 450 }, { x: 330, y: 250 });
   const [sixteen, thirtyTwo] = (await chartroom.chart()).searches;
   expect([sixteen.bearing, sixteen.spreadDeg]).toEqual([0, 11.25]);
@@ -326,7 +330,7 @@ test("Terra Incognita islands can be chosen and placed as locations", async ({ c
 
 test("the vanilla map draws under the chart with its secrets, and trade winds stand alone", async ({ chartroom, page }) => {
   await chartroom.open();
-  const picture = () => page.locator("canvas").first().evaluate((canvas) => canvas.toDataURL());
+  const picture = () => page.locator("#chart-canvas").evaluate((canvas) => canvas.toDataURL());
   const toggle = (id) => page.locator(id).evaluate((input) => input.click());
   await expect(page.locator("#layer-secrets")).toBeDisabled();
   await expect(page.locator("#layer-terra-incognita"), "Terra Incognita islands wait for a recording that has them").toBeDisabled();
@@ -351,7 +355,7 @@ test("the vanilla map draws under the chart with its secrets, and trade winds st
 
 test("Climate winds show for the day chosen on their slider, and go back to the latest recorded day", async ({ chartroom, page }) => {
   await chartroom.open();
-  const picture = () => page.locator("canvas").first().evaluate((canvas) => canvas.toDataURL());
+  const picture = () => page.locator("#chart-canvas").evaluate((canvas) => canvas.toDataURL());
   await expect(page.locator("#climate-winds-panel")).toBeHidden();
   await expect(page.locator("#show-climate-panel"), "its Winds button only shows with the layer").toBeHidden();
   const empty = await picture();
@@ -559,13 +563,13 @@ test("refuses a file from a newer Chartroom with a clear message", async ({ char
 
 test("Settings opens the native window with the current keys and applies what it sends back", async ({ chartroom, page }) => {
   await chartroom.open();
-  const reply = { shortcuts: { select: "v", location: "k", route: "r", measure: "m", area: "a", search: "s", wind: "w", dr: "d", note: "n", encounter: "e" }, checkForUpdates: true, interfaceSize: 150 };
+  const reply = { shortcuts: { select: "v", location: "k", route: "r", measure: "m", area: "a", search: "s", wind: "w", dr: "d", note: "n", encounter: "e", draw: "p" }, checkForUpdates: true, interfaceSize: 150 };
   await page.evaluate((settings) => { window.__host.settingsReply = settings; }, reply);
   await page.locator('.app-menu[data-menu="file"] summary').click();
   await page.locator("#open-settings").click();
   const opened = await page.evaluate(() => window.__host.settingsOpened);
   expect(opened.settings.tools.find((tool) => tool.mode === "location")).toEqual({ mode: "location", label: "Add location", key: "l" });
-  expect(opened.defaults).toHaveLength(10);
+  expect(opened.defaults).toContainEqual({ mode: "draw", label: "Draw", key: "p" });
   await expect(page.locator('.tool[data-mode="location"] b')).toHaveText("K");
   await expect(page.locator('kbd[data-shortcut="location"]')).toHaveText("K");
   await chartroom.press("k");
@@ -743,7 +747,7 @@ test("Help shows up to date and release notes; the startup check can be turned o
   await expect(page.locator("#update-install")).toBeHidden();
   await page.locator("#update-dialog-close").click();
 
-  await page.evaluate(() => { window.__host.settingsReply = { shortcuts: { select: "v", location: "l", route: "r", measure: "m", area: "a", search: "s", wind: "w", dr: "d", note: "n", encounter: "e" }, checkForUpdates: false, clearReachedAreas: false, interfaceSize: 0 }; });
+  await page.evaluate(() => { window.__host.settingsReply = { shortcuts: { select: "v", location: "l", route: "r", measure: "m", area: "a", search: "s", wind: "w", dr: "d", note: "n", encounter: "e", draw: "p" }, checkForUpdates: false, clearReachedAreas: false, interfaceSize: 0 }; });
   await page.locator('.app-menu[data-menu="file"] summary').click();
   await page.locator("#open-settings").click();
   await expect.poll(async () => (await chartroom.saved())?.settings.checkForUpdates).toBe(false);
@@ -759,7 +763,7 @@ test("themes and light or dark mode apply from settings and follow Settings chan
   await expect(page.locator("html")).toHaveAttribute("data-theme", "sailwind");
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--paper-texture"))).toContain("assets/sailwind/paper-light.jpg");
-  const reply = { shortcuts: { select: "v", location: "l", route: "r", measure: "m", area: "a", search: "s", wind: "w", dr: "d", note: "n", encounter: "e" }, checkForUpdates: true, interfaceSize: 0, theme: "chartroom", appearance: "dark", iconSize: "small" };
+  const reply = { shortcuts: { select: "v", location: "l", route: "r", measure: "m", area: "a", search: "s", wind: "w", dr: "d", note: "n", encounter: "e", draw: "p" }, checkForUpdates: true, interfaceSize: 0, theme: "chartroom", appearance: "dark", iconSize: "small" };
   await page.evaluate((settings) => { window.__host.settingsReply = settings; }, reply);
   await page.locator('.app-menu[data-menu="file"] summary').click();
   await page.locator("#open-settings").click();
@@ -797,7 +801,7 @@ test("in the macOS app, Option places freely and shortcuts are named for the Mac
 
 test("the measure line stays until it is replaced or deleted, and View can hide it", async ({ chartroom, page }) => {
   await chartroom.open();
-  const picture = () => page.locator("canvas").first().evaluate((canvas) => canvas.toDataURL());
+  const picture = () => page.locator("#chart-canvas").evaluate((canvas) => canvas.toDataURL());
   const toggle = () => page.locator("#layer-measure").evaluate((input) => input.click());
   await chartroom.press("m");
   await chartroom.dragChart({ x: 400, y: 400 }, { x: 600, y: 400 });
@@ -890,7 +894,7 @@ test("Measure speed controls the line's passage time independently of Route", as
 
 test("island outlines can be hidden while their locations stay", async ({ chartroom, page }) => {
   await chartroom.open();
-  const picture = () => page.locator("canvas").first().evaluate((canvas) => canvas.toDataURL());
+  const picture = () => page.locator("#chart-canvas").evaluate((canvas) => canvas.toDataURL());
   const toggle = () => page.locator("#layer-islands").evaluate((input) => input.click());
   const empty = await picture();
   await chartroom.press("l");

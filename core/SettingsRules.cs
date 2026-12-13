@@ -25,6 +25,8 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
     internal bool ShareViewSettings { get; init; }
 
     /// <summary>Whether a port reached with Voyage Recorder clears its search areas and rough areas.</summary>
+    internal static readonly int[] CompassPoints = [8, 16, 32];
+    internal int SearchPoints { get; init; } = 16;
     internal bool ClearReachedAreas { get; init; } = true;
     /// <summary>Opt-in limit on how many recent navigator fixes per tool are shown on the chart.</summary>
     internal bool NavigatorFixLimitEnabled { get; init; }
@@ -59,6 +61,8 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
             SeasonCalendars = Choices(value, "seasonCalendars"),
             Dark = !value.TryGetProperty("dark", out var dark) || dark.ValueKind != JsonValueKind.False,
             ShareViewSettings = value.TryGetProperty("shareViewSettings", out var shareView) && shareView.ValueKind == JsonValueKind.True,
+            SearchPoints = value.TryGetProperty("searchPoints", out var points) && points.ValueKind == JsonValueKind.Number
+                && points.TryGetInt32(out int count) && CompassPoints.Contains(count) ? count : 16,
             ClearReachedAreas = !value.TryGetProperty("clearReachedAreas", out var clear) || clear.ValueKind != JsonValueKind.False,
             NavigatorFixLimitEnabled = value.TryGetProperty("navigatorFixLimitEnabled", out var limitOn) && limitOn.ValueKind == JsonValueKind.True,
             NavigatorFixLimit = value.TryGetProperty("navigatorFixLimit", out var limitVal) && limitVal.TryGetInt32(out int parsedLimit) ? Math.Clamp(parsedLimit, 1, 50) : 3

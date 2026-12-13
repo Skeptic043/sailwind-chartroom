@@ -10,6 +10,7 @@ internal sealed class SettingsWindow
     private readonly IReadOnlyList<ToolShortcut> defaults;
     private readonly Action<AppSettings> apply;
     private readonly List<(ToolShortcut Tool, Entry Entry)> shortcutEntries = [];
+    private readonly DropDown searchPoints;
     private readonly DropDown themeDropDown;
     private readonly DropDown appearanceDropDown;
     private readonly DropDown interfaceSizeDropDown;
@@ -42,7 +43,22 @@ internal sealed class SettingsWindow
         var columns = Box.New(Orientation.Horizontal, 16);
 
         // Left column: Shortcuts
-        var shortcutsFrame = Frame.New("Shortcuts");
+        var toolsColumn = Box.New(Orientation.Vertical, 12);
+        columns.Append(toolsColumn);
+        var toolsFrame = Frame.New("Tools");
+        var pointsRow = Box.New(Orientation.Horizontal, 12);
+        pointsRow.SetMarginTop(8);
+        pointsRow.SetMarginBottom(8);
+        pointsRow.SetMarginStart(10);
+        pointsRow.SetMarginEnd(10);
+        searchPoints = MakeDropDown(AppSettings.CompassPoints.Select(n => n.ToString()).ToArray(),
+            Array.IndexOf(AppSettings.CompassPoints, current.SearchPoints));
+        pointsRow.Append(Label.New("Compass points"));
+        pointsRow.Append(searchPoints);
+        toolsFrame.SetChild(pointsRow);
+        toolsColumn.Append(toolsFrame);
+
+        var shortcutsFrame = Frame.New("Tool shortcuts");
         var shortcutsGrid = Grid.New();
         shortcutsGrid.SetColumnSpacing(12);
         shortcutsGrid.SetRowSpacing(6);
@@ -79,7 +95,7 @@ internal sealed class SettingsWindow
         };
         shortcutsGrid.Attach(restore, 0, row, 2, 1);
         shortcutsFrame.SetChild(shortcutsGrid);
-        columns.Append(shortcutsFrame);
+        toolsColumn.Append(shortcutsFrame);
 
         // Right column: Display, Updates, Navigation
         var rightCol = Box.New(Orientation.Vertical, 10);
@@ -239,6 +255,7 @@ internal sealed class SettingsWindow
             SeasonCalendars = current.SeasonCalendars,
             Dark = current.Dark,
             ShareViewSettings = shareViewSettings.GetActive(),
+            SearchPoints = AppSettings.CompassPoints[searchPoints.GetSelected()],
             ClearReachedAreas = clearReachedAreas.GetActive(),
             NavigatorFixLimitEnabled = limitNavigatorFixes.GetActive(),
             NavigatorFixLimit = Math.Clamp(navigatorFixLimit.GetValueAsInt(), 1, 50)

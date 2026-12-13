@@ -6,11 +6,11 @@
 //
 // A shadow is what was last sent or received, one JSON string per item. diffWorkspace compares a workspace with
 // it and returns the changes as operations; comparing strings means an item changed in place is still noticed.
-import { makeId, sanitizeChart, sanitizeRecorderKeys, visitKey } from "./model.mjs";
+import { makeId, sanitizeChart, sanitizeImageAssets, sanitizeRecorderKeys, visitKey } from "./model.mjs";
 import { sanitizeFolders, settleChartFolders } from "./folders.mjs";
 
 // Lists whose items have ids. Each item syncs on its own, so edits to different items never conflict.
-export const ITEM_LISTS = Object.freeze(["features", "savedRoutes", "track", "measures", "winds", "searches", "segments", "drPositions", "notes", "comparisons", "navigatorFixes"]);
+export const ITEM_LISTS = Object.freeze(["features", "savedRoutes", "track", "measures", "winds", "searches", "segments", "drPositions", "notes", "imageAssets", "artwork", "strokes", "comparisons", "navigatorFixes"]);
 // Lists without ids that only grow, so they merge by adding what's missing.
 export const SET_LISTS = Object.freeze({ visits: visitKey, dismissedNotes: (id) => id, dismissedFixes: (key) => key });
 // Values that sync whole. The active route is one because its order is its meaning.
@@ -111,8 +111,11 @@ function diffChart(known, chart, ops) {
 // An item or value as a loaded chart would hold it. The chart's locations and routes go along so a search
 // keeps the item it is anchored to.
 function sanitizedPart(chart, key, value) {
+  // Assets arrive before their placements, so whole-chart orphan cleanup cannot run here.
+  if (key === "imageAssets") return sanitizeImageAssets(value);
+  const imageAssets = key === "artwork" ? chart.imageAssets : [];
   const { features, route, savedRoutes, layers, clockPercent } = chart;
-  return sanitizeChart({ features, route, savedRoutes, layers, clockPercent, gameMiles: true, [key]: value })[key];
+  return sanitizeChart({ imageAssets, features, route, savedRoutes, layers, clockPercent, gameMiles: true, [key]: value })[key];
 }
 
 /**
@@ -124,9 +127,14 @@ function sanitizedPart(chart, key, value) {
  */
 export function applyOps(workspace, ops, { check = false, targets = (chart) => [chart] } = {}) {
   const conflicts = [];
+  const deferredAssetRemovals = [];
   for (const op of ops) {
     // Operations arrive from other devices, so one that makes no sense is skipped rather than stopping the rest.
     if (!op || typeof op !== "object") continue;
+    if (op.op === "remove" && op.list === "imageAssets") {
+      deferredAssetRemovals.push(op);
+      continue;
+    }
     if (op.op === "chart-add") {
       const chart = sanitizeChart(op.chart);
       if (chart && !workspace.charts.some((entry) => entry.id === chart.id)) workspace.charts.push(chart);
@@ -146,6 +154,11 @@ export function applyOps(workspace, ops, { check = false, targets = (chart) => [
       // A change to a chart that has been deleted has nowhere to go.
       if (chart) applyChartOp(chart, op, check, targets, conflicts);
     }
+  }
+  // Asset removals run after artwork ops so a kept or duplicated placement retains its PNG.
+  for (const op of deferredAssetRemovals) {
+    const chart = workspace.charts.find((entry) => entry.id === op.chartId);
+    if (chart) applyChartOp(chart, op, check, targets, conflicts);
   }
   // A chart filed in a folder deleted elsewhere goes back to the top level, which the broadcast then carries.
   settleChartFolders(workspace);
@@ -179,6 +192,7 @@ function applyChartOp(chart, op, check, targets, conflicts) {
     if (op.op === "remove") {
       if (!current) return;
       for (const target of targets(chart)) {
+        if (op.list === "imageAssets" && target.artwork?.some((item) => item.assetId === id)) continue;
         const index = target[op.list].findIndex((item) => item.id === id);
         if (index >= 0) target[op.list].splice(index, 1);
       }

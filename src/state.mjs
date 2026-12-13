@@ -43,7 +43,7 @@ export function viewLayers(chart = activeChart()) {
 }
 
 export function revealLayer(chart, kind, item) {
-  if (!workspace.settings.shareViewSettings || kind === "note") revealChartLayer(chart, kind, item);
+  if (!workspace.settings.shareViewSettings || ["note", "art", "stroke"].includes(kind)) revealChartLayer(chart, kind, item);
 }
 
 // The top bar shows saving as a coloured dot only, with its state in the tooltip, so the buttons beside it
@@ -73,8 +73,11 @@ export function setSaveStatus(ok) {
 // Comparison voyages are read-only and change outside history, so snapshots share them too.
 function snapshotChart() {
   const chart = activeChart();
-  const { track, comparisons, ...rest } = chart;
+  const { track, comparisons, imageAssets, strokes, ...rest } = chart;
   const snapshot = structuredClone(rest);
+  // Embedded files and completed stroke coordinates never change in place.
+  snapshot.imageAssets = imageAssets.slice();
+  snapshot.strokes = strokes.map((s) => ({ ...s }));
   snapshot.track = track.slice();
   snapshot.comparisons = comparisons.slice();
   return snapshot;

@@ -5,7 +5,7 @@ import { canvas, elements, showToast } from "./dom.mjs";
 import { activeChart, input, live, persist, redo, selectItem, undo } from "./state.mjs";
 import { centerOn, drawChart } from "./render.mjs";
 import { eventPoint } from "./viewport.mjs";
-import { cancelPointer, endPointer, mode, movePointer, panBy, setMode, startPointer, zoomAround } from "./interaction.mjs";
+import { cancelPointer, endPointer, mode, pointerState, movePointer, panBy, setMode, startPointer, zoomAround } from "./interaction.mjs";
 
 const LONG_PRESS_MS = 500;
 // A finger moving less than this is still a tap or a long press.
@@ -136,6 +136,7 @@ function initPointers() {
   });
 
   const lift = (event) => {
+    if (event.type === "pointercancel" && pointerState?.type === "draw") cancelPointer();
     if (event.pointerType !== "touch") return endPointer(event);
     const finger = fingers.get(event.pointerId);
     if (!finger) return;

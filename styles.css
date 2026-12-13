@@ -172,20 +172,18 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 .panel-section h2 { font-size: 15px; letter-spacing: .01em; margin-bottom: 13px; }
 .eyebrow { color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 6px; }
 .hint, .fineprint { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin: 10px 0 0; }
-.inline-setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; }
-.inline-setting select { width: auto; }
 
 .tool-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
 /* Each tool's icon sits at the right of its button and steps aside when the sidebar is too narrow for it. */
 .tool-grid { container-type: inline-size; }
 .tool-icon { width: 22px; height: 22px; flex: none; margin-left: auto; color: var(--muted); }
-.icon-location, .icon-area { color: var(--accent); }
+.icon-select, .icon-location, .icon-area { color: var(--accent); }
 .icon-route { color: var(--map-route); }
 .icon-measure { color: var(--accent-strong); }
 .icon-search { color: var(--search); }
 .icon-wind { color: var(--wind); }
 .icon-dr { color: var(--accent); }
-.icon-encounter { color: var(--search); }
+.icon-note, .icon-encounter { color: var(--search); }
 .tool.active .icon-select { color: var(--accent-strong); }
 @container (max-width: 165px) { .tool-icon { display: none; } }
 /* The Sailwind scrolls have wide rolled ends and a serif label, so their icons step aside sooner. */
@@ -198,6 +196,18 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 .tool.active b { background: var(--accent); color: var(--panel-2); border-color: var(--accent); }
 
 .stack-form { display: grid; gap: 10px; }
+#art-library { min-width: 0; }
+#art-inspector input[type="color"] { height: 34px; padding: 2px 5px; cursor: pointer; }
+#art-picker { display: grid; gap: 3px; padding-top: 10px; border-top: 1px solid var(--line); }
+#art-brush-name { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+#art-sample { width: 100%; height: 48px; }
+#art-groups { margin-top: 6px; }
+#art-groups summary { padding: 7px 3px; cursor: pointer; font-weight: bold; color: var(--muted); }
+.brush-row { display: flex; gap: 4px; margin: 4px 0; }
+.brush-row button:first-child { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: space-between; gap: 3px; text-align: left; padding: 5px; font-size: 12px; }
+.brush-row canvas { width: 38%; min-width: 0; height: 26px; }
+.brush-row button[aria-pressed=true] { border-color: var(--accent); color: var(--accent-strong); }
+.brush-row button:last-child { padding: 4px 7px; font-size: 17px; }
 .stack-form label { display: grid; gap: 5px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
 .stack-form input, .stack-form select, .stack-form textarea { width: 100%; min-width: 0; color: var(--ink); font-size: 13px; background: var(--panel-2); }
 .stack-form textarea { resize: vertical; line-height: 1.45; }
@@ -778,7 +788,6 @@ body.phone .left-panel > .panel-section:first-of-type { padding: 8px 0; border: 
 body.phone .tool-grid { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent); padding: 0 12px; }
 body.phone .tool-grid::-webkit-scrollbar { display: none; }
 body.phone .tool { flex: none; }
-body.phone #search-points-row { position: fixed; z-index: 41; left: 10px; bottom: calc(var(--toolbar-height) + 8px); padding: 6px 10px; border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); }
 /* Dead reckoning's panel is a half sheet, so the chart above stays tappable to pick a start. */
 body.phone #dr-panel:not([hidden]) { position: fixed; z-index: 42; left: 0; right: 0; bottom: var(--toolbar-height); max-height: 45dvh; overflow-y: auto; background: var(--panel); border-top: 1px solid var(--line-strong); box-shadow: var(--shadow); }
 body.phone .right-panel { left: 0; right: 0; bottom: 0; max-height: 55dvh; overflow-y: auto; border-radius: 14px 14px 0 0; border: 0; transform: translateY(105%); padding-bottom: env(safe-area-inset-bottom); }
@@ -802,7 +811,6 @@ body.phone .floating-dialog { inset: auto 0 0 0; width: 100%; max-height: 50dvh;
 /* Phone on its side: tools down the left edge, sheets from the right. */
 body.phone.landscape { --toolbar-height: 0px; }
 body.phone.landscape .topbar { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
-body.phone.landscape #search-points-row { left: calc(74px + env(safe-area-inset-left)); bottom: 10px; }
 body.phone.landscape .left-panel { top: var(--topbar-height); right: auto; width: calc(64px + env(safe-area-inset-left)); height: auto; border-top: 0; border-right: 1px solid var(--line); padding: 0 0 0 env(safe-area-inset-left); }
 body.phone.landscape .tool-grid { flex-direction: column; overflow-x: hidden; overflow-y: auto; height: 100%; -webkit-mask-image: none; mask-image: none; padding: 0 8px; }
 body.phone.landscape .chart-stage { left: calc(64px + env(safe-area-inset-left)); bottom: 0; }

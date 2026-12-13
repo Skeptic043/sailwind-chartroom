@@ -39,6 +39,8 @@ public struct AppSettings: Equatable {
     public var dark = true
     public var shareViewSettings = false
     /// Whether a port reached with Voyage Recorder clears its search areas and rough areas.
+    public static let compassPoints = [8, 16, 32]
+    public var searchPoints = 16
     public var clearReachedAreas = true
 
     public init(tools: [ToolShortcut], checkForUpdates: Bool, interfaceSize: Int, theme: String = "chartroom", appearance: String = "system") {
@@ -75,6 +77,7 @@ public struct AppSettings: Equatable {
         settings.seasonCalendars = choices(object["seasonCalendars"])
         settings.dark = JSONValue.bool(object["dark"]) != false
         settings.shareViewSettings = JSONValue.bool(object["shareViewSettings"]) == true
+        if let number = JSONValue.number(object["searchPoints"]), let whole = Int(exactly: number), compassPoints.contains(whole) { settings.searchPoints = whole }
         settings.clearReachedAreas = JSONValue.bool(object["clearReachedAreas"]) != false
         return settings
     }

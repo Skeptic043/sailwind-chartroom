@@ -72,6 +72,7 @@ internal sealed partial class MainForm : Form
             {
                 shortcuts = applied.Tools.ToDictionary(tool => tool.Mode, tool => tool.Key),
                 checkForUpdates = applied.CheckForUpdates,
+                searchPoints = applied.SearchPoints,
                 clearReachedAreas = applied.ClearReachedAreas,
                 navigatorFixLimitEnabled = applied.NavigatorFixLimitEnabled,
                 navigatorFixLimit = applied.NavigatorFixLimit,

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.3
+
+#### New
+- `Draw` tool (`P` by default) offering 16 different brush choices
+- `Add Art` tool to import PNG, JPEG, WebP, GIF, and BMP images with `Original`, `Parchment`, and `Ink` styles
+
+#### Changed
+- Moved `Compass points` from under the search area tool to `Settings` > `Tools`
+
 ## 0.14.11
 
 #### New

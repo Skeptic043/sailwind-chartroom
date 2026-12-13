@@ -1,3 +1,4 @@
+import { isBrush } from "./brushes.mjs";
 import { VANILLA_ISLANDS, islandById } from "./islands.mjs";
 import { modIslandByRootName, modIslandSwitchedOn, modMapIslands, sanitizeTerraIncognita, terraIslandName, terraMapIslands } from "./mod-islands.mjs";
 import { lagoonGroup, scrambledIslands, scrambledMapIslands } from "./scrambled-seas.mjs";
@@ -76,6 +77,7 @@ export function createChart({ name = "Uncharted Sea", seed = "" } = {}) {
     drPositions: [],
     drPercent: 10,
     // Notes about places, written here or with Voyage Recorder's note key.
+    strokes: [], artwork: [], imageAssets: [],
     notes: [],
     // Voyage Recorder notes deleted from this chart, by their id, so following or importing again leaves them out.
     dismissedNotes: [],
@@ -106,6 +108,7 @@ const LAYER_DEFAULTS = Object.freeze({
   areas: true, areaIslands: true,
   searches: true, searchLines: true, searchIslands: true, searchRedundantAreas: false,
   deadReckoning: true,
+  drawings: true, artwork: true,
   notes: true,
   winds: true,
   grid: true, labels: true, boats: true, islands: true, track: true, trackLines: true, trackCoordinateViewer: true, trackVoyageRecorder: true,
@@ -123,7 +126,7 @@ function defaultLayers() {
 }
 
 // Layers each chart keeps for itself while View settings are shared: its maps belong to its own world.
-const CHART_ONLY_LAYERS = new Set(["vanillaMap", "modBottleneck", "modHuelva", "modTamarack", "terraIncognita", "notes"]);
+const CHART_ONLY_LAYERS = new Set(["vanillaMap", "modBottleneck", "modHuelva", "modTamarack", "terraIncognita", "notes", "drawings", "artwork"]);
 
 export function isChartOnlyLayer(key) {
   return CHART_ONLY_LAYERS.has(key);
@@ -178,6 +181,8 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   // equipment readings are turned off again. Latitude-only readings are drawn as lines of latitude instead.
   if (kind === "track") return trackLayerShown(chart, item, layers) && (!chart.equipment?.enabled || item.source === "plotted" || fullyKnown(chart, item));
   if (kind === "dr") return layers.deadReckoning;
+  if (kind === "stroke") return layers.drawings;
+  if (kind === "art") return layers.artwork;
   if (kind === "note") return layers.notes;
   if (kind === "fix") return layers.track && layers.navigatorFixes && item?.hidden !== true;
   if (kind === "map-island") {
@@ -280,6 +285,8 @@ export function revealLayer(chart, kind, item) {
   if (kind === "line") layers.measure = layers[`${item.color}Lines`] = true;
   if (kind === "dr") layers.deadReckoning = true;
   if (kind === "fix") layers.track = layers.navigatorFixes = true;
+  if (kind === "stroke") layers.drawings = true;
+  if (kind === "art") layers.artwork = true;
   if (kind === "note") layers.notes = true;
   if (kind === "track") {
     layers.track = true;
@@ -319,14 +326,15 @@ export function createWorkspace() {
 export const CHART_TOOLS = Object.freeze([
   { mode: "select", label: "Select & pan", key: "v" },
   { mode: "location", label: "Add location", key: "l" },
-  { mode: "note", label: "Add note", key: "n" },
-  { mode: "encounter", label: "Add encounter", key: "e" },
-  { mode: "route", label: "Plot route", key: "r" },
   { mode: "measure", label: "Measure", key: "m" },
   { mode: "dr", label: "Dead reckoning", key: "d" },
   { mode: "area", label: "Rough area", key: "a" },
+  { mode: "route", label: "Plot route", key: "r" },
   { mode: "search", label: "Search area", key: "s" },
-  { mode: "wind", label: "Add wind", key: "w" }
+  { mode: "encounter", label: "Add encounter", key: "e" },
+  { mode: "note", label: "Add note", key: "n" },
+  { mode: "wind", label: "Add wind", key: "w" },
+  { mode: "draw", label: "Draw", key: "p" }
 ]);
 const FIXED_KEYS = new Set(["f", "i"]);
 
@@ -357,12 +365,13 @@ export const APPEARANCE_IDS = Object.freeze(["system", "light", "dark"]);
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
   return {
     shortcuts: sanitizeShortcuts(value?.shortcuts),
+    favouriteBrushes: Array.isArray(value?.favouriteBrushes) ? [...new Set(value.favouriteBrushes.filter(isBrush))] : [],
     checkForUpdates: value?.checkForUpdates !== false,
     skippedUpdate: cleanText(value?.skippedUpdate, 40),
     tutorialSeen: value?.tutorialSeen === true,
@@ -395,7 +404,7 @@ function sanitizeSettings(value) {
 }
 
 // Tools added after 0.7.1, whose shortcuts settings saved before then lack.
-const ADDED_TOOLS = new Set(["dr", "note", "encounter"]);
+const ADDED_TOOLS = new Set(["dr", "note", "encounter", "draw"]);
 
 // A missing tool takes its default key. An added tool whose default the player already gave to another
 // tool takes the first free key instead, so their own choices survive the update.
@@ -464,6 +473,11 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   // The 0.8.0 test build kept DR positions among other plotted positions, as fixes of kind "dr".
   base.drPositions = arrayOf(value.drPositions ?? (value.fixes ?? []).filter((fix) => fix?.kind === "dr"), sanitizeDrPosition);
   base.drPercent = clampNumber(value.drPercent, 0, 100, base.drPercent);
+  base.strokes = arrayOf(value.strokes, (s) => sanitizeArt(s, true));
+  const assets = new Map(sanitizeImageAssets(value.imageAssets).map((asset) => [asset.id, asset]));
+  base.artwork = arrayOf(value.artwork, (a) => sanitizeArt(a, false)).filter((a) => assets.has(a.assetId));
+  base.imageAssets = [...assets.values()];
+  pruneImages(base);
   base.notes = arrayOf(value.notes, sanitizeNote);
   base.recording = sanitizeRecording(value.recording);
   base.visits = arrayOf(value.visits, sanitizeVisit);
@@ -606,7 +620,7 @@ export function followAnchors(chart) {
 }
 
 // Every kind of item a selection can hold. A saved route owns its waypoints, which can also be selected alone.
-const ITEM_LISTS = { feature: "features", route: "route", measure: "measures", line: "segments", wind: "winds", search: "searches", track: "track", dr: "drPositions", note: "notes", fix: "navigatorFixes" };
+const ITEM_LISTS = { feature: "features", route: "route", measure: "measures", line: "segments", wind: "winds", search: "searches", track: "track", dr: "drPositions", stroke: "strokes", art: "artwork", note: "notes", fix: "navigatorFixes" };
 // An imported Scrambled Seas map's islands can be selected, noted and deleted, but never moved.
 export const ITEM_KINDS = Object.freeze([...Object.keys(ITEM_LISTS), "saved-route", "saved-point", "map-island"]);
 // Kinds that stay where they were worked out or imported: a DR position is where its course, speed and
@@ -650,6 +664,7 @@ export function removeChartItems(chart, refs) {
     const ids = idsOf(kind);
     if (ids.size) chart[key] = chart[key].filter((item) => !ids.has(item.id));
   }
+  if (idsOf("art").size) pruneImages(chart);
   if (restoredFixIds.size) {
     const stillUsed = new Set(chart.track.flatMap((point) => Array.isArray(point.fromFixes) ? point.fromFixes : []));
     for (const fix of chart.navigatorFixes) {
@@ -693,10 +708,12 @@ export function translateChartItems(chart, refs, delta, { strict = false } = {})
     if (ref.kind !== "search" || !item.anchor) return true;
     return !selected.has(`${item.anchor.kind}:${item.anchor.id}`);
   });
+  const world = moving.filter(({ ref, item }) => !(ref.kind === "art" && item.fixed));
+  const pinned = moving.filter(({ ref, item }) => ref.kind === "art" && item.fixed);
   let lat = Number(delta?.lat) || 0;
   let lon = Number(delta?.lon) || 0;
   // A measure line moves both of its ends.
-  const limits = moving.flatMap(({ item }) => item.end ? [item, item.end] : [item]).reduce((result, point) => ({
+  const limits = world.flatMap(({ item }) => item.end ? [item, item.end] : [item]).reduce((result, point) => ({
     minLat: Math.max(result.minLat, WORLD_BOUNDS.minLat - point.lat),
     maxLat: Math.min(result.maxLat, WORLD_BOUNDS.maxLat - point.lat),
     minLon: Math.max(result.minLon, WORLD_BOUNDS.minLon - point.lon),
@@ -707,7 +724,7 @@ export function translateChartItems(chart, refs, delta, { strict = false } = {})
   }
   lat = clampNumber(lat, limits.minLat, limits.maxLat, 0);
   lon = clampNumber(lon, limits.minLon, limits.maxLon, 0);
-  for (const { ref, item } of moving) {
+  for (const { ref, item } of world) {
     item.lat += lat;
     item.lon += lon;
     if (item.end) {
@@ -715,6 +732,14 @@ export function translateChartItems(chart, refs, delta, { strict = false } = {})
       item.end.lon += lon;
     }
     if (ref.kind === "search" && item.anchor) delete item.anchor;
+  }
+  const sdx = Number(delta?.screenX) || 0;
+  const sdy = Number(delta?.screenY) || 0;
+  if (sdx || sdy) {
+    for (const { item } of pinned) {
+      item.screenX = Math.round(clampNumber((item.screenX ?? 0.5) + sdx, 0, 1, 0.5) * 1e6) / 1e6;
+      item.screenY = Math.round(clampNumber((item.screenY ?? 0.5) + sdy, 0, 1, 0.5) * 1e6) / 1e6;
+    }
   }
   followAnchors(chart);
   return { lat, lon };
@@ -1219,6 +1244,55 @@ export function newRecorderNotes(chart, recorded) {
     if (note) notes.push(note);
   }
   return notes;
+}
+
+export function sanitizeImageAssets(list) {
+  return arrayOf(list, (asset) => {
+    const id = cleanText(asset?.id, 120);
+    return id && pngSize(asset?.png) ? { id, png: asset.png } : null;
+  });
+}
+
+function pruneImages(chart) {
+  const used = new Set(chart.artwork.map((a) => a.assetId));
+  chart.imageAssets = chart.imageAssets.filter((asset) => used.has(asset.id));
+}
+
+// Reject oversized embedded images before handing them to the browser decoder.
+export function pngSize(png) {
+  if (typeof png !== "string" || png.length < 60 || png.length > 6000000 || !png.startsWith("iVBORw0KGgoAAAANSUhEUg")) return null;
+  try {
+    const bytes = new DataView(Uint8Array.from(atob(png.slice(0, 32)), (c) => c.charCodeAt(0)).buffer);
+    const width = bytes.getUint32(16), height = bytes.getUint32(20);
+    return width && height && width <= 1024 && height <= 1024 ? { width, height } : null;
+  } catch { return null; }
+}
+
+function sanitizeArt(value, stroke) {
+  const point = sanitizePoint(value, stroke ? "stroke" : "art");
+  if (!point) return null;
+  const { id, lat, lon, name } = point;
+  const common = {
+    id, lat, lon, ...lockedFlag(value),
+    color: /^#[0-9a-f]{6}$/i.test(value.color) ? value.color : "#382718",
+    width: clampNumber(value.width, 1, stroke ? 40 : 2048, 3),
+    baseZoom: clampNumber(value.baseZoom, 1, 100000, 30),
+    opacity: clampNumber(value.opacity, 0, 100, 100)
+  };
+  if (stroke) {
+    const p = value.points;
+    if (!Array.isArray(p) || p.length < 2 || p.length > 32768 || p.length % 2 || !p.every((n) => Number.isFinite(n) && Math.abs(n) <= 720)) return null;
+    return { ...common, brush: isBrush(value.brush) ? value.brush : "fountain", points: p.slice() };
+  }
+  return {
+    ...common, name, assetId: cleanText(value.assetId, 120),
+    rotation: Number.isFinite(value.rotation) ? value.rotation % 360 : 0, fixed: value.fixed === true,
+    ...(value.fixed === true && {
+      screenX: clampNumber(value.screenX, 0, 1, 0.5),
+      screenY: clampNumber(value.screenY, 0, 1, 0.5)
+    }),
+    style: ["ink", "parchment"].includes(value.style) ? value.style : "original"
+  };
 }
 
 function sanitizePoint(value, prefix, valid = isFiniteCoordinate) {

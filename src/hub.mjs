@@ -43,6 +43,17 @@ export function initHub({ renderAll }) {
     if (applied.length > APPLIED_KEPT) applied.shift();
     const opened = workspace.activeChartId;
     const { conflicts } = applyOps(workspace, message.ops, { check: true, targets: historyCopies });
+    // If a device removed an image asset that desktop kept for a duplicated or conflicting placement,
+    // clear it from the shadow so the broadcast restores it on the device.
+    if (shadow) {
+      for (const op of message.ops) {
+        if (op?.op !== "remove" || op.list !== "imageAssets") continue;
+        const chart = workspace.charts.find((entry) => entry.id === op.chartId);
+        if (chart?.imageAssets.some((asset) => asset.id === op.id)) {
+          shadow.charts.get(op.chartId)?.items.imageAssets.delete(op.id);
+        }
+      }
+    }
     const now = new Date().toISOString();
     const changed = new Set(message.ops.map((op) => op?.chartId ?? op?.chart?.id));
     for (const chart of workspace.charts) if (changed.has(chart.id)) chart.updatedAt = now;

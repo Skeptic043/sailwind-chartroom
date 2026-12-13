@@ -7,6 +7,7 @@ import { activeChart, changeOutsideHistory, clearSelection, commit, initState, i
 import { eventPoint, screenToWorld } from "./viewport.mjs";
 import { drawChart, fitData, resizeCanvas, setOverlay } from "./render.mjs";
 import { findHit } from "./hits.mjs";
+import { initArt, cancelPendingArt } from "./art.mjs";
 import { addLocation, deleteSelected, lockSelected, removeTrackJoin, updateSavedRouteFromForm, updateSelectedFromForm } from "./edits.mjs";
 import { beginResolution, drawToolPreview, extendSavedRoute, mode, pointerState, setMode, setSpacePressed, stopEdgePan, zoomAt } from "./interaction.mjs";
 import { LAYER_CONTROLS, renderEverything, renderFeatureList, renderInspector, renderRouteSummary } from "./panels.mjs";
@@ -332,12 +333,14 @@ elements["export-all"].addEventListener("click", exportWorkspace);
 // Chart canvas
 // Mouse and pen go straight to the tools; fingers go through touch.mjs, which passes them on the same way.
 initTouch();
+initArt();
 canvas.addEventListener("pointerleave", () => { if (!pointerState) stopEdgePan(); });
 canvas.addEventListener("wheel", zoomAt, { passive: false });
 canvas.addEventListener("contextmenu", (event) => {
   event.preventDefault();
   // Android sends this for a long press, which on a touch screen places without snapping instead.
   if (event.pointerType === "touch" || input.touch) return;
+  if (cancelPendingArt()) return;
   if (mode !== "select") setMode("select");
 });
 canvas.addEventListener("dblclick", (event) => {
@@ -428,10 +431,3 @@ initTutorial();
 
 // What an encounter was. Encounters are placed with their own tool; plain locations have no icon.
 elements["feature-icon"].replaceChildren(...Object.entries(LOCATION_ICONS).map(([id, { label }]) => new Option(label, id)));
-
-// Searches snap to an 8, 16 or 32-point compass, saved with the other settings.
-elements["search-points"].value = String(workspace.settings.searchPoints);
-elements["search-points"].addEventListener("change", () => {
-  workspace.settings.searchPoints = Number(elements["search-points"].value);
-  persist();
-});

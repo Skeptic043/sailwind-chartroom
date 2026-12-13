@@ -26,6 +26,8 @@ export function resetHitCycle() {
   hitCycle = null;
 }
 
+import { artHits } from "./art.mjs";
+
 function findHits(x, y) {
   const chart = activeChart();
   const layers = viewLayers(chart);
@@ -109,6 +111,7 @@ function findHits(x, y) {
     const distance = Math.hypot(near.x - x, near.y - y);
     if (distance <= reach(MEASURE_LINE_PX)) consider(kind, line.id, line, distance + 3);
   }
+  for (const [kind, item] of artHits(chart, layers, x, y)) consider(kind, item.id, item, kind === "art" ? 12 : 6);
   candidates.sort((a, b) => a.distance - b.distance);
   return candidates.filter((candidate) => candidate.distance <= reach(13));
 }

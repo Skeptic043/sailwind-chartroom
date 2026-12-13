@@ -1,3 +1,4 @@
+import { renderArtPanel } from "./art.mjs";
 // Renders the side panels: chart header, layers, route summary, inspectors and the chart item list.
 import { NAVIGATOR_TOOLS, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
 import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islands.mjs";
@@ -44,6 +45,7 @@ function renderShortcuts() {
   const { shortcuts } = workspace.settings;
   for (const button of document.querySelectorAll(".tool-grid .tool")) {
     const key = shortcuts[button.dataset.mode]?.toUpperCase() ?? "";
+    if (!key) continue;
     button.querySelector("b").textContent = key;
     button.title = `${button.querySelector("span").textContent} (${key})`;
   }
@@ -72,6 +74,8 @@ function renderHeader() {
 // Each View checkbox, its layer, and the layers it sits under. A part keeps its own setting but is
 // disabled until everything above it is shown; "a|b" is shown when either is.
 export const LAYER_CONTROLS = Object.freeze([
+  ["layer-artwork", "artwork", []],
+  ["layer-drawings", "drawings", []],
   ["layer-locations", "locations", []],
   ["layer-location-islands", "locationIslands", ["locations", "islands"]],
   ["layer-routes", "routes", []],
@@ -164,7 +168,8 @@ export function renderInspector() {
   if (isNote) renderNoteInspector(item);
   elements["dr-inspector"].hidden = !isDr;
   if (isDr) renderDrInspector(item);
-  elements["empty-inspector"].hidden = Boolean(item);
+  const drawing = renderArtPanel();
+  elements["empty-inspector"].hidden = Boolean(item) || drawing;
   elements["feature-inspector"].hidden = !isFeature;
   elements["route-inspector"].hidden = !isRoute;
   elements["saved-route-inspector"].hidden = !isSavedRoute;
@@ -394,12 +399,14 @@ export function renderFeatureList() {
     ...chart.measures.map((item) => ({ kind: "measure", item, name: "Measure line", detail: `${formatNm(distanceNm(item, item.end))} nm · ${formatBearing(bearingDegrees(item, item.end))}`, marker: "↔" })),
     ...chart.segments.map((item) => ({ kind: "line", item, name: `Kept ${item.color} line`, detail: `${formatNm(distanceNm(item, item.end))} nm · ${formatBearing(bearingDegrees(item, item.end))}`, marker: "╱" })),
     ...chart.winds.map((item) => ({ kind: "wind", item, name: item.label || "Wind", detail: withDayTime(`Flows toward ${formatDirection(item.bearing)}`, item), marker: "➤" })),
+    ...chart.artwork.map((item) => ({ kind: "art", item, name: item.name || "Artwork", detail: "Image", marker: "▧" })),
+    ...chart.strokes.map((item, index) => ({ kind: "stroke", item, name: "Stroke " + (index + 1), detail: item.color, marker: "✎" })),
     ...chart.notes.map((item) => ({ kind: "note", item, name: item.name || firstLine(item.text) || "Note", detail: withDayTime("Note", item), search: item.text, marker: "✎" })),
     ...chart.navigatorFixes.map((item) => ({ kind: "fix", item, name: `${NAVIGATOR_TOOLS[item.tool] ?? "Navigator"} fix`, detail: [formatGameTime(item.t), fixReading(item)].filter(Boolean).join(" · "), search: item.navigator, marker: "⌖" })),
     ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" }))
   ].filter((entry) => (filter === "all" || entry.kind === filter)
     && `${entry.name} ${entry.detail} ${assignedBoats(entry.item).map((boat) => boat.provider).join(" ")} ${entry.item.notes ?? ""} ${entry.search ?? ""}`.toLowerCase().includes(query));
-  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.navigatorFixes.length;
+  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.artwork.length + chart.strokes.length + chart.navigatorFixes.length;
   elements["feature-list"].replaceChildren(...items.map((entry) => {
     const { kind, item } = entry;
     const focus = kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item);
@@ -413,7 +420,7 @@ export function renderFeatureList() {
     button.querySelector(".coords").textContent = `${focus.lat.toFixed(1)}°, ${focus.lon.toFixed(1)}°`;
     button.addEventListener("click", (event) => {
       selectItem(kind, item.id, { additive: event.shiftKey });
-      if (!event.shiftKey) centerOn(focus);
+      if (!event.shiftKey && !(kind === "art" && item.fixed)) centerOn(focus);
     });
     return button;
   }));

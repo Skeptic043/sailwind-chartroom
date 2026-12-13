@@ -14,6 +14,7 @@ internal sealed class SettingsForm : Form
     private bool dark;
     private readonly IReadOnlyList<ToolShortcut> defaults;
     private readonly List<(ToolShortcut Tool, TextBox Box)> shortcutBoxes = [];
+    private readonly ComboBox searchPoints = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90 };
     private readonly ComboBox theme = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox appearance = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox interfaceSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
@@ -49,6 +50,11 @@ internal sealed class SettingsForm : Form
         Padding = new Padding(12);
         BackColor = colours.Back;
         ForeColor = colours.Ink;
+
+        var tools = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 6) };
+        Fill(searchPoints, AppSettings.CompassPoints.Select(n => n.ToString()), Array.IndexOf(AppSettings.CompassPoints, current.SearchPoints));
+        tools.Controls.Add(new Label { Text = "Compass points", AutoSize = true, Anchor = AnchorStyles.Left });
+        tools.Controls.Add(searchPoints);
 
         var shortcuts = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 6) };
         shortcuts.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -114,6 +120,7 @@ internal sealed class SettingsForm : Form
         buttons.Controls.AddRange([applyButton, cancel, ok]);
 
         var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        layout.Controls.Add(Group("Tools", tools));
         layout.Controls.Add(Group("Tool shortcuts", shortcuts));
         layout.Controls.Add(Group("Display", display));
         layout.Controls.Add(Group("Voyage Recorder", recorder));
@@ -179,6 +186,7 @@ internal sealed class SettingsForm : Form
         apply(new AppSettings(tools, checkUpdates.Checked, AppSettings.InterfaceSizes[Math.Max(0, interfaceSize.SelectedIndex)],
             Pick(theme, current.Themes, current.Theme), Pick(appearance, current.Appearances, current.Appearance))
         {
+            SearchPoints = AppSettings.CompassPoints[searchPoints.SelectedIndex],
             ClearReachedAreas = clearReachedAreas.Checked,
             NavigatorFixLimitEnabled = limitNavigatorFixes.Checked,
             NavigatorFixLimit = (int)navigatorFixLimit.Value,

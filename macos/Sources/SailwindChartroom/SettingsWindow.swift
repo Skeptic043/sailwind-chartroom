@@ -13,6 +13,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     private let iconSize = NSPopUpButton()
     private let seasonCalendar = NSPopUpButton()
     private let appearance = NSPopUpButton()
+    private let searchPoints = NSPopUpButton()
     private let interfaceSize = NSPopUpButton()
     private let checkUpdates = NSButton(checkboxWithTitle: "Check for updates when Chartroom starts", target: nil, action: nil)
     private let clearReachedAreas = NSButton(checkboxWithTitle: "Clear search areas and rough areas for places you reach", target: nil, action: nil)
@@ -41,6 +42,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
 
         fill(theme, settings.themes.map(\.label), selected: settings.themes.firstIndex { $0.id == settings.theme })
         fill(appearance, settings.appearances.map(\.label), selected: settings.appearances.firstIndex { $0.id == settings.appearance })
+        fill(searchPoints, AppSettings.compassPoints.map { String($0) }, selected: AppSettings.compassPoints.firstIndex(of: settings.searchPoints))
         fill(interfaceSize, AppSettings.interfaceSizes.map { $0 == 0 ? "Default (100%)" : "\($0)%" }, selected: AppSettings.interfaceSizes.firstIndex(of: settings.interfaceSize))
         fill(iconSize, settings.iconSizes.map(\.label), selected: settings.iconSizes.firstIndex { $0.id == settings.iconSize })
         fill(seasonCalendar, settings.seasonCalendars.map(\.label), selected: settings.seasonCalendars.firstIndex { $0.id == settings.seasonCalendar })
@@ -66,6 +68,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         buttons.distribution = .fill
 
         let layout = NSStackView(views: [
+            heading("Tools"), grid([[NSTextField(labelWithString: "Compass points"), searchPoints]]),
             heading("Tool shortcuts"), grid(shortcutRows), restore,
             heading("Display"), grid(displayRows), shareViewSettings,
             heading("Voyage Recorder"), clearReachedAreas,
@@ -146,6 +149,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         var applied = AppSettings(tools: tools, checkForUpdates: checkUpdates.state == .on,
                                   interfaceSize: AppSettings.interfaceSizes[max(0, interfaceSize.indexOfSelectedItem)],
                                   theme: pick(theme, current.themes, current.theme), appearance: pick(appearance, current.appearances, current.appearance))
+        applied.searchPoints = AppSettings.compassPoints[max(0, searchPoints.indexOfSelectedItem)]
         applied.clearReachedAreas = clearReachedAreas.state == .on
         applied.shareViewSettings = shareViewSettings.state == .on
         applied.iconSize = pick(iconSize, current.iconSizes, current.iconSize)
