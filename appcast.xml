@@ -3,6 +3,15 @@
     <channel>
         <title>Sailwind Chartroom</title>
         <item>
+            <title>0.15.3</title>
+            <pubDate>Sun, 13 Dec 2026 16:55:54 +0000</pubDate>
+            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
+            <sparkle:version>0.15.3999</sparkle:version>
+            <sparkle:shortVersionString>0.15.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.15.3/SailwindChartroom-macos-universal-0.15.3.zip" length="2235055" type="application/octet-stream" sparkle:edSignature="1EwtcTm5HXcwon5gYcIYbrol1V890/Vy4GPAQMuCjoVAD/pFxta8Ztal09s4eb63MtGamythrtwgN55zQYp9CQ=="/>
+        </item>
+        <item>
             <title>0.14.11</title>
             <pubDate>Tue, 08 Dec 2026 16:45:29 +0000</pubDate>
             <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
@@ -19,15 +28,6 @@
             <sparkle:shortVersionString>0.14.9</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.14.9/SailwindChartroom-macos-universal-0.14.9.zip" length="2090075" type="application/octet-stream" sparkle:edSignature="0pOvo2V47L+GcpTGGAwAkD7P45e8p4iilZKz39HdrG3AS4tgT1zrlJY6DcnRR4Kg2MQyRStlLIWF/JAnH/QTBg=="/>
-        </item>
-        <item>
-            <title>0.14.8</title>
-            <pubDate>Sun, 06 Dec 2026 00:20:03 +0000</pubDate>
-            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
-            <sparkle:version>0.14.8999</sparkle:version>
-            <sparkle:shortVersionString>0.14.8</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.14.8/SailwindChartroom-macos-universal-0.14.8.zip" length="2084935" type="application/octet-stream" sparkle:edSignature="IhyJUmYVqj+D0URdRw0GcFiYg406RpKFH9cYTjczhXU/V9c79le00sBWn0OXlBCs7dL7cIdKMZRJgnbgy1PxBw=="/>
         </item>
         <item>
             <title>0.6.0-rc.1</title>
