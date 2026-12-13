@@ -24,6 +24,7 @@ import { initSettings, initTheme, stepInterfaceSize } from "./settings.mjs";
 import { initDeadReckoning, reckonFrom } from "./dead-reckoning-panel.mjs";
 import { initTrackSelection } from "./track-selection.mjs";
 import { LOCATION_ICONS } from "./icons.mjs";
+import { cloneChartAsStandalone } from "./model.mjs";
 import { initNotes, openNote } from "./notes.mjs";
 import { initEquipment } from "./equipment-panel.mjs";
 import { initOverlay } from "./overlay.mjs";
@@ -428,6 +429,18 @@ initDeadReckoning();
 initNotes();
 initTrackSelection();
 initTutorial();
+host.start?.();
+
+elements["game-sync-copy"]?.addEventListener("click", () => {
+  const copy = cloneChartAsStandalone(activeChart());
+  if (!copy) return;
+  workspace.charts.push(copy);
+  workspace.activeChartId = copy.id;
+  resetHistory();
+  persist();
+  renderEverything();
+  showToast(`Created editable copy “${copy.name}”.`);
+});
 
 // What an encounter was. Encounters are placed with their own tool; plain locations have no icon.
 elements["feature-icon"].replaceChildren(...Object.entries(LOCATION_ICONS).map(([id, { label }]) => new Option(label, id)));

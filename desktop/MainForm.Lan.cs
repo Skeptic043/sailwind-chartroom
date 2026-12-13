@@ -20,13 +20,27 @@ internal sealed partial class MainForm : ILanEvents
     {
         devices = new DeviceStore(store.Folder);
         devices.Load();
-        if (devices.Enabled) StartLan();
+        SyncLanServer();
     }
 
-    private void StartLan()
+    private void SyncLanServer()
+    {
+        if (devices is null) return;
+        if (!devices.Enabled && !devices.GameEnabled)
+        {
+            StopLan();
+            return;
+        }
+        bool wantLoopback = !devices.Enabled;
+        if (lan is not null && lan.LoopbackOnly == wantLoopback) return;
+        StopLan();
+        StartLan(wantLoopback);
+    }
+
+    private void StartLan(bool loopbackOnly = false)
     {
         lanError = null;
-        var server = new LanServer(devices!, this);
+        var server = new LanServer(devices!, this, loopbackOnly: loopbackOnly);
         try
         {
             server.Start();
@@ -35,7 +49,7 @@ internal sealed partial class MainForm : ILanEvents
         catch (SocketException)
         {
             server.Dispose();
-            lanError = $"Another program is using port {LanServer.DefaultPort}, so devices can't connect. Close that program, then turn Allow mobile devices on this network off and on again.";
+            lanError = $"Another program is using port {LanServer.DefaultPort}, so devices and Chartroom at Sea can't connect. Close that program, then turn the setting off and on again.";
         }
     }
 
@@ -55,8 +69,13 @@ internal sealed partial class MainForm : ILanEvents
                 break;
             case HostMessage.DevicesEnable enable:
                 devices.SetEnabled(enable.Enabled);
-                if (enable.Enabled && lan is null) StartLan();
-                if (!enable.Enabled) StopLan();
+                if (!enable.Enabled) pairingShown = null;
+                SyncLanServer();
+                break;
+            case HostMessage.DevicesGameEnable enable:
+                devices.SetGameEnabled(enable.Enabled);
+                if (!enable.Enabled) lan?.Disconnect(LanServer.GameDeviceId);
+                SyncLanServer();
                 break;
             case HostMessage.DevicesPair pair when lan is not null:
                 var addresses = LanHostHelper.LocalAddresses();
@@ -97,6 +116,9 @@ internal sealed partial class MainForm : ILanEvents
         {
             type = "devices-state",
             enabled = devices.Enabled,
+            gameEnabled = devices.GameEnabled,
+            gameConnected = lan?.GameConnected ?? false,
+            loopbackOnly = lan?.LoopbackOnly ?? false,
             running = lan is not null,
             error = lanError,
             port = LanServer.DefaultPort,
@@ -110,6 +132,7 @@ internal sealed partial class MainForm : ILanEvents
     private void ReplayDevices()
     {
         foreach (string deviceId in lan?.Connected ?? []) Post(new { type = "device-joined", deviceId });
+        if (lan?.GameConnected == true) Post(new { type = "game-joined" });
     }
 
     // Following is shared: every connected device hears when it starts and stops.
@@ -128,6 +151,16 @@ internal sealed partial class MainForm : ILanEvents
         }
         catch (JsonException) { return; }
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String) return;
+        if (deviceId == LanServer.GameDeviceId)
+        {
+            switch (type.GetString())
+            {
+                case "game-hello" or "game-chart" or "game-ops" or "game-active-chart" or "game-save-unloaded" or "game-chart-removed" or "game-ack":
+                    Post(new { type = "game-message", message = root });
+                    break;
+            }
+            return;
+        }
         switch (type.GetString())
         {
             case "ops" or "missing-answer":
@@ -161,6 +194,12 @@ internal sealed partial class MainForm : ILanEvents
 
     void ILanEvents.Joined(string deviceId, string name) => OnWindowThread(() =>
     {
+        if (deviceId == LanServer.GameDeviceId)
+        {
+            Post(new { type = "game-joined" });
+            PostDevicesState();
+            return;
+        }
         Post(new { type = "device-joined", deviceId });
         if (follower is not null) lan?.Send(deviceId, JsonSerializer.Serialize(new { type = "track-following", name = follower.FileName, chartId = followedChartId, resumed = true }));
         PostDevicesState();
@@ -168,6 +207,12 @@ internal sealed partial class MainForm : ILanEvents
 
     void ILanEvents.Left(string deviceId) => OnWindowThread(() =>
     {
+        if (deviceId == LanServer.GameDeviceId)
+        {
+            Post(new { type = "game-left" });
+            PostDevicesState();
+            return;
+        }
         Post(new { type = "device-left", deviceId });
         PostDevicesState();
     });

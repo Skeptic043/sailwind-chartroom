@@ -68,6 +68,15 @@ export async function loadTips() {
   }));
 }
 
+function pressureScale(s, index, t = 0) {
+  const pr = s.pressures;
+  if (!pr?.length) return 1;
+  const a = pr[Math.max(0, Math.min(pr.length - 1, index))];
+  const b = pr[Math.max(0, Math.min(pr.length - 1, index + (t > 0 ? 1 : 0)))];
+  const p = Math.max(0.05, Math.min(1, a + (b - a) * t));
+  return 0.25 + 0.95 * p;
+}
+
 function stampStroke(ctx, s, origin, zoom, width, tip) {
   if (!tip.mask) return;
   const mask = tip.mask;
@@ -80,21 +89,23 @@ function stampStroke(ctx, s, origin, zoom, width, tip) {
   ctx.globalAlpha = s.opacity/100 * tip.opacity;
   ctx.imageSmoothingQuality = "medium";
   let seed = 17;
-  const height = width*mask.height/mask.width;
-  function stamp(x, y) {
+  const ratio = mask.height/mask.width;
+  function stamp(x, y, scale) {
+    const w = width * scale, h = w * ratio;
     ctx.save();
     ctx.translate(origin.x+x*zoom, origin.y-y*zoom);
     if (tip.rotate) ctx.rotate((seed = seed*16807%2147483647)/2147483647 * Math.PI*2);
-    ctx.drawImage(mask, -width/2, -height/2, width, height);
+    ctx.drawImage(mask, -w/2, -h/2, w, h);
     ctx.restore();
   }
   const p = s.points, spacing = Math.max(.4, s.width*tip.spacing);
-  stamp(p[0], p[1]);
+  stamp(p[0], p[1], pressureScale(s, 0));
   let next = spacing;
   for (let i = 2; i < p.length; i += 2) {
     const dx = p[i]-p[i-2], dy = p[i+1]-p[i-1], length = Math.hypot(dx,dy)*s.baseZoom;
     for (; next <= length; next += Math.max(spacing, length/128)) {
-      stamp(p[i-2]+dx*next/length, p[i-1]+dy*next/length);
+      const frac = next / length;
+      stamp(p[i-2]+dx*frac, p[i-1]+dy*frac, pressureScale(s, i/2 - 1, frac));
     }
     next -= length;
   }
@@ -107,19 +118,46 @@ export function paintBrush(ctx, s, origin, zoom, width) {
   ctx.fillStyle = ctx.strokeStyle = s.color;
   const line = width*(id === "fine" ? .38 : id === "highlighter" ? 1.35 : 1);
   if (p.length === 2) {
+    const line0 = line * pressureScale(s, 0);
     const x = origin.x+p[0]*zoom, y = origin.y-p[1]*zoom;
     ctx.translate(x,y);
     if (id === "calligraphy") ctx.rotate(-.64);
     if (id === "flat" || id === "highlighter" || id === "calligraphy") {
-      ctx.fillRect(-line/2,-line*.19,line,line*.38);
+      ctx.fillRect(-line0/2,-line0*.19,line0,line0*.38);
     } else {
       ctx.beginPath();
-      ctx.arc(0,0,Math.max(.5,line*(id === "mechanical" ? .14 : .5)),0,2*Math.PI);
+      ctx.arc(0,0,Math.max(.5,line0*(id === "mechanical" ? .14 : .5)),0,2*Math.PI);
       ctx.fill();
     }
     return;
   }
   if (id === "round" || id === "fine" || id === "highlighter") {
+    if (s.pressures?.length * 2 === p.length && id !== "highlighter") {
+      for (let i = 2; i < p.length; i += 2) {
+        const x0 = origin.x+p[i-2]*zoom, y0 = origin.y-p[i-1]*zoom;
+        const x1 = origin.x+p[i]*zoom, y1 = origin.y-p[i+1]*zoom;
+        const r0 = line * pressureScale(s, i/2 - 1) / 2;
+        const r1 = line * pressureScale(s, i/2) / 2;
+        const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+        if (len > 0.001) {
+          const nx = -dy / len, ny = dx / len;
+          ctx.beginPath();
+          ctx.moveTo(x0 - nx * r0, y0 - ny * r0);
+          ctx.lineTo(x0 + nx * r0, y0 + ny * r0);
+          ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
+          ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(x0, y0, r0, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(origin.x+p.at(-2)*zoom, origin.y-p.at(-1)*zoom, line * pressureScale(s, p.length/2 - 1) / 2, 0, 2 * Math.PI);
+      ctx.fill();
+      return;
+    }
     ctx.lineCap = id === "highlighter" ? "square" : "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = line;
@@ -147,12 +185,14 @@ export function paintBrush(ctx, s, origin, zoom, width) {
       const nib = id === "calligraphy" ? .88 : id === "flat" ? .24 : 0;
       const ax = (nx*(1-nib)+nib*.8)*width, ay = (ny*(1-nib)-nib*.6)*width;
       const angle = Math.abs(.8*nx-.6*ny);
-      const at = distance+pixels*j/steps;
+      const frac = j / steps;
+      const stylus = pressureScale(s, i/2 - 1, frac);
+      const at = distance+pixels*frac;
       const fade = taper ? .15+.85*Math.min(1, at/s.width, Math.max(0,total-at)/(2*s.width)) : 1;
       const pressure = id === "fountain" ? .36+.72*angle : id === "flat" ? .87+.29*angle : 1;
       for (let k = 0; k < count; k++) {
         const offset = (k-(count-1)/2)*pitch + (noise()-.5)*jitter;
-        const r = radius*pressure*(1-grain*noise())*fade;
+        const r = radius*pressure*stylus*(1-grain*noise())*fade;
         const a = offset-r, b = offset+r;
         if (distance || j) {
           ctx.globalAlpha = s.opacity/100*opacity*(1-grain*noise());

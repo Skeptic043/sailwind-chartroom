@@ -22,9 +22,11 @@ internal sealed class DeviceStore(string folder)
     private readonly string path = Path.Combine(folder, "devices.json");
     private List<Device> devices = [];
     private bool enabled;
+    private bool gameEnabled;
     private (string Code, DateTime Expires, int Attempts)? pairing;
 
     public bool Enabled { get { lock (gate) return enabled; } }
+    public bool GameEnabled { get { lock (gate) return gameEnabled; } }
 
     public IReadOnlyList<Device> Devices { get { lock (gate) return [.. devices]; } }
 
@@ -40,11 +42,13 @@ internal sealed class DeviceStore(string folder)
             {
                 var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(path));
                 enabled = saved?.Enabled == true;
+                gameEnabled = saved?.GameEnabled == true;
                 devices = [.. (saved?.Devices ?? []).Where(device => device.Id is { Length: > 0 } && device.TokenHash is { Length: 64 })];
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
             {
                 enabled = false;
+                gameEnabled = false;
                 devices = [];
             }
         }
@@ -56,6 +60,15 @@ internal sealed class DeviceStore(string folder)
         {
             enabled = value;
             if (!value) pairing = null;
+            Save();
+        }
+    }
+
+    public void SetGameEnabled(bool value)
+    {
+        lock (gate)
+        {
+            gameEnabled = value;
             Save();
         }
     }
@@ -148,7 +161,7 @@ internal sealed class DeviceStore(string folder)
     {
         Directory.CreateDirectory(folder);
         string temporary = path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(new Saved(enabled, devices)));
+        File.WriteAllText(temporary, JsonSerializer.Serialize(new Saved(enabled, devices, gameEnabled)));
         File.Move(temporary, path, overwrite: true);
     }
 
@@ -160,5 +173,5 @@ internal sealed class DeviceStore(string folder)
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
-    private sealed record Saved(bool Enabled, List<Device>? Devices);
+    private sealed record Saved(bool Enabled, List<Device>? Devices, bool GameEnabled = false);
 }

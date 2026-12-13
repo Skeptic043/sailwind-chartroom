@@ -133,9 +133,14 @@ export function renderArtPanel() {
   byId("copy").hidden = !image;
   for (const field of fields()) {
     const key = field.dataset.art;
-    field.parentElement.hidden = erase || !(key in item) || (image && key === "width") || (image && key === "color" && item.style !== "ink");
+    const row = field.closest("label") || field.parentElement;
+    row.hidden = erase || !(key in item) || (image && key === "width") || (image && key === "color" && item.style !== "ink");
     field.disabled = Boolean(item.locked);
-    if (key === "width") field.max = 40;
+    if (key === "width") {
+      field.max = 40;
+      const num = byId("width-number");
+      if (num) { num.disabled = Boolean(item.locked); num.value = item[key] ?? ""; }
+    }
     if (key === "fixed") field.checked = Boolean(item.fixed);
     else field.value = item[key] ?? "";
   }
@@ -180,6 +185,10 @@ export function initArt() {
     if (["color","width","opacity"].includes(key)) field.addEventListener("input", () => {
       const item = selectedItem() || pen;
       const value = key === "color" ? field.value : Math.min(+field.max, Math.max(+field.min, field.valueAsNumber));
+      if (key === "width" && !Number.isNaN(value)) {
+        const num = byId("width-number");
+        if (num) num.value = value;
+      }
       if (item.brush && !Number.isNaN(value)) sample(byId("sample"), { ...item, [key]: value });
     });
     if (key !== "color" && key !== "opacity") continue;
@@ -190,6 +199,24 @@ export function initArt() {
       scheduleDraw();
     };
     field.onblur = () => commitPreview(key);
+  }
+  const widthRange = document.querySelector('#art-inspector [data-art="width"]');
+  const widthNum = byId("width-number");
+  if (widthRange && widthNum) {
+    widthNum.addEventListener("input", () => {
+      const value = Math.min(+widthRange.max, Math.max(+widthRange.min, widthNum.valueAsNumber));
+      if (Number.isNaN(value)) return;
+      widthRange.value = value;
+      const item = selectedItem() || pen;
+      if (item.brush) sample(byId("sample"), { ...item, width: value });
+    });
+    widthNum.addEventListener("change", () => {
+      const value = Math.min(+widthRange.max, Math.max(+widthRange.min, widthNum.valueAsNumber));
+      if (Number.isNaN(value)) return renderArtPanel();
+      widthNum.value = value;
+      widthRange.value = value;
+      widthRange.dispatchEvent(new Event("change"));
+    });
   }
   for (const field of fields()) field.onchange = () => {
     const key = field.dataset.art;
@@ -359,7 +386,7 @@ function placePending(point) {
     style: "original", rotation: 0, fixed: false, color: "#382718", opacity: 100 }, pending.png);
 }
 
-export function beginArt(screen, pointerId) {
+export function beginArt(screen, pointerId, event = null) {
   const point = screenToWorld(screen.x, screen.y);
   if (mode === "art") { placePending(point); return null; }
   if (selection) selectItem(null, null);
@@ -370,16 +397,15 @@ export function beginArt(screen, pointerId) {
     return null;
   }
   const chart = activeChart();
-  // Anchor the pen to chart units until the user explicitly picks a new thickness.
-  if (penChartId !== chart.id) {
-    penChartId = chart.id;
-    penZoom = chart.view.zoom;
-  }
-  const baseZoom = penZoom;
-  return { type: "draw", pointerId, chart, stroke: { ...point, ...pen, baseZoom, points: [0,0] } };
+  if (document.body.classList.contains("phone")) document.body.classList.add("draw-sheet-hidden");
+  const baseZoom = chart.view.zoom;
+  const isPen = event?.pointerType === "pen" && Number.isFinite(event.pressure) && event.pressure > 0;
+  const p0 = isPen ? Math.round(Math.max(0.05, Math.min(1, event.pressure)) * 100) / 100 : null;
+  const stroke = { ...point, ...pen, baseZoom, points: [0,0], ...(isPen && { pressures: [p0] }) };
+  return { type: "draw", pointerId, chart, stroke, hasPressure: isPen };
 }
 
-export function extendStroke(draft, screen, finish = false) {
+export function extendStroke(draft, screen, finish = false, event = null) {
   const s = draft.stroke, p = s.points;
   if (draft.chart !== activeChart()) return;
   const point = screenToWorld(screen.x, screen.y);
@@ -387,6 +413,10 @@ export function extendStroke(draft, screen, finish = false) {
   const distance = Math.hypot(x-p.at(-2), y-p.at(-1))*draft.chart.view.zoom;
   if (p.length < 32768 && distance >= (finish ? 0.1 : 2)) {
     p.push(x,y);
+    if (draft.hasPressure) {
+      const raw = event?.pointerType === "pen" && Number.isFinite(event.pressure) && event.pressure > 0 ? event.pressure : (s.pressures.at(-1) ?? 0.5);
+      s.pressures.push(Math.round(Math.max(0.05, Math.min(1, raw)) * 100) / 100);
+    }
   }
   if (finish) {
     // At maximum zoom the rounding error stays below 0.01 pixel.

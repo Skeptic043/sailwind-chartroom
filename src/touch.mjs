@@ -215,6 +215,8 @@ function initControls() {
     if (body.contains("panels-open")) {
       body.remove("panels-open");
       elements["touch-items"].setAttribute("aria-pressed", "false");
+    } else if (body.contains("phone") && mode === "draw") {
+      body.add("draw-sheet-hidden");
     } else {
       selectItem(null, null);
     }
@@ -229,11 +231,25 @@ function initControls() {
   });
 
   // Tools that wait for more taps end with Done, in place of Escape or right-click.
+  // On a phone, tapping Done while the Draw brush sheet is open collapses the sheet so you can draw;
+  // tapping Draw again reopens it, and switching to another tool moves on directly.
   const done = elements["tool-done"];
-  const showDone = () => { done.hidden = mode === "select"; };
+  const showDone = () => {
+    if (mode !== "draw") body.remove("draw-sheet-hidden");
+    done.hidden = mode === "select";
+  };
   new MutationObserver(showDone).observe(document.querySelector(".tool-grid"), { attributes: true, subtree: true, attributeFilter: ["class"] });
   new MutationObserver(showDone).observe(canvas, { attributes: true, attributeFilter: ["class"] });
-  done.addEventListener("click", () => setMode("select"));
+  done.addEventListener("click", () => {
+    if (body.contains("phone") && mode === "draw" && !body.contains("draw-sheet-hidden")) {
+      body.add("draw-sheet-hidden");
+      return;
+    }
+    setMode("select");
+  });
+  document.querySelector('.tool[data-mode="draw"]')?.addEventListener("click", () => {
+    if (body.contains("phone")) body.remove("draw-sheet-hidden");
+  });
   showDone();
 
   // On a phone the route card is a chip until its heading is tapped.

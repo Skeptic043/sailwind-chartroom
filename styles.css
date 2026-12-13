@@ -198,6 +198,9 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 .stack-form { display: grid; gap: 10px; }
 #art-library { min-width: 0; }
 #art-inspector input[type="color"] { height: 34px; padding: 2px 5px; cursor: pointer; }
+#art-inspector .range-number { display: flex; align-items: center; gap: 8px; }
+#art-inspector .range-number input[type="range"] { flex: 1; min-width: 0; }
+#art-inspector .range-number input[type="number"] { width: 58px; flex: none; }
 #art-picker { display: grid; gap: 3px; padding-top: 10px; border-top: 1px solid var(--line); }
 #art-brush-name { color: var(--muted); font-size: 12.5px; font-weight: 700; }
 #art-sample { width: 100%; height: 48px; }
@@ -793,9 +796,12 @@ body.phone #dr-panel:not([hidden]) { position: fixed; z-index: 42; left: 0; righ
 body.phone .right-panel { left: 0; right: 0; bottom: 0; max-height: 55dvh; overflow-y: auto; border-radius: 14px 14px 0 0; border: 0; transform: translateY(105%); padding-bottom: env(safe-area-inset-bottom); }
 body.phone.sheet-full .right-panel { max-height: calc(100dvh - var(--topbar-height)); height: calc(100dvh - var(--topbar-height)); }
 body.phone .right-panel:has(.inspector:not([hidden])), body.phone.panels-open .right-panel { transform: none; }
+body.phone.draw-sheet-hidden:not(.panels-open) .right-panel { transform: translateY(105%); }
 /* Toasts and Done move above an open sheet. */
-body.phone:has(.right-panel .inspector:not([hidden])) .toast, body.phone.panels-open .toast,
-body.phone:has(.right-panel .inspector:not([hidden])) .touch-actions { bottom: calc(55dvh - var(--toolbar-height) + 12px); }
+body.phone:not(.draw-sheet-hidden):has(.right-panel .inspector:not([hidden])) .toast, body.phone.panels-open .toast,
+body.phone:not(.draw-sheet-hidden):has(.right-panel .inspector:not([hidden])) .touch-actions { bottom: calc(55dvh - var(--toolbar-height) + 12px); }
+body.phone.draw-sheet-hidden:not(.panels-open) .toast,
+body.phone.draw-sheet-hidden:not(.panels-open) .touch-actions { bottom: 12px; }
 /* The route card shows as a chip; tapping its heading opens the rest. */
 body.phone .route-summary { left: 10px !important; right: auto !important; top: 58px !important; width: auto; max-width: calc(100% - 20px); }
 body.phone .route-summary:not(.expanded) > :not(#route-summary-heading) { display: none !important; }
@@ -885,3 +891,14 @@ input[type="range"] { padding: 0; margin-inline: 0; border: 0; border-radius: 0;
 .tutorial-body { margin: 0 0 14px; font-size: 0.88rem; line-height: 1.45; color: var(--muted); }
 .tutorial-nav { display: flex; justify-content: flex-end; gap: 8px; }
 .tutorial-nav button:disabled { opacity: 0.45; cursor: default; }
+.devices-divider { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.game-sync-bar { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; background: var(--panel); border-bottom: 1px solid var(--line); color: var(--ink); }
+.game-sync-bar[hidden] { display: none; }
+.game-sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.game-sync-bar.live .game-sync-dot { background: #2e8b57; }
+.game-sync-bar button { margin-left: auto; }
+body.chart-readonly .tool-grid button:not([data-mode="select"]):not([data-mode="measure"]),
+body.chart-readonly #inspector-host input,
+body.chart-readonly #inspector-host textarea,
+body.chart-readonly #inspector-host select,
+body.chart-readonly #inspector-host button:not([data-allow-readonly]) { opacity: 0.55; pointer-events: none; }

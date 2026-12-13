@@ -34,6 +34,7 @@ internal abstract record HostMessage
     // Phones and tablets on the player's network: the page's Devices dialog, and sync messages to relay.
     public sealed record DevicesOpen : HostMessage;
     public sealed record DevicesEnable(bool Enabled) : HostMessage;
+    public sealed record DevicesGameEnable(bool Enabled) : HostMessage;
     /// <summary>Show a pairing code for the page at this address, or the first one found when empty.</summary>
     public sealed record DevicesPair(string Address) : HostMessage;
     public sealed record DevicesPairStop : HostMessage;
@@ -83,6 +84,7 @@ internal abstract record HostMessage
                 "save" when root.TryGetProperty("workspace", out var workspace) && IsWorkspace(workspace) => new Save(workspace.GetRawText()),
                 "devices-open" => new DevicesOpen(),
                 "devices-enable" when root.TryGetProperty("enabled", out var enabled) && enabled.ValueKind is JsonValueKind.True or JsonValueKind.False => new DevicesEnable(enabled.GetBoolean()),
+                "devices-game-enable" when root.TryGetProperty("enabled", out var gameEnabled) && gameEnabled.ValueKind is JsonValueKind.True or JsonValueKind.False => new DevicesGameEnable(gameEnabled.GetBoolean()),
                 "devices-pair" => new DevicesPair(Text(root, "address") ?? ""),
                 "devices-pair-stop" => new DevicesPairStop(),
                 "devices-rename" when Text(root, "id") is { Length: > 0 } id && Text(root, "name") is { } name => new DevicesRename(id, name),

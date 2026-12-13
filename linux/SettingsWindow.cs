@@ -17,6 +17,8 @@ internal sealed class SettingsWindow
     private readonly DropDown iconSizeDropDown;
     private readonly DropDown seasonCalendarDropDown;
     private readonly CheckButton shareViewSettings;
+    private readonly CheckButton followGameChart;
+    private readonly CheckButton followDesktopChart;
     private readonly CheckButton checkUpdates;
     private readonly CheckButton clearReachedAreas;
     private readonly CheckButton limitNavigatorFixes;
@@ -140,6 +142,12 @@ internal sealed class SettingsWindow
         shareViewSettings = CheckButton.NewWithLabel("Share View settings across charts");
         shareViewSettings.SetActive(current.ShareViewSettings);
         displayGrid.Attach(shareViewSettings, 0, displayRows.Length, 2, 1);
+        followGameChart = CheckButton.NewWithLabel("Automatically swap charts to follow Chartroom at Sea");
+        followGameChart.SetActive(current.FollowGameChart);
+        displayGrid.Attach(followGameChart, 0, displayRows.Length + 1, 2, 1);
+        followDesktopChart = CheckButton.NewWithLabel("Automatically swap mobile devices to follow desktop");
+        followDesktopChart.SetActive(current.FollowDesktopChart);
+        displayGrid.Attach(followDesktopChart, 0, displayRows.Length + 2, 2, 1);
         displayFrame.SetChild(displayGrid);
         rightCol.Append(displayFrame);
 
@@ -255,6 +263,8 @@ internal sealed class SettingsWindow
             SeasonCalendars = current.SeasonCalendars,
             Dark = current.Dark,
             ShareViewSettings = shareViewSettings.GetActive(),
+            FollowGameChart = followGameChart.GetActive(),
+            FollowDesktopChart = followDesktopChart.GetActive(),
             SearchPoints = AppSettings.CompassPoints[searchPoints.GetSelected()],
             ClearReachedAreas = clearReachedAreas.GetActive(),
             NavigatorFixLimitEnabled = limitNavigatorFixes.GetActive(),

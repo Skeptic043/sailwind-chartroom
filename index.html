@@ -29,6 +29,7 @@
           <button id="open-folder" type="button" title="Open the folder on your computer where Chartroom saves your charts" hidden>Open save folder</button>
           <hr id="devices-separator" hidden>
           <button id="open-devices" type="button" title="Use Chartroom on a phone or tablet on the same Wi-Fi" hidden>Mobile device link</button>
+          <button id="open-game-link" type="button" title="Sync charts live with Chartroom at Sea on this PC" hidden>Game link</button>
           <hr>
           <button id="open-settings" type="button" title="Change theme, text size, keyboard shortcuts and navigator fix limit" hidden>Settings</button>
           <p id="storage-note" class="menu-note">Everything stays in this browser unless you export it.</p>
@@ -171,6 +172,11 @@
     <button id="update-bar-open" type="button">Open on GitHub</button>
     <button id="update-bar-install" class="primary" type="button">Update now</button>
     <button id="update-bar-dismiss" type="button">Dismiss</button>
+  </div>
+  <div id="game-sync-bar" class="game-sync-bar" role="status" hidden>
+    <span id="game-sync-dot" class="game-sync-dot" aria-hidden="true"></span>
+    <span id="game-sync-text"></span>
+    <button id="game-sync-copy" type="button" hidden>Make editable copy</button>
   </div>
   <dialog id="tutorial-welcome" aria-labelledby="tutorial-welcome-title">
     <div class="dialog-card">
@@ -339,7 +345,7 @@
           <label>Appearance<select data-art="style"><option value="original">Original</option><option value="parchment">Parchment</option><option value="ink">Ink</option></select></label>
           <label id="art-reach-row" hidden>Eraser radius (px)<input id="art-reach" type="number" min="1" max="60" value="5"></label>
           <label>Colour<input data-art="color" type="color"></label>
-          <label>Thickness<input data-art="width" type="number" min="1" step="1"></label>
+          <label>Thickness<div class="range-number"><input data-art="width" type="range" min="1" max="40" step="1"><input id="art-width-number" type="number" min="1" max="40" step="1" aria-label="Thickness"></div></label>
           <label>Opacity (%)<input data-art="opacity" type="range" min="0" max="100"></label>
           <div id="art-library">
             <div id="art-picker">
@@ -806,6 +812,20 @@
     </form>
   </dialog>
 
+  <dialog id="game-link-dialog">
+    <form id="game-link-form" method="dialog" class="dialog-card devices-card">
+      <div class="eyebrow">Chartroom at Sea</div>
+      <h2>Game Link</h2>
+      <p>Sync opted-in charts live with Chartroom at Sea while Sailwind is running on this PC.</p>
+      <label class="switch-row"><span>Connect to Sailwind</span><input id="game-link-enabled" type="checkbox"></label>
+      <p id="game-link-status" class="devices-hint">Off</p>
+      <p id="game-link-error" class="devices-error" hidden></p>
+      <div class="dialog-actions">
+        <button class="primary" type="submit">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="device-settings-dialog">
     <form id="device-settings-form" method="dialog" class="dialog-card">
       <div class="eyebrow">This device</div>
@@ -832,6 +852,18 @@
       <h2>Changed in both places</h2>
       <p id="conflict-text"></p>
       <div id="conflict-actions" class="dialog-actions"></div>
+    </form>
+  </dialog>
+
+  <dialog id="game-conflict-dialog">
+    <form id="game-conflict-form" method="dialog" class="dialog-card">
+      <div class="eyebrow">Chartroom at Sea</div>
+      <h2>Chart differs from Sailwind save</h2>
+      <p id="game-conflict-text"></p>
+      <div class="dialog-actions">
+        <button type="submit" value="desktop">Use desktop Chartroom chart</button>
+        <button class="primary" type="submit" value="game">Use Chartroom at Sea chart</button>
+      </div>
     </form>
   </dialog>
 

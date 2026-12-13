@@ -76,6 +76,8 @@ export function createChart({ name = "Uncharted Sea", seed = "" } = {}) {
     // Dead reckoning positions, and the error percentage the next one starts with.
     drPositions: [],
     drPercent: 10,
+    // Persistent link to an opted-in parchment in Chartroom at Sea, or null for standalone desktop charts.
+    gameRef: null,
     // Notes about places, written here or with Voyage Recorder's note key.
     strokes: [], artwork: [], imageAssets: [],
     notes: [],
@@ -365,7 +367,7 @@ export const APPEARANCE_IDS = Object.freeze(["system", "light", "dark"]);
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
@@ -389,6 +391,8 @@ function sanitizeSettings(value) {
     // How big locations, encounters and notes are drawn unless one has its own size.
     iconSize: Object.hasOwn(ICON_SIZES, value?.iconSize) ? value.iconSize : "normal",
     shareViewSettings: value?.shareViewSettings === true,
+    followGameChart: value?.followGameChart !== false,
+    followDesktopChart: value?.followDesktopChart !== false,
     sharedViewLayers: sanitizeSharedViewLayers(value?.sharedViewLayers),
     // Whether the track key panel is shown over the chart.
     trackKey: value?.trackKey === true,
@@ -448,6 +452,27 @@ export function sanitizeWorkspace(value) {
 }
 
 // legacyWind marks charts saved before version 3, whose recorded wind labels need correcting.
+export function sanitizeGameRef(value) {
+  if (!value || typeof value !== "object") return null;
+  const gameId = cleanText(value.gameId, 80);
+  const itemId = Number.isInteger(value.itemId) && value.itemId > 0 ? value.itemId : 0;
+  if (!gameId || !itemId) return null;
+  const ref = { gameId, itemId };
+  if (Number.isInteger(value.saveSlot) && value.saveSlot >= 0) ref.saveSlot = value.saveSlot;
+  return ref;
+}
+
+export function cloneChartAsStandalone(chart) {
+  const copy = structuredClone(chart);
+  const now = new Date().toISOString();
+  copy.id = makeId("chart");
+  copy.gameRef = null;
+  copy.name = cleanText(`${chart.name} (copy)`, 80) || "Chart copy";
+  copy.createdAt = now;
+  copy.updatedAt = now;
+  return sanitizeChart(copy);
+}
+
 export function sanitizeChart(value, { legacyWind = false } = {}) {
   if (!value || typeof value !== "object") return null;
   const base = createChart({ name: value.name, seed: value.seed });
@@ -479,6 +504,7 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   base.imageAssets = [...assets.values()];
   pruneImages(base);
   base.notes = arrayOf(value.notes, sanitizeNote);
+  base.gameRef = sanitizeGameRef(value.gameRef);
   base.recording = sanitizeRecording(value.recording);
   base.visits = arrayOf(value.visits, sanitizeVisit);
   base.navigatorFixes = arrayOf(value.navigatorFixes, sanitizeNavigatorFix);
@@ -1282,7 +1308,11 @@ function sanitizeArt(value, stroke) {
   if (stroke) {
     const p = value.points;
     if (!Array.isArray(p) || p.length < 2 || p.length > 32768 || p.length % 2 || !p.every((n) => Number.isFinite(n) && Math.abs(n) <= 720)) return null;
-    return { ...common, brush: isBrush(value.brush) ? value.brush : "fountain", points: p.slice() };
+    const rawPressures = value.pressures;
+    const pressures = Array.isArray(rawPressures) && rawPressures.length * 2 === p.length && rawPressures.every((n) => Number.isFinite(n))
+      ? rawPressures.map((n) => Math.round(clampNumber(n, 0.05, 1, 0.5) * 100) / 100)
+      : null;
+    return { ...common, brush: isBrush(value.brush) ? value.brush : "fountain", points: p.slice(), ...(pressures && { pressures }) };
   }
   return {
     ...common, name, assetId: cleanText(value.assetId, 120),

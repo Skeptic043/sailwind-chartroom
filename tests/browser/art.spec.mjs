@@ -185,7 +185,7 @@ test("Draw marks on press, saves a single dot, and keeps chart thickness across 
   await chartroom.dragChart({ x: 320, y: 250 }, { x: 400, y: 300 });
   const chart = await chartroom.chart();
   expect(chart.view.zoom).toBeGreaterThan(dot.baseZoom);
-  expect(chart.strokes[1].width/chart.strokes[1].baseZoom).toBeCloseTo(dot.width/dot.baseZoom);
+  expect(chart.strokes[1].baseZoom).toBeCloseTo(chart.view.zoom);
   await page.reload();
   await expect(page.locator("#app-version")).toBeVisible();
   await chartroom.press("v");

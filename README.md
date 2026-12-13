@@ -36,13 +36,11 @@ Steps 3 and 4 are only needed the first time. Chartroom needs macOS 13 or later 
 
 Chartroom checks for new versions when it starts and can update itself on Windows and macOS (on Linux, it opens the GitHub release page so you can install the new `.flatpak`). You can also choose `Help` > `Check for updates`, or turn off automatic checks in `File` > `Settings`.
 
-## Saved charts
-
-Charts are saved automatically in `%APPDATA%\Sailwind Chartroom` on Windows, `~/Library/Application Support/Sailwind Chartroom` on macOS, and `~/.var/app/com.skeptic043.SailwindChartroom/data/Sailwind Chartroom` on Linux (Flatpak), along with a copy from your previous launch. Choose `File` > `Back up all charts` to save another copy.
-
-## Mobile device link
+## Mobile device link & Chartroom at Sea live sync
 
 Use Chartroom in the browser of a phone or tablet on the same Wi-Fi without installing an app. Open `File` > `Mobile device link`, turn on `Allow mobile devices on this network`, and scan the code or enter the address and one-time code on your device. Both devices stay in sync while Chartroom is open on your computer. Windows needs Chartroom allowed on private networks, and connections do not work on Public or guest Wi-Fi.
+
+To sync in-game charts live with [Chartroom at Sea](https://github.com/Skeptic043/Chartroom-at-Sea), open `File` > `Game link` and enable `Connect to Sailwind`, then open a chart's `Sync` menu in Sailwind and turn on `Sync with desktop app`. While Sailwind is closed, synced charts stay read-only with a `Make editable copy` option.
 
 ## Sharing and racing
 
@@ -58,6 +56,7 @@ Use Chartroom in the browser of a phone or tablet on the same Wi-Fi without inst
 - `Climate winds` uses the seasonal wind model from [Climate](https://github.com/bryon82/SailwindClimate) by bryon82, used under the MIT License. See [THIRD-PARTY-NOTICES.md](https://github.com/Skeptic043/sailwind-chartroom/blob/main/THIRD-PARTY-NOTICES.md).
 - Boat markers include boats from [Age of Exploration](https://thunderstore.io/c/sailwind/p/WinterSpicesEnterprises/AgeOfExploration/) and [HMS Leopard](https://github.com/winterspices/HMSLeopard) by winterspices, [Dinghies](https://thunderstore.io/c/sailwind/p/Pr0SkyNesis/Dinghies/) and [Paraw](https://github.com/alesparise/FFLParaw-Sailwind-Mod) by Pr0SkyNesis/alesparise, Old Chronian by Aquilartz, Happy Bay Boat by jazzpirat, and Shattered Seas by [TheOriginOfAllEvil](https://github.com/TheOriginOfAllEvil).
 - The Sailwind theme's paper is [old paper](https://opengameart.org/content/old-paper) by Flixberry Entertainment, and its tool scrolls are [Scroll UI Container](https://opengameart.org/content/scroll-ui-container) by Chloe Wolfe, both CC0.
+- Textured brush tips for `Draw` (Dry ink, Charcoal, Dry bristle, Stippling, Sponge, and Splatter) come from [David Revoy's Deevad 25.01 bundle](https://www.davidrevoy.com/), used under CC0. See [THIRD-PARTY-NOTICES.md](https://github.com/Skeptic043/sailwind-chartroom/blob/main/THIRD-PARTY-NOTICES.md).
 - Chartroom is fan-made and not affiliated with the developers of Sailwind.
 
 ## AI Use

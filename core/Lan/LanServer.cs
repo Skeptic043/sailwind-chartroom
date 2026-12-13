@@ -25,9 +25,11 @@ internal interface ILanEvents
 /// app; the WebSocket's first message must pair with the code the player is showing or present a device's
 /// token, and anything else closes it.
 /// </summary>
-internal sealed class LanServer(DeviceStore store, ILanEvents events, int port = LanServer.DefaultPort) : IDisposable
+internal sealed class LanServer(DeviceStore store, ILanEvents events, int port = LanServer.DefaultPort, bool loopbackOnly = false) : IDisposable
 {
     public const int DefaultPort = 47821;
+    /// <summary>Reserved peer ID for a local Chartroom at Sea connection over loopback.</summary>
+    public const string GameDeviceId = "game";
     // Marks the page as served to a device, so it connects back here instead of to a desktop window.
     public const string DeviceMarker = "<meta name=\"chartroom-device\" content=\"1\">";
     private const int MaxHeaderBytes = 8192;
@@ -42,16 +44,18 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
     private TcpListener? listener;
 
     public int Port => ((IPEndPoint?)listener?.LocalEndpoint)?.Port ?? port;
+    public bool LoopbackOnly => loopbackOnly;
 
     /// <summary>Starts listening. Throws <see cref="SocketException"/> when the port is taken.</summary>
     public void Start()
     {
-        listener = new TcpListener(IPAddress.Any, port);
+        listener = new TcpListener(loopbackOnly ? IPAddress.Loopback : IPAddress.Any, port);
         listener.Start();
         _ = AcceptAsync(listener);
     }
 
-    public IReadOnlyCollection<string> Connected => [.. sessions.Keys];
+    public IReadOnlyCollection<string> Connected => [.. sessions.Where(entry => !entry.Value.IsGame).Select(entry => entry.Key)];
+    public bool GameConnected => sessions.ContainsKey(GameDeviceId);
 
     /// <summary>Sends a JSON message to one device, after anything already queued for it.</summary>
     public void Send(string deviceId, string json)
@@ -61,7 +65,8 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
 
     public void Broadcast(string json)
     {
-        foreach (var session in sessions.Values) session.Outgoing.Writer.TryWrite(json);
+        foreach (var session in sessions.Values)
+            if (!session.IsGame) session.Outgoing.Writer.TryWrite(json);
     }
 
     /// <summary>Closes a device's connection, as when the player removes it.</summary>
@@ -87,6 +92,12 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
         return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
     }
 
+    public static bool IsLoopback(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        return address.AddressFamily == AddressFamily.InterNetwork && IPAddress.IsLoopback(address);
+    }
+
     private async Task AcceptAsync(TcpListener server)
     {
         while (!stopping.IsCancellationRequested)
@@ -94,12 +105,16 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
             TcpClient client;
             try { client = await server.AcceptTcpClientAsync(stopping.Token); }
             catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
-            if (client.Client.RemoteEndPoint is IPEndPoint remote && IsLocalNetwork(remote.Address)) _ = HandleAsync(client);
+            if (client.Client.RemoteEndPoint is IPEndPoint remote
+                && (loopbackOnly ? IsLoopback(remote.Address) : IsLocalNetwork(remote.Address)))
+            {
+                _ = HandleAsync(client, IsLoopback(remote.Address));
+            }
             else client.Dispose();
         }
     }
 
-    private async Task HandleAsync(TcpClient client)
+    private async Task HandleAsync(TcpClient client, bool isLoopback)
     {
         using (client)
         {
@@ -113,7 +128,8 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
                     request = await Request.ReadAsync(stream, MaxHeaderBytes, timeout.Token);
                 }
                 if (request is null) return;
-                if (request.Header("Upgrade")?.Equals("websocket", StringComparison.OrdinalIgnoreCase) == true) await AcceptSocketAsync(stream, request);
+                if (request.Header("Upgrade")?.Equals("websocket", StringComparison.OrdinalIgnoreCase) == true) await AcceptSocketAsync(stream, request, isLoopback);
+                else if (loopbackOnly) await WriteAsync(stream, "403 Forbidden", "text/plain", []);
                 else await ServeFileAsync(stream, request);
             }
             catch (Exception error) when (error is IOException or OperationCanceledException or SocketException or WebSocketException or ObjectDisposedException) { }
@@ -144,16 +160,29 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
         await stream.WriteAsync(body, stopping.Token);
     }
 
-    private async Task AcceptSocketAsync(NetworkStream stream, Request request)
+    private async Task AcceptSocketAsync(NetworkStream stream, Request request, bool isLoopback)
     {
-        // A page from anywhere else could open a socket here, so it must come from the page this server sent,
-        // by its address: a name could be a site's own name pointed at this PC.
+        bool isGame = request.Path == "/game";
         string? key = request.Header("Sec-WebSocket-Key");
-        if (request.Method != "GET" || key is null || request.Header("Host") is not { } host || request.Header("Origin") != $"http://{host}"
-            || !IPAddress.TryParse(host.Split(':')[0], out _))
+        if (isGame)
         {
-            await WriteAsync(stream, "403 Forbidden", "text/plain", []);
-            return;
+            // Chartroom at Sea connects locally without a browser Origin header, so web pages cannot hijack it.
+            if (request.Method != "GET" || key is null || !isLoopback || !store.GameEnabled || request.Header("Origin") is not null)
+            {
+                await WriteAsync(stream, "403 Forbidden", "text/plain", []);
+                return;
+            }
+        }
+        else
+        {
+            // A page from anywhere else could open a socket here, so it must come from the page this server sent,
+            // by its address: a name could be a site's own name pointed at this PC.
+            if (loopbackOnly || !store.Enabled || request.Method != "GET" || key is null || request.Header("Host") is not { } host || request.Header("Origin") != $"http://{host}"
+                || !IPAddress.TryParse(host.Split(':')[0], out _))
+            {
+                await WriteAsync(stream, "403 Forbidden", "text/plain", []);
+                return;
+            }
         }
         string accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
         await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n"), stopping.Token);
@@ -174,7 +203,7 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
             timeout.CancelAfter(RequestTimeout);
             first = await ReceiveAsync(socket, timeout.Token, MaxFirstMessageBytes);
-            device = first is null ? null : Admit(first, out reply);
+            device = first is null ? null : Admit(first, isGame, out reply);
         }
         finally
         {
@@ -182,16 +211,16 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
         }
         if (device is null)
         {
-            events.Denied();
+            if (!isGame) events.Denied();
             await SendAsync(socket, """{"type":"denied"}""", stopping.Token);
             await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation, "denied", stopping.Token);
             return;
         }
-        await RunSessionAsync(socket, device, reply!);
+        await RunSessionAsync(socket, device, reply!, isGame);
     }
 
-    // Pairs with the code showing, or recognizes a paired device's token. Returns the device and the welcome.
-    private Device? Admit(string json, out string? reply)
+    // Pairs with the code showing, recognizes a paired device's token, or admits the local game link.
+    private Device? Admit(string json, bool isGame, out string? reply)
     {
         reply = null;
         try
@@ -199,6 +228,12 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             string? Text(string name) => root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            if (isGame)
+            {
+                if (!store.GameEnabled || Text("type") != "game-hello") return null;
+                reply = """{"type":"game-welcome"}""";
+                return new Device(GameDeviceId, Text("name") is { Length: > 0 } name ? name : "Chartroom at Sea", "", DateTime.UtcNow, DateTime.UtcNow);
+            }
             switch (Text("type"))
             {
                 case "pair" when store.TryPair(Text("code") ?? "", Text("name") ?? "", DateTime.UtcNow, Text("previous")) is { } paired:
@@ -217,10 +252,10 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
         }
     }
 
-    private async Task RunSessionAsync(WebSocket socket, Device device, string welcome)
+    private async Task RunSessionAsync(WebSocket socket, Device device, string welcome, bool isGame)
     {
         using var closing = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
-        var session = new Session(closing);
+        var session = new Session(closing, isGame);
         // A device that connects again replaces its older connection.
         sessions.AddOrUpdate(device.Id, session, (_, older) => { older.Close(); return session; });
         session.Outgoing.Writer.TryWrite(welcome);
@@ -243,7 +278,10 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
                 catch (Exception error) when (error is IOException or OperationCanceledException or WebSocketException) { }
             }
             if (sessions.TryRemove(new KeyValuePair<string, Session>(device.Id, session))) events.Left(device.Id);
-            try { store.Touch(device.Id, DateTime.UtcNow); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            if (!isGame)
+            {
+                try { store.Touch(device.Id, DateTime.UtcNow); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
         }
     }
 
@@ -275,9 +313,10 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
         }
     }
 
-    private sealed class Session(CancellationTokenSource closing)
+    private sealed class Session(CancellationTokenSource closing, bool isGame)
     {
         public CancellationTokenSource Closing { get; } = closing;
+        public bool IsGame { get; } = isGame;
         public Channel<string> Outgoing { get; } = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
 
         // Another thread may close a session just as it ends and its token goes away.

@@ -113,6 +113,13 @@ public enum LanAddress {
             || (parts[0] == 192 && parts[1] == 168) || (parts[0] == 169 && parts[1] == 254)
     }
 
+    public static func isLoopback(_ address: String) -> Bool {
+        var text = address
+        if text.lowercased().hasPrefix("::ffff:") { text = String(text.dropFirst(7)) }
+        let parts = text.split(separator: ".").compactMap { UInt8($0) }
+        return parts.count == 4 && text.split(separator: ".").count == 4 && parts[0] == 127
+    }
+
     /// Whether a Host header names this server by address rather than by a name a site could point here.
     public static func isAddressHost(_ host: String) -> Bool {
         guard let name = host.split(separator: ":", maxSplits: 1).first else { return false }

@@ -14,7 +14,7 @@ export const ITEM_LISTS = Object.freeze(["features", "savedRoutes", "track", "me
 // Lists without ids that only grow, so they merge by adding what's missing.
 export const SET_LISTS = Object.freeze({ visits: visitKey, dismissedNotes: (id) => id, dismissedFixes: (key) => key });
 // Values that sync whole. The active route is one because its order is its meaning.
-export const CHART_FIELDS = Object.freeze(["name", "seed", "folderId", "circumnavigation", "speedKn", "measureSpeedKn", "clockPercent", "drPercent", "route", "recording", "equipment", "compareStartId", "scramble"]);
+export const CHART_FIELDS = Object.freeze(["name", "seed", "folderId", "gameRef", "circumnavigation", "speedKn", "measureSpeedKn", "clockPercent", "drPercent", "route", "recording", "equipment", "compareStartId", "scramble"]);
 // Never sent: each device keeps its own view and layers, and whoever saves sets the times. gameMiles is
 // always true once a chart has loaded.
 export const LOCAL_CHART_KEYS = Object.freeze(["id", "createdAt", "updatedAt", "view", "layers", "gameMiles", "climateDay"]);
@@ -34,7 +34,7 @@ const same = (a, b) => stableJson(a) === stableJson(b);
 const text = (value) => JSON.stringify(value ?? null);
 const parse = (value) => value === undefined ? null : JSON.parse(value);
 
-function chartShadow(chart) {
+export function createChartShadow(chart) {
   return {
     items: Object.fromEntries(ITEM_LISTS.map((list) => [list, new Map(chart[list].map((item) => [item.id, text(item)]))])),
     sets: Object.fromEntries(Object.entries(SET_LISTS).map(([list, key]) => [list, new Set(chart[list].map(key))])),
@@ -44,11 +44,36 @@ function chartShadow(chart) {
 
 export function createShadow(workspace) {
   return {
-    charts: new Map(workspace.charts.map((chart) => [chart.id, chartShadow(chart)])),
+    charts: new Map(workspace.charts.map((chart) => [chart.id, createChartShadow(chart)])),
     order: text(workspace.charts.map((chart) => chart.id)),
     folders: text(workspace.folders),
     recorderKeys: text(workspace.settings.recorderKeys)
   };
+}
+
+// Whether two charts differ in any synced content (ignoring local view/layers/timestamps and desktop-only folderId).
+export function chartsDiffer(a, b) {
+  if (!a || !b) return true;
+  for (const list of ITEM_LISTS) {
+    const left = a[list] ?? [];
+    const right = b[list] ?? [];
+    if (left.length !== right.length) return true;
+    const byId = new Map(left.map((item) => [item.id, item]));
+    for (const item of right) {
+      if (!byId.has(item.id) || !same(byId.get(item.id), item)) return true;
+    }
+  }
+  for (const [list, key] of Object.entries(SET_LISTS)) {
+    const left = new Set((a[list] ?? []).map(key));
+    const right = new Set((b[list] ?? []).map(key));
+    if (left.size !== right.size) return true;
+    for (const entry of right) if (!left.has(entry)) return true;
+  }
+  for (const key of CHART_FIELDS) {
+    if (key === "folderId" || key === "gameRef") continue;
+    if (!same(a[key], b[key])) return true;
+  }
+  return false;
 }
 
 // The changes since the shadow, as operations, and the shadow brought up to date with them.
@@ -61,7 +86,7 @@ export function diffWorkspace(shadow, workspace) {
     if (known) diffChart(known, chart, ops);
     else {
       ops.push({ op: "chart-add", chart: JSON.parse(text(chart)) });
-      shadow.charts.set(chart.id, chartShadow(chart));
+      shadow.charts.set(chart.id, createChartShadow(chart));
     }
   }
   for (const chartId of [...shadow.charts.keys()]) {
@@ -79,7 +104,7 @@ export function diffWorkspace(shadow, workspace) {
   return ops;
 }
 
-function diffChart(known, chart, ops) {
+export function diffChart(known, chart, ops) {
   const chartId = chart.id;
   for (const list of ITEM_LISTS) {
     const before = known.items[list];

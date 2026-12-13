@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.4
+
+#### New
+- Live sync with [Chartroom at Sea](https://github.com/Skeptic043/Chartroom-at-Sea) via `File` > `Game link`
+- `Automatically swap charts to follow Chartroom at Sea` and `Automatically swap mobile devices to follow desktop` settings to keep active charts synced across devices
+- Charts created in game with Chartroom at Sea lock when the game is closed, staying read-only until Sailwind is reopened
+- Stylus pressure sensitivity for `Draw` on supported tablets and pen displays
+- Added a slider alongside the number input for `Thickness` in the `Draw` tool
+
+#### Changed
+- `Draw` brush thickness now always matches the current zoom level instead of staying anchored to the first stroke's zoom
+- On phones, tapping `Done` or starting a stroke now collapses the `Draw` sheet while keeping `Draw` selected
+
 ## 0.15.3
 
 #### New

@@ -132,6 +132,7 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
             if let follower { post(["type": "track-following", "name": follower.url.lastPathComponent, "chartId": followedChartId, "resumed": true]) }
             // After a reload the page learns of every connected device again, and so sends each the charts.
             for deviceId in lan?.connected ?? [] { post(["type": "device-joined", "deviceId": deviceId]) }
+            if lan?.gameConnected == true { post(["type": "game-joined"]) }
             smoke?.pageIsReady()
         case .save(let workspace):
             currentWorkspace = workspace
@@ -173,7 +174,7 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
             lan?.send(deviceId: deviceId, json: message)
         case .syncBroadcast(let ops):
             lan?.broadcast(json: #"{"type":"ops","ops":\#(ops)}"#)
-        case .devicesOpen, .devicesEnable, .devicesPair, .devicesPairStop, .devicesRename, .devicesRemove:
+        case .devicesOpen, .devicesEnable, .devicesGameEnable, .devicesPair, .devicesPairStop, .devicesRename, .devicesRemove:
             if let parsed { handleDevices(parsed) }
         case nil:
             break
@@ -352,18 +353,29 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
     // reading them, and runs following for a device as it does for the page. As desktop/MainForm.Lan.cs.
     private func startDevices() {
         devices.load()
-        if devices.isEnabled { startLan() }
+        syncLanServer()
     }
 
-    private func startLan() {
+    private func syncLanServer() {
+        if !devices.isEnabled && !devices.isGameEnabled {
+            stopLan()
+            return
+        }
+        let wantLoopback = !devices.isEnabled
+        if let lan, lan.loopbackOnly == wantLoopback { return }
+        stopLan()
+        startLan(loopbackOnly: wantLoopback)
+    }
+
+    private func startLan(loopbackOnly: Bool = false) {
         lanError = nil
-        let server = LanServer(store: devices, resources: pageFiles, events: self)
+        let server = LanServer(store: devices, resources: pageFiles, events: self, loopbackOnly: loopbackOnly)
         do {
             try server.start()
             lan = server
         } catch {
             log.write("Mobile device link could not start: \(error.localizedDescription)")
-            lanError = "Another program is using port \(LanServer.defaultPort), so devices can't connect. Close that program, then turn Allow mobile devices on this network off and on again."
+            lanError = "Another program is using port \(LanServer.defaultPort), so devices and Chartroom at Sea can't connect. Close that program, then turn the setting off and on again."
         }
     }
 
@@ -377,8 +389,12 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
         switch message {
         case .devicesEnable(let enabled):
             try? devices.setEnabled(enabled)
-            if enabled && lan == nil { startLan() }
-            if !enabled { stopLan() }
+            if !enabled { pairingShown = nil }
+            syncLanServer()
+        case .devicesGameEnable(let enabled):
+            try? devices.setGameEnabled(enabled)
+            if !enabled { lan?.disconnect(deviceId: LanServer.gameDeviceId) }
+            syncLanServer()
         case .devicesPair(let wanted):
             guard let lan else { break }
             let addresses = Self.localAddresses()
@@ -408,6 +424,9 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
         var state: [String: Any] = [
             "type": "devices-state",
             "enabled": devices.isEnabled,
+            "gameEnabled": devices.isGameEnabled,
+            "gameConnected": lan?.gameConnected ?? false,
+            "loopbackOnly": lan?.loopbackOnly ?? false,
             "running": lan != nil,
             "port": Int(LanServer.defaultPort),
             "addresses": Self.localAddresses(),
@@ -460,6 +479,15 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
     private func handleDeviceMessage(deviceId: String, json: String) {
         guard let data = json.data(using: .utf8), let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let type = root["type"] as? String else { return }
+        if deviceId == LanServer.gameDeviceId {
+            switch type {
+            case "game-hello", "game-chart", "game-ops", "game-active-chart", "game-save-unloaded", "game-chart-removed", "game-ack":
+                postJSON(#"{"type":"game-message","message":\#(json)}"#)
+            default:
+                break
+            }
+            return
+        }
         switch type {
         case "ops", "missing-answer":
             postJSON(#"{"type":"device-message","deviceId":\#(Self.jsonString(deviceId)),"message":\#(json)}"#)
@@ -488,6 +516,11 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
     nonisolated func joined(deviceId: String, name: String) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            if deviceId == LanServer.gameDeviceId {
+                self.post(["type": "game-joined"])
+                self.postDevicesState()
+                return
+            }
             self.post(["type": "device-joined", "deviceId": deviceId])
             if let follower = self.follower {
                 self.lan?.send(deviceId: deviceId, json: Self.json(["type": "track-following", "name": follower.url.lastPathComponent, "chartId": self.followedChartId, "resumed": true]))
@@ -498,6 +531,11 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
 
     nonisolated func left(deviceId: String) {
         DispatchQueue.main.async { [weak self] in
+            if deviceId == LanServer.gameDeviceId {
+                self?.post(["type": "game-left"])
+                self?.postDevicesState()
+                return
+            }
             self?.deviceLogs[deviceId] = nil
             self?.post(["type": "device-left", "deviceId": deviceId])
             self?.postDevicesState()
@@ -549,6 +587,8 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
                 "searchPoints": applied.searchPoints,
                 "clearReachedAreas": applied.clearReachedAreas,
                 "shareViewSettings": applied.shareViewSettings,
+            "followGameChart": applied.followGameChart,
+            "followDesktopChart": applied.followDesktopChart,
                 "interfaceSize": applied.interfaceSize,
                 "theme": applied.theme,
                 "appearance": applied.appearance,

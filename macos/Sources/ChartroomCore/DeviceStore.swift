@@ -22,11 +22,13 @@ public final class DeviceStore {
     private struct Saved: Codable {
         var enabled: Bool
         var devices: [Device]
+        var gameEnabled: Bool?
     }
 
     private let lock = NSLock()
     private let url: URL
     private var enabled = false
+    private var gameEnabled = false
     private var devices: [Device] = []
     private var pairing: (code: String, expires: Date, attempts: Int)?
 
@@ -35,6 +37,7 @@ public final class DeviceStore {
     }
 
     public var isEnabled: Bool { locked { enabled } }
+    public var isGameEnabled: Bool { locked { gameEnabled } }
     public var allDevices: [Device] { locked { devices } }
     /// Whether a pairing code is still waiting to be used.
     public var isPairing: Bool { locked { pairing != nil } }
@@ -46,9 +49,11 @@ public final class DeviceStore {
             decoder.dateDecodingStrategy = .iso8601
             if let data = try? Data(contentsOf: url), let saved = try? decoder.decode(Saved.self, from: data) {
                 enabled = saved.enabled
+                gameEnabled = saved.gameEnabled ?? false
                 devices = saved.devices.filter { !$0.id.isEmpty && $0.tokenHash.count == 64 }
             } else {
                 enabled = false
+                gameEnabled = false
                 devices = []
             }
         }
@@ -58,6 +63,13 @@ public final class DeviceStore {
         try locked {
             enabled = value
             if !value { pairing = nil }
+            try save()
+        }
+    }
+
+    public func setGameEnabled(_ value: Bool) throws {
+        try locked {
+            gameEnabled = value
             try save()
         }
     }
@@ -145,7 +157,7 @@ public final class DeviceStore {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(Saved(enabled: enabled, devices: devices)).write(to: url, options: .atomic)
+        try encoder.encode(Saved(enabled: enabled, devices: devices, gameEnabled: gameEnabled)).write(to: url, options: .atomic)
     }
 
     private func locked<T>(_ body: () throws -> T) rethrows -> T {

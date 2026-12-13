@@ -218,4 +218,65 @@ public sealed class LanServerTests : IDisposable
     [InlineData("fe80::1", false)]
     public void OnlyTheLocalNetworkMayConnect(string address, bool allowed) =>
         Assert.Equal(allowed, LanServer.IsLocalNetwork(IPAddress.Parse(address)));
+
+    [Fact]
+    public async Task LoopbackGameLinkConnectsWithoutLanOrPairingCode_AndRejectsBrowserOrigin()
+    {
+        string gameFolder = Path.Combine(Path.GetTempPath(), "chartroom-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var gameStore = new DeviceStore(gameFolder);
+            gameStore.Load();
+            gameStore.SetGameEnabled(true);
+            Assert.False(gameStore.Enabled);
+            Assert.True(gameStore.GameEnabled);
+
+            var reloaded = new DeviceStore(gameFolder);
+            reloaded.Load();
+            Assert.False(reloaded.Enabled);
+            Assert.True(reloaded.GameEnabled);
+
+            var gameEvents = new Events();
+            using var loopbackServer = new LanServer(gameStore, gameEvents, port: 0, loopbackOnly: true);
+            loopbackServer.Start();
+
+            // HTTP page serving is disabled in loopback-only mode.
+            using var http = new HttpClient();
+            var page = await http.GetAsync($"http://127.0.0.1:{loopbackServer.Port}/");
+            Assert.Equal(HttpStatusCode.Forbidden, page.StatusCode);
+
+            // A browser page sending an Origin header is rejected on /game.
+            using (var badSocket = new ClientWebSocket())
+            {
+                badSocket.Options.SetRequestHeader("Origin", $"http://127.0.0.1:{loopbackServer.Port}");
+                await Assert.ThrowsAsync<WebSocketException>(() => badSocket.ConnectAsync(new Uri($"ws://127.0.0.1:{loopbackServer.Port}/game"), CancellationToken.None));
+            }
+
+            // Native Chartroom at Sea connects without an Origin header or pairing code.
+            using (var socket = new ClientWebSocket())
+            {
+                await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{loopbackServer.Port}/game"), CancellationToken.None);
+                await SendAsync(socket, new { type = "game-hello", name = "Chartroom at Sea" });
+                var welcome = await ReceiveAsync(socket);
+                Assert.Equal("game-welcome", welcome.GetProperty("type").GetString());
+                Assert.Equal("joined Chartroom at Sea", gameEvents.Next());
+                Assert.True(loopbackServer.GameConnected);
+                Assert.Empty(loopbackServer.Connected);
+
+                // Device broadcasts do not go to the game peer; direct Send("game", ...) does.
+                loopbackServer.Broadcast("""{"type":"ops","ops":[]}""");
+                loopbackServer.Send(LanServer.GameDeviceId, """{"type":"game-ack","batch":1}""");
+                var ack = await ReceiveAsync(socket);
+                Assert.Equal("game-ack", ack.GetProperty("type").GetString());
+
+                await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+                Assert.Equal("left", gameEvents.Next());
+                Assert.False(loopbackServer.GameConnected);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(gameFolder)) Directory.Delete(gameFolder, recursive: true);
+        }
+    }
 }

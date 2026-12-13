@@ -66,13 +66,19 @@ function createListeners() {
 // The host answers "ready" with the latest charts on every page load, including a reload.
 async function connectDesktop({ post, listen }) {
   const events = createListeners();
+  // Buffer host messages sent right after "init" (such as ReplayDevices's game-joined / device-joined)
+  // until app.mjs finishes wiring its listeners and calls host.start().
+  let buffering = true;
+  const buffered = [];
   const init = await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(fatal("Sailwind Chartroom's app window did not answer, so nothing can be saved. Quit and open Chartroom again.")), HANDSHAKE_TIMEOUT_MS);
     let started = false;
     listen((message) => {
       if (typeof message?.type !== "string") return;
-      if (started) events.emit(message.type, message);
-      else if (message.type === "init") {
+      if (started) {
+        if (buffering) buffered.push(message);
+        else events.emit(message.type, message);
+      } else if (message.type === "init") {
         started = true;
         clearTimeout(timeout);
         resolve(message);
@@ -95,6 +101,11 @@ async function connectDesktop({ post, listen }) {
     // Hosts that open a native file picker defaulted to the Scrambled Seas folder for chart/map imports.
     importFilePicker: init.importFilePicker === true,
     on: events.on,
+    start() {
+      if (!buffering) return;
+      buffering = false;
+      for (const message of buffered.splice(0)) events.emit(message.type, message);
+    },
     // The host shows the Settings window and answers OK or Apply with "settings-changed".
     openSettings: (settings, defaults) => post({ type: "open-settings", settings, defaults }),
     setZoom: (factor) => post({ type: "set-zoom", factor }),
@@ -137,6 +148,7 @@ async function connectDesktop({ post, listen }) {
     // again whenever a device connects or leaves.
     devicesOpen: () => post({ type: "devices-open" }),
     devicesEnable: (enabled) => post({ type: "devices-enable", enabled }),
+    devicesGameEnable: (enabled) => post({ type: "devices-game-enable", enabled }),
     devicesPair: (address = "") => post({ type: "devices-pair", address }),
     devicesPairStop: () => post({ type: "devices-pair-stop" }),
     devicesRename: (id, name) => post({ type: "devices-rename", id, name }),

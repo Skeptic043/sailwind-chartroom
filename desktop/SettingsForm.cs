@@ -22,6 +22,8 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox seasonCalendar = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly CheckBox checkUpdates = new() { Text = "Check for updates when Chartroom starts", AutoSize = true };
     private readonly CheckBox shareViewSettings = new() { Text = "Share View settings across charts", AutoSize = true };
+    private readonly CheckBox followGameChart = new() { Text = "Automatically swap charts to follow Chartroom at Sea", AutoSize = true };
+    private readonly CheckBox followDesktopChart = new() { Text = "Automatically swap mobile devices to follow desktop", AutoSize = true };
     private readonly CheckBox clearReachedAreas = new() { Text = "Clear search areas and rough areas for places you reach", AutoSize = true };
     private readonly CheckBox limitNavigatorFixes = new() { Text = "Only show this many navigator fixes per tool:", AutoSize = true };
     private readonly NumericUpDown navigatorFixLimit = new() { Minimum = 1, Maximum = 50, Width = 58, BorderStyle = BorderStyle.FixedSingle };
@@ -89,6 +91,12 @@ internal sealed class SettingsForm : Form
         shareViewSettings.Checked = current.ShareViewSettings;
         display.Controls.Add(shareViewSettings);
         display.SetColumnSpan(shareViewSettings, 2);
+        followGameChart.Checked = current.FollowGameChart;
+        display.Controls.Add(followGameChart);
+        display.SetColumnSpan(followGameChart, 2);
+        followDesktopChart.Checked = current.FollowDesktopChart;
+        display.Controls.Add(followDesktopChart);
+        display.SetColumnSpan(followDesktopChart, 2);
 
         checkUpdates.Checked = current.CheckForUpdates;
         var updates = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 6) };
@@ -191,6 +199,8 @@ internal sealed class SettingsForm : Form
             NavigatorFixLimitEnabled = limitNavigatorFixes.Checked,
             NavigatorFixLimit = (int)navigatorFixLimit.Value,
             ShareViewSettings = shareViewSettings.Checked,
+            FollowGameChart = followGameChart.Checked,
+            FollowDesktopChart = followDesktopChart.Checked,
             IconSize = Pick(iconSize, current.IconSizes, current.IconSize),
             SeasonCalendar = Pick(seasonCalendar, current.SeasonCalendars, current.SeasonCalendar)
         });

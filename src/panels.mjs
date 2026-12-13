@@ -5,7 +5,7 @@ import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islan
 import { assignedBoats } from "./boats.mjs";
 import { formatBearing, formatDegreesMinutes, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
 import { elements } from "./dom.mjs";
-import { activeChart, isSelected, live, selectItem, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
+import { activeChart, isReadOnly, isSelected, live, liveGame, selectItem, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
 import { centerOn, drawChart, trackWindColour } from "./render.mjs";
 import { mapPalette } from "./theme.mjs";
 import { SEASON_LABELS, seasonAt } from "./seasons.mjs";
@@ -25,6 +25,7 @@ import { renderCompare } from "./compare.mjs";
 
 export function renderEverything() {
   renderHeader();
+  renderGameSyncBar();
   renderShortcuts();
   renderLayerControls();
   renderRouteSummary();
@@ -38,6 +39,24 @@ export function renderEverything() {
   renderCompare();
   updateUndoButtons();
   drawChart();
+}
+
+// Shows live / read-only status for charts linked to Chartroom at Sea.
+function renderGameSyncBar() {
+  const chart = activeChart();
+  const bar = elements["game-sync-bar"];
+  if (!bar) return;
+  const linked = Boolean(chart?.gameRef);
+  const readOnly = isReadOnly(chart);
+  document.body.classList.toggle("chart-readonly", readOnly);
+  bar.hidden = !linked;
+  if (!linked) return;
+  const isLive = liveGame.chartIds.has(chart.id);
+  bar.classList.toggle("live", isLive);
+  elements["game-sync-text"].textContent = isLive
+    ? "Live with Chartroom at Sea. Changes sync both ways while Sailwind is running."
+    : "Read-only while Sailwind is closed. Open Sailwind to edit this parchment live, or make an editable copy.";
+  elements["game-sync-copy"].hidden = isLive;
 }
 
 // Tool buttons and the help list show whatever keys Settings assigns.

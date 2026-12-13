@@ -5,7 +5,7 @@
 import { createShadow, diffWorkspace, receiveOps, resolveConflict } from "./sync.mjs";
 import { devicePrefs, withDevicePrefs } from "./host.mjs";
 import { elements, showToast } from "./dom.mjs";
-import { historyCopies, host, onPersist, persist, resetHistory, settleAfterOutsideChange, workspace } from "./state.mjs";
+import { historyCopies, host, liveGame, onPersist, persist, resetHistory, settleAfterOutsideChange, workspace } from "./state.mjs";
 
 const QUEUE_KEY = "sailwind-chartroom:device-unsent";
 const LISTS = { features: "location", savedRoutes: "saved route", track: "track position", measures: "measurement", winds: "wind", searches: "search area", segments: "line", drPositions: "dead reckoning position", notes: "note", artwork: "image", imageAssets: "image file", strokes: "drawing", comparisons: "compared voyage", navigatorFixes: "navigator fix" };
@@ -43,6 +43,25 @@ export function initRemote({ renderAll: render }) {
     const opened = workspace.activeChartId;
     queue(receiveOps(shadow, workspace, ops, { targets: historyCopies }));
     settleAfterOutsideChange(opened);
+    persist();
+    renderAll();
+  });
+  host.on("game-live", ({ chartIds }) => {
+    const prev = new Set(liveGame.chartIds);
+    liveGame.chartIds.clear();
+    if (Array.isArray(chartIds)) for (const id of chartIds) liveGame.chartIds.add(id);
+    liveGame.connected = liveGame.chartIds.size > 0;
+    // Resend any queued offline batches that were waiting for a game chart to become live again.
+    if (host.connected && unsent.length && [...liveGame.chartIds].some((id) => !prev.has(id))) {
+      for (const batch of unsent) host.send({ type: "ops", ...batch });
+    }
+    renderAll();
+  });
+  host.on("desktop-active-chart", ({ chartId }) => {
+    if (typeof chartId !== "string" || workspace.activeChartId === chartId) return;
+    if (!workspace.charts.some((entry) => entry.id === chartId)) return;
+    workspace.activeChartId = chartId;
+    resetHistory();
     persist();
     renderAll();
   });

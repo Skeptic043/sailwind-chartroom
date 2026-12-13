@@ -23,6 +23,8 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
     internal IReadOnlyList<SettingChoice> SeasonCalendars { get; init; } = [];
     internal bool Dark { get; init; } = true;
     internal bool ShareViewSettings { get; init; }
+    internal bool FollowGameChart { get; init; } = true;
+    internal bool FollowDesktopChart { get; init; } = true;
 
     /// <summary>Whether a port reached with Voyage Recorder clears its search areas and rough areas.</summary>
     internal static readonly int[] CompassPoints = [8, 16, 32];
@@ -61,6 +63,8 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
             SeasonCalendars = Choices(value, "seasonCalendars"),
             Dark = !value.TryGetProperty("dark", out var dark) || dark.ValueKind != JsonValueKind.False,
             ShareViewSettings = value.TryGetProperty("shareViewSettings", out var shareView) && shareView.ValueKind == JsonValueKind.True,
+            FollowGameChart = !value.TryGetProperty("followGameChart", out var followGame) || followGame.ValueKind != JsonValueKind.False,
+            FollowDesktopChart = !value.TryGetProperty("followDesktopChart", out var followDesktop) || followDesktop.ValueKind != JsonValueKind.False,
             SearchPoints = value.TryGetProperty("searchPoints", out var points) && points.ValueKind == JsonValueKind.Number
                 && points.TryGetInt32(out int count) && CompassPoints.Contains(count) ? count : 16,
             ClearReachedAreas = !value.TryGetProperty("clearReachedAreas", out var clear) || clear.ValueKind != JsonValueKind.False,

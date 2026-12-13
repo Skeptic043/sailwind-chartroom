@@ -6,7 +6,7 @@ import { clamp } from "./format.mjs";
 import { ISLAND_CATALOG, ISLAND_GROUPS, islandGroup, searchIsland, visibleIsland } from "./islands.mjs";
 import { BOAT_CATALOG, assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
 import { elements, showToast } from "./dom.mjs";
-import { activeChart, commit, host, persist, pushUndo, resetHistory, selectedItem, selection, workspace } from "./state.mjs";
+import { activeChart, commit, host, isReadOnly, persist, pushUndo, resetHistory, selectedItem, selection, workspace } from "./state.mjs";
 import { placeIsland } from "./interaction.mjs";
 import { renderEverything } from "./panels.mjs";
 
@@ -38,6 +38,10 @@ export function saveChartDialog(event) {
     workspace.activeChartId = chart.id;
     resetHistory();
   } else {
+    if (isReadOnly(activeChart())) {
+      elements["chart-dialog"].close();
+      return;
+    }
     pushUndo();
     activeChart().name = name;
     activeChart().seed = seed;

@@ -41,9 +41,9 @@ export function initSettings() {
 }
 
 function openSettings() {
-  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar } = workspace.settings;
+  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar } = workspace.settings;
   const tools = CHART_TOOLS.map(({ mode, label }) => ({ mode, label, key: shortcuts[mode] }));
-  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
+  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
     CHART_TOOLS.map(({ mode, label, key }) => ({ mode, label, key })));
 }
 
@@ -53,7 +53,7 @@ function appearanceChoices() {
   return systemLabel ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: systemLabel } : choice) : APPEARANCES;
 }
 
-function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, seasonCalendar }) {
+function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar }) {
   try {
     workspace.settings.shortcuts = validateShortcuts(shortcuts);
   } catch (error) {
@@ -71,6 +71,8 @@ function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedA
   if (Object.hasOwn(ICON_SIZES, iconSize)) workspace.settings.iconSize = iconSize;
   if (SEASON_CALENDAR_IDS.includes(seasonCalendar)) workspace.settings.seasonCalendar = seasonCalendar;
   if (typeof shareViewSettings === "boolean") setShareViewSettings(workspace, shareViewSettings);
+  if (typeof followGameChart === "boolean") workspace.settings.followGameChart = followGameChart;
+  if (typeof followDesktopChart === "boolean") workspace.settings.followDesktopChart = followDesktopChart;
   persist();
   applyAppearance();
   renderEverything();

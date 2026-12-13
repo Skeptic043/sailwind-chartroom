@@ -7,7 +7,7 @@ import { assignedIsland, islandById, searchIsland } from "./islands.mjs";
 import { assignedBoats, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatDirection, formatNm } from "./format.mjs";
 import { canvas, context, elements, showToast } from "./dom.mjs";
-import { activeChart, commit, host, input, workspace, isSelected, persist, pushUndo, refreshSelection, replaceSelectionState, revealLayer, selectItem, selectedItem, selectedKeys, selectedRefs, selection, selectionKey, setPrimarySelection, viewLayers } from "./state.mjs";
+import { activeChart, commit, host, input, isReadOnly, workspace, isSelected, persist, pushUndo, refreshSelection, replaceSelectionState, revealLayer, selectItem, selectedItem, selectedKeys, selectedRefs, selection, selectionKey, setPrimarySelection, viewLayers } from "./state.mjs";
 import { boatRowAt, canvasSize, coordinatePrecision, eventPoint, screenToWorld, worldToScreen } from "./viewport.mjs";
 import { boatColours, drawAreaCircle, drawChart, drawIslandSilhouette, drawLine, drawMeasureLine, drawSearchWedge, drawWindIndicator, labelPill, magnetRing, scheduleDraw } from "./render.mjs";
 import { findHit, resetHitCycle, nearestTrackPoint, onSelectedAreaEdge, selectedLineEnd, snapAlongRay, snapPoint } from "./hits.mjs";
@@ -349,7 +349,7 @@ export function startPointer(event) {
   if (forcePan) return startPan(event, screen);
   if (pickExportPoint(screen)) return;
   if (mode === "draw" || mode === "art") {
-    pointerState = beginArt(screen, event.pointerId);
+    pointerState = beginArt(screen, event.pointerId, event);
     if (pointerState) scheduleDraw();
     return;
   }
@@ -477,7 +477,7 @@ function startPan(event, screen) {
 export function movePointer(event) {
   const screen = eventPoint(event);
   hoverWorld = screenToWorld(screen.x, screen.y);
-  if (pointerState?.type === "draw" && pointerState.pointerId === event.pointerId) return extendStroke(pointerState, screen);
+  if (pointerState?.type === "draw" && pointerState.pointerId === event.pointerId) return extendStroke(pointerState, screen, false, event);
   hoverTarget = ["draw","art","select"].includes(mode) ? hoverWorld : snapPoint(screen, placesFreely(event));
   updateEdgePan(screen, placesFreely(event));
   const precision = coordinatePrecision();
@@ -539,6 +539,7 @@ export function movePointer(event) {
     pointerState.moved ||= Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) >= DRAG_THRESHOLD_PX;
     scheduleDraw();
   } else if (pointerState.type === "resize-area") {
+    if (isReadOnly(activeChart())) return;
     if (!pointerState.moved && Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) < DRAG_THRESHOLD_PX) return;
     if (!pointerState.moved) pushUndo();
     const item = selectedItem();
@@ -547,6 +548,7 @@ export function movePointer(event) {
     renderInspector();
     scheduleDraw();
   } else if (pointerState.type === "move-items") {
+    if (isReadOnly(activeChart())) return;
     if (!pointerState.moved && Math.hypot(screen.x - pointerState.start.x, screen.y - pointerState.start.y) < DRAG_THRESHOLD_PX) return;
     if (!pointerState.moved) {
       pushUndo();
@@ -579,7 +581,7 @@ export function endPointer(event) {
   if (pointerState.type === "draw") {
     const draft = pointerState;
     pointerState = null;
-    extendStroke(draft, eventPoint(event), true);
+    extendStroke(draft, eventPoint(event), true, event);
     return;
   }
   if (pointerState.type === "measure") {

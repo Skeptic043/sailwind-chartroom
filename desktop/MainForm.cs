@@ -77,6 +77,8 @@ internal sealed partial class MainForm : Form
                 navigatorFixLimitEnabled = applied.NavigatorFixLimitEnabled,
                 navigatorFixLimit = applied.NavigatorFixLimit,
                 shareViewSettings = applied.ShareViewSettings,
+                followGameChart = applied.FollowGameChart,
+                followDesktopChart = applied.FollowDesktopChart,
                 interfaceSize = applied.InterfaceSize,
                 theme = applied.Theme,
                 appearance = applied.Appearance,
@@ -230,7 +232,7 @@ internal sealed partial class MainForm : Form
             case HostMessage.CopyText copy:
                 Clipboard.SetText(copy.Contents);
                 break;
-            case HostMessage.DevicesOpen or HostMessage.DevicesEnable or HostMessage.DevicesPair or HostMessage.DevicesPairStop
+            case HostMessage.DevicesOpen or HostMessage.DevicesEnable or HostMessage.DevicesGameEnable or HostMessage.DevicesPair or HostMessage.DevicesPairStop
                 or HostMessage.DevicesRename or HostMessage.DevicesRemove or HostMessage.SyncSend or HostMessage.SyncBroadcast:
                 HandleDevicesMessage(message!);
                 break;

@@ -16,6 +16,8 @@ public protocol LanEvents: AnyObject {
 /// device's token, and anything else closes it. The macOS counterpart of desktop/Lan/LanServer.cs.
 public final class LanServer {
     public static let defaultPort: UInt16 = 47821
+    /// Reserved peer ID for a local Chartroom at Sea connection over loopback.
+    public static let gameDeviceId = "game"
     /// Marks the page as served to a device, so it connects back here instead of to a desktop window.
     public static let deviceMarker = #"<meta name="chartroom-device" content="1">"#
     private static let maxHeaderBytes = 8192
@@ -31,23 +33,26 @@ public final class LanServer {
     private let resources: WebResources
     private weak var events: LanEvents?
     private let requestedPort: UInt16
+    public let loopbackOnly: Bool
     private var listener: NWListener?
     // Touched only on the queue.
     private var sessions: [String: Session] = [:]
     private var unadmitted = 0
 
-    public init(store: DeviceStore, resources: WebResources, events: LanEvents, port: UInt16 = LanServer.defaultPort) {
+    public init(store: DeviceStore, resources: WebResources, events: LanEvents, port: UInt16 = LanServer.defaultPort, loopbackOnly: Bool = false) {
         self.store = store
         self.resources = resources
         self.events = events
         requestedPort = port
+        self.loopbackOnly = loopbackOnly
     }
 
     /// The port it listens on, once started.
     public var port: UInt16 { listener?.port?.rawValue ?? requestedPort }
 
-    /// The devices connected now.
-    public var connected: [String] { queue.sync { Array(sessions.keys) } }
+    /// The devices connected now (excluding the local game peer).
+    public var connected: [String] { queue.sync { sessions.compactMap { $0.value.isGame ? nil : $0.key } } }
+    public var gameConnected: Bool { queue.sync { sessions[Self.gameDeviceId] != nil } }
 
     /// Starts listening, waiting briefly to hear whether it could. Throws when the port is taken.
     public func start() throws {
@@ -55,9 +60,18 @@ public final class LanServer {
         // Turning devices off and on again reuses the port while closed connections linger on it.
         parameters.allowLocalEndpointReuse = true
         if let ip = parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options { ip.version = .v4 }
-        let listener = requestedPort == 0
-            ? try NWListener(using: parameters)
-            : try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: requestedPort)!)
+        let listener: NWListener
+        if loopbackOnly {
+            parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
+                host: .ipv4(.loopback),
+                port: requestedPort == 0 ? .any : NWEndpoint.Port(rawValue: requestedPort)!
+            )
+            listener = try NWListener(using: parameters)
+        } else {
+            listener = requestedPort == 0
+                ? try NWListener(using: parameters)
+                : try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: requestedPort)!)
+        }
         let settled = DispatchSemaphore(value: 0)
         listener.stateUpdateHandler = { state in
             switch state {
@@ -93,7 +107,7 @@ public final class LanServer {
     }
 
     public func broadcast(json: String) {
-        queue.async { for session in self.sessions.values { session.send(text: json) } }
+        queue.async { for session in self.sessions.values where !session.isGame { session.send(text: json) } }
     }
 
     /// Closes a device's connection, as when the player removes it.
@@ -104,7 +118,13 @@ public final class LanServer {
     // MARK: Connections
 
     private func accept(_ connection: NWConnection) {
-        guard case let .hostPort(host, _) = connection.endpoint, LanAddress.isLocalNetwork(Self.text(of: host)) else {
+        guard case let .hostPort(host, _) = connection.endpoint else {
+            connection.cancel()
+            return
+        }
+        let remoteText = Self.text(of: host)
+        let isLoopback = LanAddress.isLoopback(remoteText)
+        guard loopbackOnly ? isLoopback : LanAddress.isLocalNetwork(remoteText) else {
             connection.cancel()
             return
         }
@@ -114,7 +134,8 @@ public final class LanServer {
         readHeaders(connection, buffer: Data()) { [weak self] request in
             timeout.cancel()
             guard let self, let request else { return connection.cancel() }
-            if request.header("Upgrade")?.lowercased() == "websocket" { self.upgrade(connection, request) }
+            if request.header("Upgrade")?.lowercased() == "websocket" { self.upgrade(connection, request, isLoopback: isLoopback) }
+            else if self.loopbackOnly { self.respond(connection, status: "403 Forbidden", type: "text/plain", body: Data()) }
             else { self.serve(connection, request) }
         }
     }
@@ -160,18 +181,28 @@ public final class LanServer {
         connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
     }
 
-    private func upgrade(_ connection: NWConnection, _ request: LanRequest) {
-        // A page from anywhere else could open a socket here, so it must come from the page this server sent,
-        // by its address: a name could be a site's own name pointed at this PC.
-        guard request.method == "GET", let key = request.header("Sec-WebSocket-Key"), let host = request.header("Host"),
-              request.header("Origin") == "http://\(host)", LanAddress.isAddressHost(host), unadmitted < Self.maxUnadmitted else {
+    private func upgrade(_ connection: NWConnection, _ request: LanRequest, isLoopback: Bool) {
+        let isGame = request.path == "/game"
+        guard request.method == "GET", let key = request.header("Sec-WebSocket-Key"), unadmitted < Self.maxUnadmitted else {
             return respond(connection, status: "403 Forbidden", type: "text/plain", body: Data())
+        }
+        if isGame {
+            guard isLoopback, store.isGameEnabled, request.header("Origin") == nil else {
+                return respond(connection, status: "403 Forbidden", type: "text/plain", body: Data())
+            }
+        } else {
+            // A page from anywhere else could open a socket here, so it must come from the page this server sent,
+            // by its address: a name could be a site's own name pointed at this PC.
+            guard !loopbackOnly, store.isEnabled, let host = request.header("Host"),
+                  request.header("Origin") == "http://\(host)", LanAddress.isAddressHost(host) else {
+                return respond(connection, status: "403 Forbidden", type: "text/plain", body: Data())
+            }
         }
         unadmitted += 1
         let accept = LanRequest.webSocketAccept(key: key)
         connection.send(content: Data("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(accept)\r\n\r\n".utf8),
                         completion: .contentProcessed { _ in })
-        let session = Session(connection: connection, queue: queue)
+        let session = Session(connection: connection, queue: queue, isGame: isGame)
         session.limit = Self.maxFirstMessageBytes
         // Counted once, however the wait ends: a first message, the connection closing, or time running out.
         let settle: (Session) -> Bool = { [weak self] session in
@@ -182,15 +213,15 @@ public final class LanServer {
         }
         let timeout = DispatchWorkItem { [weak self, weak session] in
             guard let session, settle(session) else { return }
-            self?.events?.denied()
+            if !isGame { self?.events?.denied() }
             session.close()
         }
         queue.asyncAfter(deadline: .now() + Self.requestTimeout, execute: timeout)
         session.onText = { [weak self, weak session] first in
             guard let self, let session, settle(session) else { return }
             timeout.cancel()
-            guard let entry = self.admit(first) else {
-                self.events?.denied()
+            guard let entry = self.admit(first, isGame: isGame) else {
+                if !isGame { self.events?.denied() }
                 session.send(text: #"{"type":"denied"}"#)
                 session.close()
                 return
@@ -200,15 +231,22 @@ public final class LanServer {
         session.onEnd = { [weak self, weak session] in
             guard let session, settle(session) else { return }
             timeout.cancel()
-            self?.events?.denied()
+            if !isGame { self?.events?.denied() }
         }
         session.read()
     }
 
-    // Pairs with the code showing, or recognizes a paired device's token. Returns the device and the welcome.
-    private func admit(_ json: String) -> (device: Device, welcome: String)? {
+    // Pairs with the code showing, recognizes a paired device's token, or admits the local game link.
+    private func admit(_ json: String, isGame: Bool) -> (device: Device, welcome: String)? {
         guard let data = json.data(using: .utf8), let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
         let text = { (name: String) in root[name] as? String ?? "" }
+        if isGame {
+            guard store.isGameEnabled, text("type") == "game-hello" else { return nil }
+            let name = text("name").isEmpty ? "Chartroom at Sea" : text("name")
+            let now = Date()
+            let device = Device(id: Self.gameDeviceId, name: name, tokenHash: "", pairedAt: now, lastSeen: now)
+            return (device, #"{"type":"game-welcome"}"#)
+        }
         switch text("type") {
         case "pair":
             guard let paired = store.pair(code: text("code"), name: text("name"), previousToken: root["previous"] as? String) else { return nil }
@@ -233,7 +271,7 @@ public final class LanServer {
             guard let self, let session, self.sessions[device.id] === session else { return }
             self.sessions[device.id] = nil
             self.events?.left(deviceId: device.id)
-            self.store.touch(id: device.id)
+            if !session.isGame { self.store.touch(id: device.id) }
         }
         session.keepAlive(every: Self.keepAlive)
     }
@@ -253,15 +291,17 @@ final class Session {
     private var lastHeard = Date()
     private var ended = false
     private var fragmented = false
+    let isGame: Bool
     // Whether the first message has been dealt with (LanServer.upgrade).
     var admitted = false
     var limit = 4096
     var onText: (String) -> Void = { _ in }
     var onEnd: () -> Void = {}
 
-    init(connection: NWConnection, queue: DispatchQueue) {
+    init(connection: NWConnection, queue: DispatchQueue, isGame: Bool = false) {
         self.connection = connection
         self.queue = queue
+        self.isGame = isGame
     }
 
     func read() {

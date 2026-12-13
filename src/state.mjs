@@ -7,8 +7,14 @@ const UNDO_LIMIT = 60;
 export let host = null;
 // Whether Coordinate Viewer is being followed live, which decides the latest position (dead-reckoning.mjs).
 export const live = { following: false };
+// Which Chartroom at Sea charts are currently connected live over loopback (hub.mjs / remote.mjs).
+export const liveGame = { connected: false, chartIds: new Set() };
 // Whether the last pointer on the chart was a finger, which gets larger targets (hits.mjs) and labels above it.
 export const input = { touch: false };
+
+export function isReadOnly(chart = activeChart()) {
+  return Boolean(chart?.gameRef && !liveGame.chartIds.has(chart.id));
+}
 
 export let workspace = null;
 export let selection = null;
@@ -118,14 +124,15 @@ export function resetHistory() {
 export function setViewLayer(key, shown) {
   if (workspace.settings.shareViewSettings && !isChartOnlyLayer(key)) {
     workspace.settings.sharedViewLayers[key] = shown;
-    persist();
-    views.everything();
   } else {
-    commit((chart) => { chart.layers[key] = shown; }, { history: false });
+    activeChart().layers[key] = shown;
   }
+  persist();
+  views.everything();
 }
 
 export function commit(mutator, { history = true, render = true } = {}) {
+  if (isReadOnly(activeChart())) return;
   if (history) pushUndo();
   try {
     mutator(activeChart());
@@ -171,8 +178,8 @@ export function insertOutsideHistory(chart, key, before, items) {
   }
 }
 
-export const undo = () => restoreFrom(undoStack, redoStack);
-export const redo = () => restoreFrom(redoStack, undoStack);
+export const undo = () => { if (!isReadOnly(activeChart())) restoreFrom(undoStack, redoStack); };
+export const redo = () => { if (!isReadOnly(activeChart())) restoreFrom(redoStack, undoStack); };
 
 function restoreFrom(stack, destination) {
   if (!stack.length) return;

@@ -27,6 +27,7 @@ public enum HostMessage: Equatable {
     // Phones and tablets on the player's network: the page's Mobile device link dialog, and sync messages to relay.
     case devicesOpen
     case devicesEnable(Bool)
+    case devicesGameEnable(Bool)
     /// Show a pairing code for the page at this address, or the first one found when empty.
     case devicesPair(address: String)
     case devicesPairStop
@@ -82,6 +83,9 @@ public enum HostMessage: Equatable {
         case "devices-enable":
             guard let enabled = JSONValue.bool(root["enabled"]) else { return nil }
             return .devicesEnable(enabled)
+        case "devices-game-enable":
+            guard let enabled = JSONValue.bool(root["enabled"]) else { return nil }
+            return .devicesGameEnable(enabled)
         case "devices-pair": return .devicesPair(address: root["address"] as? String ?? "")
         case "devices-pair-stop": return .devicesPairStop
         case "devices-rename":

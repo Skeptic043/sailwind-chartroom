@@ -2,8 +2,8 @@
 // the same item changed on both sides asks the player.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createChart, createFeature, createNote, createSearch, createWorkspace, followAnchors, newRecorderNotes, sanitizeChart } from "../src/model.mjs";
-import { CHART_FIELDS, ITEM_LISTS, LOCAL_CHART_KEYS, SET_LISTS, applyOps, createShadow, diffWorkspace, receiveOps, resolveConflict, stableJson } from "../src/sync.mjs";
+import { cloneChartAsStandalone, createChart, createFeature, createNote, createSearch, createWorkspace, followAnchors, newRecorderNotes, sanitizeChart } from "../src/model.mjs";
+import { CHART_FIELDS, ITEM_LISTS, LOCAL_CHART_KEYS, SET_LISTS, applyOps, chartsDiffer, createChartShadow, createShadow, diffChart, diffWorkspace, receiveOps, resolveConflict, stableJson } from "../src/sync.mjs";
 
 // A desktop and a device that start from the same charts, each with its own shadow.
 function pair(setup = () => {}) {
@@ -328,4 +328,40 @@ test("a chart moved to the top level on the PC while the phone filed it settles 
   assert.deepEqual(send, []);
   receive(sides.device, local);
   assert.equal(sides.device.workspace.charts[0].folderId, undefined);
+});
+
+test("Chartroom at Sea gameRef, content diffing, and Make editable copy", () => {
+  const chart = sanitizeChart({
+    id: "game:save-1:42",
+    name: "Sea chart #42",
+    gameRef: { gameId: "save-1", itemId: 42, saveSlot: 0 },
+    features: [createFeature({ lat: 34, lon: 18, name: "Harbor" })]
+  });
+  assert.deepEqual(chart.gameRef, { gameId: "save-1", itemId: 42, saveSlot: 0 });
+
+  // Local view/layers/folder differences do not count as save divergence.
+  const sameContent = structuredClone(chart);
+  sameContent.view = { lat: 12, lon: -4, zoom: 9 };
+  sameContent.folderId = "folder-1";
+  assert.equal(chartsDiffer(chart, sameContent), false);
+
+  // Content differences trigger divergence detection.
+  const diverged = structuredClone(chart);
+  diverged.features.push(createFeature({ lat: 35, lon: 19, name: "Reef" }));
+  assert.equal(chartsDiffer(chart, diverged), true);
+
+  // Single-chart shadow diffs only that chart's changes.
+  const shadow = createChartShadow(chart);
+  const ops = [];
+  chart.notes.push(createNote({ lat: 34.5, lon: 18.2, text: "Shallow" }));
+  diffChart(shadow, chart, ops);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].op, "put");
+  assert.equal(ops[0].list, "notes");
+
+  // Make editable copy drops gameRef and gets a fresh standalone id.
+  const copy = cloneChartAsStandalone(chart);
+  assert.equal(copy.gameRef, null);
+  assert.notEqual(copy.id, chart.id);
+  assert.equal(copy.features.length, 1);
 });
