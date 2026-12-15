@@ -551,7 +551,7 @@ test("About shows the version and the full license notices bundled with the app"
   await page.locator('.app-menu[data-menu="help"] > summary').click();
   await page.locator("#about").click();
   await expect(page.locator("#about-version")).toHaveText("9.9.9");
-  await expect(page.locator("#about-license")).toContainText("MIT License");
+  await expect(page.locator("#about-license")).toContainText("GNU GENERAL PUBLIC LICENSE");
   await expect(page.locator("#about-notices")).toContainText("Sailwind-Map");
 });
 
@@ -769,7 +769,11 @@ test("themes and light or dark mode apply from settings and follow Settings chan
   await page.locator("#open-settings").click();
   const opened = await page.evaluate(() => window.__host.settingsOpened.settings);
   expect(opened).toMatchObject({ theme: "sailwind", appearance: "light", dark: false });
-  expect(opened.themes.map((theme) => theme.id)).toEqual(["chartroom", "sailwind"]);
+  expect(opened.themes.map((theme) => theme.id)).toEqual(["chartroom", "sailwind", "vellum", "admiralty"]);
+  expect(opened.paperTextures.map((entry) => entry.id)).toEqual(["theme", "none", "subtle", "full"]);
+  expect(opened.colorSlots.map((slot) => slot.id)).toEqual(["panel", "paper", "ink", "accent", "route", "track", "wind", "boat"]);
+  expect(opened.themeDefaults["vellum:dark"].panel).toMatch(/^#[0-9a-f]{6}$/);
+  expect(opened.sharpCorners).toBe(false);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "chartroom");
   await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
   expect((await chartroom.saved()).settings).toMatchObject({ theme: "chartroom", appearance: "dark", iconSize: "small" });

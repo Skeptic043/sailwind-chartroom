@@ -383,7 +383,14 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => { if (event.code === "Space") setSpacePressed(false); });
 window.addEventListener("blur", stopEdgePan);
 window.addEventListener("resize", applyLayout);
-new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
+let resizePending = 0;
+new ResizeObserver(() => {
+  if (resizePending) return;
+  resizePending = requestAnimationFrame(() => {
+    resizePending = 0;
+    resizeCanvas();
+  });
+}).observe(canvas.parentElement);
 
 // Host
 host.on("saved", ({ ok, error }) => {

@@ -1,7 +1,7 @@
 // App settings live in the workspace and are saved with the charts. The desktop host shows them in a
 // native Settings window and sends back what the player applies; this module checks and applies them.
-import { APPEARANCE_IDS, CHART_TOOLS, SEARCH_POINT_CHOICES, INTERFACE_SIZES, THEME_IDS, setShareViewSettings, validateShortcuts, ICON_SIZES, ICON_SIZE_CHOICES } from "./model.mjs";
-import { APPEARANCES, THEMES, applyTheme, isDark, onSheetLoaded, onSystemAppearanceChange } from "./theme.mjs";
+import { APPEARANCE_IDS, CHART_TOOLS, SEARCH_POINT_CHOICES, INTERFACE_SIZES, PAPER_TEXTURE_IDS, THEME_IDS, sanitizeCustomColors, setShareViewSettings, validateShortcuts, ICON_SIZES, ICON_SIZE_CHOICES } from "./model.mjs";
+import { APPEARANCES, COLOR_SLOTS, PAPER_TEXTURES, THEMES, applyTheme, isDark, onSheetLoaded, onSystemAppearanceChange, readThemeDefaults } from "./theme.mjs";
 import { drawChart } from "./render.mjs";
 import { elements, showToast } from "./dom.mjs";
 import { host, persist, workspace } from "./state.mjs";
@@ -41,9 +41,9 @@ export function initSettings() {
 }
 
 function openSettings() {
-  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar } = workspace.settings;
+  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar } = workspace.settings;
   const tools = CHART_TOOLS.map(({ mode, label }) => ({ mode, label, key: shortcuts[mode] }));
-  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
+  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), paperTextures: PAPER_TEXTURES, colorSlots: COLOR_SLOTS, themeDefaults: readThemeDefaults(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
     CHART_TOOLS.map(({ mode, label, key }) => ({ mode, label, key })));
 }
 
@@ -53,7 +53,7 @@ function appearanceChoices() {
   return systemLabel ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: systemLabel } : choice) : APPEARANCES;
 }
 
-function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar }) {
+function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar }) {
   try {
     workspace.settings.shortcuts = validateShortcuts(shortcuts);
   } catch (error) {
@@ -68,6 +68,9 @@ function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedA
   if (INTERFACE_SIZES.includes(interfaceSize)) workspace.settings.interfaceSize = interfaceSize;
   if (THEME_IDS.includes(theme)) workspace.settings.theme = theme;
   if (APPEARANCE_IDS.includes(appearance)) workspace.settings.appearance = appearance;
+  if (PAPER_TEXTURE_IDS.includes(paperTexture)) workspace.settings.paperTexture = paperTexture;
+  if (typeof sharpCorners === "boolean") workspace.settings.sharpCorners = sharpCorners;
+  if (customColors !== undefined) workspace.settings.customColors = sanitizeCustomColors(customColors);
   if (Object.hasOwn(ICON_SIZES, iconSize)) workspace.settings.iconSize = iconSize;
   if (SEASON_CALENDAR_IDS.includes(seasonCalendar)) workspace.settings.seasonCalendar = seasonCalendar;
   if (typeof shareViewSettings === "boolean") setShareViewSettings(workspace, shareViewSettings);

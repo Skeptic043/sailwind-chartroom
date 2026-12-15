@@ -8,6 +8,9 @@ internal sealed record ToolShortcut(string Mode, string Label, string Key);
 /// <summary>One choice in a Settings list, such as a theme, as the page names it.</summary>
 internal sealed record SettingChoice(string Id, string Label);
 
+/// <summary>One adjustable colour slot in the Theme tab.</summary>
+internal sealed record ColorSlot(string Id, string Label, string Group);
+
 /// <summary>What the Settings window edits. The page owns and saves these; the window only shows them.</summary>
 internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool CheckForUpdates, int InterfaceSize,
     string Theme = "chartroom", string Appearance = "system")
@@ -15,6 +18,12 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
     /// <summary>The theme and appearance choices the page offers, and whether the page is dark now.</summary>
     internal IReadOnlyList<SettingChoice> Themes { get; init; } = [];
     internal IReadOnlyList<SettingChoice> Appearances { get; init; } = [];
+    internal string PaperTexture { get; init; } = "theme";
+    internal bool SharpCorners { get; init; }
+    internal IReadOnlyList<SettingChoice> PaperTextures { get; init; } = [];
+    internal IReadOnlyList<ColorSlot> ColorSlots { get; init; } = [];
+    internal IReadOnlyDictionary<string, Dictionary<string, string>> ThemeDefaults { get; init; } = new Dictionary<string, Dictionary<string, string>>();
+    internal IReadOnlyDictionary<string, Dictionary<string, string>> CustomColors { get; init; } = new Dictionary<string, Dictionary<string, string>>();
     /// <summary>The default icon size for locations, encounters and notes, and the sizes the page offers.</summary>
     internal string IconSize { get; init; } = "normal";
     internal IReadOnlyList<SettingChoice> IconSizes { get; init; } = [];
@@ -57,6 +66,12 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
         {
             Themes = Choices(value, "themes"),
             Appearances = Choices(value, "appearances"),
+            PaperTexture = Text(value, "paperTexture") ?? "theme",
+            SharpCorners = value.TryGetProperty("sharpCorners", out var sharp) && sharp.ValueKind == JsonValueKind.True,
+            PaperTextures = Choices(value, "paperTextures"),
+            ColorSlots = Slots(value, "colorSlots"),
+            ThemeDefaults = ColorMaps(value, "themeDefaults"),
+            CustomColors = ColorMaps(value, "customColors"),
             IconSize = Text(value, "iconSize") ?? "normal",
             IconSizes = Choices(value, "iconSizes"),
             SeasonCalendar = Text(value, "seasonCalendar") ?? "climate",
@@ -80,6 +95,34 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
             .Select(choice => Text(choice, "id") is { } id && Text(choice, "label") is { } label ? new SettingChoice(id, label) : null)
             .OfType<SettingChoice>()
             .ToList();
+    }
+
+    private static IReadOnlyList<ColorSlot> Slots(JsonElement value, string name)
+    {
+        if (!value.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return [];
+        return list.EnumerateArray()
+            .Select(slot => Text(slot, "id") is { } id && Text(slot, "label") is { } label
+                ? new ColorSlot(id, label, Text(slot, "group") ?? "ui") : null)
+            .OfType<ColorSlot>()
+            .ToList();
+    }
+
+    private static Dictionary<string, Dictionary<string, string>> ColorMaps(JsonElement value, string name)
+    {
+        var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        if (!value.TryGetProperty(name, out var obj) || obj.ValueKind != JsonValueKind.Object) return result;
+        foreach (var entry in obj.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.Object) continue;
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var slot in entry.Value.EnumerateObject())
+            {
+                if (slot.Value.ValueKind == JsonValueKind.String && slot.Value.GetString() is { Length: > 0 } hex)
+                    map[slot.Name] = hex;
+            }
+            if (map.Count > 0) result[entry.Name] = map;
+        }
+        return result;
     }
 
     /// <summary>Null when every key is one letter or number, unique, and not a fixed key; otherwise what to fix.</summary>

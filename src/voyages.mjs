@@ -23,7 +23,7 @@ export const SHARE_OPTIONS = Object.freeze([
   { id: "boat", label: "Boat", default: true },
   { id: "wind", label: "Wind", default: true },
   { id: "hull", label: "Hull damage", default: true },
-  { id: "plugins", label: "Loaded mods", default: true },
+  { id: "plugins", label: "Loaded mods", default: false },
   { id: "notes", label: "Notes", default: false },
   { id: "marks", label: "Recorded locations (marks)", default: false }
 ]);
@@ -57,12 +57,20 @@ export function chosenPoints(chart, from, to, share = defaultShare()) {
 }
 
 // Builds the file for points[from..to] (inclusive) of exportablePoints(chart). gameHash is the hashed game
-// id (see hashGameId), or "" when the recording had none.
-export function buildVoyageFile(chart, { from, to, share = defaultShare(), name = "", note = "", gameHash = "", version = "", world = null, worldDeclared = false }) {
+// id (see hashGameId), or "" when the recording had none. timestamps is "none" (omit real-world utc) or
+// "relative" (shift utc to elapsed seconds from 0, for real-time race boards without exposing wall-clock time).
+export function buildVoyageFile(chart, { from, to, share = defaultShare(), name = "", note = "", gameHash = "", version = "", world = null, worldDeclared = false, timestamps = "none" }) {
   const points = chosenPoints(chart, from, to, share);
   if (points.length < 2) throw new Error("Choose at least two positions to export.");
   const start = points[0].t;
   const end = points.at(-1).t;
+  const inRangeVisits = share.visits ? chart.visits.filter((visit) => visit.t >= start && visit.t <= end) : [];
+  let baseUtc = Infinity;
+  if (timestamps === "relative") {
+    for (const point of points) if (Number.isFinite(point.utc) && point.utc < baseUtc) baseUtc = point.utc;
+    for (const visit of inRangeVisits) if (Number.isFinite(visit.utc) && visit.utc < baseUtc) baseUtc = visit.utc;
+  }
+  const utcOffset = Number.isFinite(baseUtc) ? baseUtc : null;
   const effectiveWorld = world ?? chart.recording?.world ?? { kind: "unknown" };
   const file = {
     format: VOYAGE_FORMAT,
@@ -77,9 +85,14 @@ export function buildVoyageFile(chart, { from, to, share = defaultShare(), name 
     ...(share.plugins && chart.recording?.plugins && { plugins: chart.recording.plugins }),
     // The islands Terra Incognita built for the game, so a chart comparing the voyage can draw them.
     ...(chart.recording?.terraIncognita && { terraIncognita: chart.recording.terraIncognita }),
-    points: points.map((point, index) => exportPoint(point, share, index))
+    points: points.map((point, index) => exportPoint(point, share, index, utcOffset))
   };
-  if (share.visits) file.visits = chart.visits.filter((visit) => visit.t >= start && visit.t <= end).map((visit) => ({ ...visit }));
+  if (share.visits) {
+    file.visits = inRangeVisits.map((visit) => {
+      const { utc, ...rest } = visit;
+      return utcOffset !== null && Number.isFinite(utc) ? { ...rest, utc: round(Math.max(0, utc - utcOffset), 3) } : rest;
+    });
+  }
   if (share.notes) file.notes = chart.notes.filter((entry) => Number.isFinite(entry.t) && entry.t >= start && entry.t <= end)
     .map((entry) => ({ t: entry.t, lat: entry.lat, lon: entry.lon, text: entry.text }));
   return file;
@@ -87,10 +100,10 @@ export function buildVoyageFile(chart, { from, to, share = defaultShare(), name 
 
 // The range's first position always starts its stretch; later session starts keep their break, so a
 // comparison doesn't join one sitting to the next.
-function exportPoint(point, share, index) {
+function exportPoint(point, share, index, utcOffset = null) {
   return {
     t: round(point.t, 4),
-    ...(Number.isFinite(point.utc) && { utc: round(point.utc, 3) }),
+    ...(utcOffset !== null && Number.isFinite(point.utc) && { utc: round(Math.max(0, point.utc - utcOffset), 3) }),
     lat: round(point.lat, 7),
     lon: round(point.lon, 7),
     ...(Number.isFinite(point.knots) && { knots: round(point.knots, 1) }),

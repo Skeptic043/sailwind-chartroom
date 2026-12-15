@@ -46,6 +46,12 @@ To sync in-game charts live with [Chartroom at Sea](https://github.com/Skeptic04
 
 [Chartroom Voyages](https://skeptic043.github.io/sailwind-chartroom-voyages/) hosts shared voyages, worlds, heatmaps and race boards. If you want the in-game Chartroom Voyages boards at capital harbors to browse, track and enter races directly inside Sailwind, install [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder); Sailwind Chartroom is an optional desktop companion that adds full route customization, open-water race marks and detailed track trimming. The `Voyage` menu's `Chartroom Voyages` commands work with the site: `Browse voyages & races`, `Share voyage` and `Enter a race` (and `Publish as race` in the `Route` panel turns a planned route into a race). Sharing a voyage or publishing a race also publishes its world if the site doesn't have it yet. Submissions require a GitHub account and are made in your browser. Chartroom only saves the file and opens the correct form.
 
+## Companion tools
+
+![Sailwind Chartroom ecosystem](https://raw.githubusercontent.com/Skeptic043/sailwind-chartroom/main/assets/ecosystem.png)
+
+[Chartroom at Sea](https://github.com/Skeptic043/Chartroom-at-Sea) · [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) · [Chartroom Voyages](https://skeptic043.github.io/sailwind-chartroom-voyages/)
+
 ## Credits
 
 - Island outlines and large amounts of inspiration come from the [Sailwind Web Map](https://github.com/MoffKalast/Sailwind-Map) by MoffKalast and Sycosys/Fizzygig, used under the MIT License. See [THIRD-PARTY-NOTICES.md](https://github.com/Skeptic043/sailwind-chartroom/blob/main/THIRD-PARTY-NOTICES.md).

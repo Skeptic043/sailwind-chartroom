@@ -301,6 +301,9 @@ internal sealed partial class ChartWindow
                 interfaceSize = applied.InterfaceSize,
                 theme = applied.Theme,
                 appearance = applied.Appearance,
+                paperTexture = applied.PaperTexture,
+                sharpCorners = applied.SharpCorners,
+                customColors = applied.CustomColors,
                 iconSize = applied.IconSize,
                 seasonCalendar = applied.SeasonCalendar
             }

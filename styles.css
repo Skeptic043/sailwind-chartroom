@@ -59,6 +59,8 @@
   --map-preview-line: rgba(232, 223, 200, .7);
   --map-texture: 0;
   --radius: 12px;
+  --control-radius: 8px;
+  --popover-radius: 10px;
   --shadow: 0 18px 48px rgba(0, 0, 0, .28);
   --topbar-height: 52px;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -66,7 +68,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
-body { background: var(--panel-2); color: var(--ink); }
+body { display: flex; flex-direction: column; background: var(--panel-2); color: var(--ink); }
 /* Only fields select text, so a stray drag never highlights labels or gets in the way of dragging panels. */
 body { -webkit-user-select: none; user-select: none; }
 input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
@@ -76,6 +78,7 @@ button { cursor: pointer; }
 
 .topbar {
   height: var(--topbar-height);
+  flex: none;
   display: grid;
   grid-template-columns: minmax(280px, 1fr) auto;
   align-items: center;
@@ -91,10 +94,10 @@ button { cursor: pointer; }
 .menu-bar { justify-self: start; }
 .top-actions { justify-self: end; }
 .app-menu { position: relative; }
-.app-menu summary { list-style: none; cursor: pointer; border-radius: 6px; padding: 7px 10px; color: var(--ink); font-size: 13px; }
+.app-menu summary { list-style: none; cursor: pointer; border-radius: min(6px, var(--control-radius)); padding: 7px 10px; color: var(--ink); font-size: 13px; }
 .app-menu summary::-webkit-details-marker { display: none; }
 .app-menu[open] summary, .app-menu summary:hover { background: var(--panel-3); }
-.menu-popover { position: absolute; top: calc(100% + 7px); left: 0; z-index: 50; width: 270px; max-height: calc(100vh - 72px); overflow-y: auto; display: grid; gap: 3px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); }
+.menu-popover { position: absolute; top: calc(100% + 7px); left: 0; z-index: 50; width: 270px; max-height: calc(100vh - 72px); overflow-y: auto; display: grid; gap: 3px; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--popover-radius); background: var(--panel); box-shadow: var(--shadow); }
 .menu-compact { width: 190px; }
 .menu-popover button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 8px 9px; border-color: transparent; background: transparent; text-align: left; font-size: 12.5px; }
 .menu-popover button:hover { background: var(--panel-3); }
@@ -121,7 +124,7 @@ button { cursor: pointer; }
 button, select, input, textarea {
   border: 1px solid var(--line-strong);
   background: var(--panel-3);
-  border-radius: 8px;
+  border-radius: var(--control-radius);
   padding: 9px 10px;
   outline: none;
 }
@@ -147,7 +150,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .app-shell {
   --left-column: var(--left-panel-width, 270px);
   --right-column: var(--right-panel-width, 320px);
-  height: calc(100% - var(--topbar-height));
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: var(--left-column) minmax(420px, 1fr) var(--right-column);
   min-width: 0;
@@ -718,6 +722,131 @@ body.update-bar-shown .route-summary { margin-top: 42px; }
   --map-preview: #241c12; --map-preview-line: rgba(234, 219, 184, .65); --map-texture: .8;
 }
 
+/* Turning paper texture off also flattens Sailwind's textured panels. */
+:root[data-paper="none"] body,
+:root[data-paper="none"] .topbar,
+:root[data-paper="none"] .left-panel,
+:root[data-paper="none"] .right-panel,
+:root[data-paper="none"] .update-bar,
+:root[data-paper="none"] dialog { background-image: none; }
+
+/* Sharp corners option: removes rounding across rectangular controls, menus, dialogs and floating panels, leaving circles and pills round. */
+:root[data-corners="sharp"] {
+  --radius: 0px;
+  --control-radius: 0px;
+  --popover-radius: 0px;
+}
+:root[data-corners="sharp"] button:not(.icon-button),
+:root[data-corners="sharp"] select,
+:root[data-corners="sharp"] input:not([type="radio"]),
+:root[data-corners="sharp"] textarea,
+:root[data-corners="sharp"] dialog,
+:root[data-corners="sharp"] .dialog-card,
+:root[data-corners="sharp"] .app-menu summary,
+:root[data-corners="sharp"] .menu-popover,
+:root[data-corners="sharp"] .menu-sub > summary,
+:root[data-corners="sharp"] .menu-check,
+:root[data-corners="sharp"] .equipment-history-row,
+:root[data-corners="sharp"] .share-options,
+:root[data-corners="sharp"] .stat-chip,
+:root[data-corners="sharp"] .manage-list,
+:root[data-corners="sharp"] .manage-row,
+:root[data-corners="sharp"] .manage-check,
+:root[data-corners="sharp"] .track-key,
+:root[data-corners="sharp"] .key-overlay,
+:root[data-corners="sharp"] .climate-winds-panel,
+:root[data-corners="sharp"] .route-summary,
+:root[data-corners="sharp"] .bottom-left,
+:root[data-corners="sharp"] .note-popout,
+:root[data-corners="sharp"] .popout-types,
+:root[data-corners="sharp"] .floating-dialog,
+:root[data-corners="sharp"] .toast,
+:root[data-corners="sharp"] .reading-card,
+:root[data-corners="sharp"] .release-notes,
+:root[data-corners="sharp"] .tutorial-card,
+:root[data-corners="sharp"] .tutorial-spotlight,
+:root[data-corners="sharp"] .item-card,
+:root[data-corners="sharp"] .island-card,
+:root[data-corners="sharp"] .boat-card,
+:root[data-corners="sharp"] .device-row,
+:root[data-corners="sharp"] .right-panel {
+  border-radius: 0 !important;
+}
+
+/* Vellum: warm ivory archival paper with crimson accents in light mode; warm espresso timber & brass in dark mode. */
+:root[data-theme="vellum"] .panel-section h2,
+:root[data-theme="vellum"] .dialog-card h2 { letter-spacing: .03em; }
+:root[data-theme="vellum"][data-mode="light"] {
+  color-scheme: light;
+  --ink: #241f1a; --muted: #5e5348; --faint: #776a5d; --panel: #faf5ea; --panel-2: #f1e9d8; --panel-3: #e7dcc6;
+  --line: rgba(36, 31, 26, .15); --line-strong: rgba(36, 31, 26, .30); --accent: #942620; --accent-strong: #731a15; --danger: #b52a1e;
+  --shadow: 0 12px 32px rgba(36, 26, 16, .16); --on-accent: #fffaf2; --ok: #2e754a; --chart-bg: #f6efe0;
+  --toast-bg: #241f1a; --toast-ink: #faf5ea; --toast-line: rgba(255, 250, 240, .2);
+  --route: #a82c22; --search: #6c3b8a; --bearing: #4b4299; --wind: #246d70; --boat: #1b5a7a; --boat-strong: #113e54; --backdrop: rgba(28, 22, 16, .34);
+  --map-paper-a: #fbf6ec; --map-paper-b: #ede3ce; --map-grid: rgba(54, 42, 30, .22); --map-fine: rgba(54, 42, 30, .08);
+  --map-ink: #241f1a; --map-faded: rgba(36, 31, 26, .54); --map-route: #a82c22; --map-line-red: #b52b22; --map-line-blue: #26519e; --map-line-green: #2d783d; --map-track: #246d70; --map-night: #3d4899;
+  --map-season-winter: #1f63a8; --map-season-spring: #00866a; --map-season-summer: #b07800; --map-season-autumn: #c0461a;
+  --map-bearing: #6c3b8a; --map-search-rgb: 108, 59, 138; --map-accent: #942620; --map-select: #c23914; --map-area-fill: rgba(148, 38, 32, .09);
+  --map-boat: #1b5a7a; --map-boat-fill: rgba(27, 90, 122, .22); --map-boat-sail: rgba(27, 90, 122, .10);
+  --map-boat-selected: #113e54; --map-boat-selected-fill: rgba(27, 90, 122, .40); --map-boat-selected-sail: rgba(27, 90, 122, .18);
+  --map-land: rgba(124, 108, 84, .38); --map-town: rgba(168, 44, 34, .44); --map-rock: rgba(104, 98, 90, .42); --map-island-dot: rgba(48, 38, 28, .80);
+  --map-preview: #f1e9d8; --map-preview-line: rgba(36, 31, 26, .62); --map-texture: 0.30;
+}
+:root[data-theme="vellum"][data-mode="dark"] {
+  color-scheme: dark;
+  --ink: #f0e3cc; --muted: #bda88c; --faint: #9e8a70; --panel: #261c15; --panel-2: #1c140f; --panel-3: #33261d;
+  --line: rgba(240, 227, 204, .13); --line-strong: rgba(240, 227, 204, .26); --accent: #de9645; --accent-strong: #f5b362; --danger: #e56d5a;
+  --shadow: 0 14px 36px rgba(8, 4, 0, .42); --on-accent: #1d1208; --ok: #7fb870; --chart-bg: #201711;
+  --toast-bg: #140e0a; --toast-ink: #f5ead6; --toast-line: rgba(255, 244, 224, .18);
+  --route: #e57452; --search: #cc94d8; --bearing: #b79ce8; --wind: #7dc0b5; --boat: #6ec4cf; --boat-strong: #9be0e8; --backdrop: rgba(10, 6, 2, .74);
+  --map-paper-a: #2c2017; --map-paper-b: #1e150f; --map-grid: rgba(240, 227, 204, .18); --map-fine: rgba(240, 227, 204, .07);
+  --map-ink: #f0e3cc; --map-faded: rgba(240, 227, 204, .56); --map-route: #e57452; --map-line-red: #e86d63; --map-line-blue: #7ca8ea; --map-line-green: #8ac97e; --map-track: #7dc0b5; --map-night: #9aa7ea;
+  --map-bearing: #cc94d8; --map-search-rgb: 204, 148, 216; --map-accent: #de9645; --map-select: #ffe8a3; --map-area-fill: rgba(222, 150, 69, .10);
+  --map-boat: #6ec4cf; --map-boat-fill: rgba(74, 158, 168, .34); --map-boat-sail: rgba(110, 196, 207, .14);
+  --map-boat-selected: #baf0f5; --map-boat-selected-fill: rgba(110, 196, 207, .48); --map-boat-selected-sail: rgba(186, 240, 245, .20);
+  --map-land: rgba(226, 202, 168, .34); --map-town: rgba(229, 116, 82, .42); --map-rock: rgba(168, 154, 138, .40); --map-island-dot: rgba(240, 227, 204, .75);
+  --map-preview: #201711; --map-preview-line: rgba(240, 227, 204, .65); --map-texture: 0.28;
+}
+
+/* Admiralty: classic sea-chart blue in light mode; deep royal Prussian blueprint in dark mode. */
+:root[data-theme="admiralty"] .panel-section h2 {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: .10em;
+}
+:root[data-theme="admiralty"][data-mode="light"] {
+  color-scheme: light;
+  --ink: #0f2540; --muted: #3d5c7a; --faint: #547290; --panel: #e9f2f8; --panel-2: #dbe8f2; --panel-3: #cce0ed;
+  --line: rgba(15, 37, 64, .16); --line-strong: rgba(15, 37, 64, .32); --accent: #145496; --accent-strong: #0c3b6e; --danger: #b53a2a;
+  --shadow: 0 12px 32px rgba(12, 32, 58, .18); --on-accent: #f4f9ff; --ok: #20785a; --chart-bg: #e2eff7;
+  --toast-bg: #0f2540; --toast-ink: #e9f2f8; --toast-line: rgba(233, 242, 248, .22);
+  --route: #c24224; --search: #6e42a0; --bearing: #4b46b0; --wind: #167874; --boat: #105c8a; --boat-strong: #083e60; --backdrop: rgba(10, 24, 44, .36);
+  --map-paper-a: #ebf4fa; --map-paper-b: #d4e6f2; --map-grid: rgba(18, 56, 98, .25); --map-fine: rgba(18, 56, 98, .09);
+  --map-ink: #0f2540; --map-faded: rgba(15, 37, 64, .56); --map-route: #c24224; --map-line-red: #c2302a; --map-line-blue: #1850a8; --map-line-green: #227a44; --map-track: #167874; --map-night: #3848a8;
+  --map-season-winter: #1f63a8; --map-season-spring: #00866a; --map-season-summer: #b07800; --map-season-autumn: #c0461a;
+  --map-bearing: #6e42a0; --map-search-rgb: 110, 66, 160; --map-accent: #145496; --map-select: #c2410c; --map-area-fill: rgba(20, 84, 150, .10);
+  --map-boat: #105c8a; --map-boat-fill: rgba(16, 92, 138, .22); --map-boat-sail: rgba(16, 92, 138, .10);
+  --map-boat-selected: #083e60; --map-boat-selected-fill: rgba(16, 92, 138, .40); --map-boat-selected-sail: rgba(16, 92, 138, .18);
+  --map-land: rgba(148, 144, 114, .42); --map-town: rgba(194, 66, 36, .44); --map-rock: rgba(90, 108, 126, .44); --map-island-dot: rgba(15, 37, 64, .82);
+  --map-preview: #dbe8f2; --map-preview-line: rgba(15, 37, 64, .64); --map-texture: 0.28;
+}
+:root[data-theme="admiralty"][data-mode="dark"] {
+  color-scheme: dark;
+  --ink: #e4f0ff; --muted: #92b2d8; --faint: #7698bf; --panel: #0f2242; --panel-2: #0a1830; --panel-3: #162f59;
+  --line: rgba(188, 220, 255, .16); --line-strong: rgba(188, 220, 255, .32); --accent: #5ec2ff; --accent-strong: #8fd6ff; --danger: #f07464;
+  --shadow: 0 14px 36px rgba(2, 8, 24, .48); --on-accent: #071426; --ok: #64cca0; --chart-bg: #0c1d38;
+  --toast-bg: #061022; --toast-ink: #eaf4ff; --toast-line: rgba(188, 220, 255, .22);
+  --route: #ff865e; --search: #cfa0f0; --bearing: #b4a6ff; --wind: #6ad8d4; --boat: #7ce0ff; --boat-strong: #b0efff; --backdrop: rgba(2, 8, 22, .76);
+  --map-paper-a: #142d56; --map-paper-b: #0b1c38; --map-grid: rgba(180, 218, 255, .26); --map-fine: rgba(180, 218, 255, .10);
+  --map-ink: #e4f0ff; --map-faded: rgba(228, 240, 255, .60); --map-route: #ff865e; --map-line-red: #ff7474; --map-line-blue: #80bfff; --map-line-green: #7ad896; --map-track: #6ad8d4; --map-night: #9eaaff;
+  --map-bearing: #cfa0f0; --map-search-rgb: 207, 160, 240; --map-accent: #5ec2ff; --map-select: #ffe88a; --map-area-fill: rgba(94, 194, 255, .11);
+  --map-boat: #7ce0ff; --map-boat-fill: rgba(66, 178, 224, .38); --map-boat-sail: rgba(124, 224, 255, .15);
+  --map-boat-selected: #ccf4ff; --map-boat-selected-fill: rgba(124, 224, 255, .52); --map-boat-selected-sail: rgba(204, 244, 255, .22);
+  --map-land: rgba(204, 226, 255, .34); --map-town: rgba(255, 134, 94, .44); --map-rock: rgba(146, 172, 204, .42); --map-island-dot: rgba(228, 240, 255, .80);
+  --map-preview: #0c1d38; --map-preview-line: rgba(228, 240, 255, .70); --map-texture: 0.26;
+}
+
 /* A phone or tablet asks for the code shown on the PC over the page until it is paired. */
 .device-pairing { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: var(--panel-2); }
 .device-pairing .dialog-card { width: min(420px, 100%); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
@@ -892,7 +1021,7 @@ input[type="range"] { padding: 0; margin-inline: 0; border: 0; border-radius: 0;
 .tutorial-nav { display: flex; justify-content: flex-end; gap: 8px; }
 .tutorial-nav button:disabled { opacity: 0.45; cursor: default; }
 .devices-divider { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
-.game-sync-bar { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; background: var(--panel); border-bottom: 1px solid var(--line); color: var(--ink); }
+.game-sync-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; background: var(--panel); border-bottom: 1px solid var(--line); color: var(--ink); }
 .game-sync-bar[hidden] { display: none; }
 .game-sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .game-sync-bar.live .game-sync-dot { background: #2e8b57; }

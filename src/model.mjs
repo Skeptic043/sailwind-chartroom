@@ -362,12 +362,32 @@ export function validateShortcuts(value) {
 // Interface sizes in percent. 0 follows the Windows text size.
 export const INTERFACE_SIZES = Object.freeze([0, 100, 125, 150, 175, 200]);
 // Theme ids match src/theme.mjs and the [data-theme] blocks in styles.css.
-export const THEME_IDS = Object.freeze(["chartroom", "sailwind"]);
+export const THEME_IDS = Object.freeze(["chartroom", "sailwind", "vellum", "admiralty"]);
 export const APPEARANCE_IDS = Object.freeze(["system", "light", "dark"]);
+export const PAPER_TEXTURE_IDS = Object.freeze(["theme", "none", "subtle", "full"]);
+export const COLOR_SLOT_IDS = Object.freeze(["panel", "paper", "ink", "accent", "route", "track", "wind", "boat"]);
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+export function sanitizeCustomColors(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const result = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const [theme, mode] = key.split(":");
+    if (!THEME_IDS.includes(theme) || (mode !== "light" && mode !== "dark")) continue;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const clean = {};
+    for (const slot of COLOR_SLOT_IDS) {
+      const hex = entry[slot];
+      if (typeof hex === "string" && HEX_COLOR.test(hex.trim())) clean[slot] = hex.trim().toLowerCase();
+    }
+    if (Object.keys(clean).length > 0) result[`${theme}:${mode}`] = clean;
+  }
+  return result;
+}
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
@@ -380,6 +400,9 @@ function sanitizeSettings(value) {
     interfaceSize: INTERFACE_SIZES.includes(value?.interfaceSize) ? value.interfaceSize : 0,
     theme: THEME_IDS.includes(value?.theme) ? value.theme : "chartroom",
     appearance: APPEARANCE_IDS.includes(value?.appearance) ? value.appearance : "system",
+    paperTexture: PAPER_TEXTURE_IDS.includes(value?.paperTexture) ? value.paperTexture : "theme",
+    sharpCorners: value?.sharpCorners === true,
+    customColors: sanitizeCustomColors(value?.customColors),
     // Before 0.9.0 the choices were 16, 32 and 64; 64 becomes the nearest, 32.
     searchPoints: SEARCH_POINT_CHOICES.includes(value?.searchPoints) ? value.searchPoints : value?.searchPoints === 64 ? 32 : DEFAULT_SEARCH_POINTS,
     clearReachedAreas: value?.clearReachedAreas !== false,

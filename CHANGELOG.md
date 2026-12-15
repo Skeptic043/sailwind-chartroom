@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.17.0
+
+#### New
+- Added 2 new themes, a `Paper texture` setting, a `Sharp corners` option, and changable UI colors (thanks HerpDerp on Discord for the suggestion)
+- Revamped the settings menu, adding a `Theme` and `Shortcuts` tab
+
+#### Changed
+- Renamed the `Sailwind paper` theme to `Sailwind`
+- Plain route exports and shares now omit real-world timestamps and default `Loaded mods` off, while `Enter a race` shifts real-world timestamps to elapsed seconds starting at zero
+- Personal `Notes` are hidden when exporting for public upload (`Share voyage` and `Enter a race`) and remain available for local `Save voyage to file`
+
+#### Fixed
+- Fixed the bottom of the compass rose and chart overlay clipping when the game sync status bar is shown
+
 ## 0.16.4
 
 #### New

@@ -217,6 +217,8 @@ async function openExport(nextMode) {
   elements["export-course-row"].hidden = mode !== "race";
   elements["export-auto-find"].hidden = mode !== "race";
   activeCourse = null;
+  const defaults = defaultShare();
+  for (const box of elements["export-share"].querySelectorAll("input")) box.checked = Boolean(defaults[box.value]);
   syncRequiredShare();
   for (const id of ["export-from", "export-to"]) elements[id].max = String(points.length - 1);
   // The latest stretch of the track is chosen to start with, as most often that's the trip just sailed.
@@ -236,7 +238,16 @@ async function openExport(nextMode) {
 
 function syncRequiredShare() {
   const required = mode === "race" ? requiredShareOptions(activeCourse) : new Set();
+  const isPublic = mode === "share" || mode === "race";
   for (const box of elements["export-share"].querySelectorAll("input")) {
+    const hideNotes = isPublic && box.value === "notes";
+    const label = box.closest("label");
+    if (label) label.hidden = hideNotes;
+    if (hideNotes) {
+      box.checked = false;
+      box.disabled = true;
+      continue;
+    }
     const locked = required.has(box.value);
     box.disabled = locked;
     if (locked) box.checked = true;
@@ -393,7 +404,9 @@ function follow(id) {
 }
 
 function chosenShare() {
-  return { ...defaultShare(), ...Object.fromEntries([...elements["export-share"].querySelectorAll("input")].map((box) => [box.value, box.checked])) };
+  const chosen = { ...defaultShare(), ...Object.fromEntries([...elements["export-share"].querySelectorAll("input")].map((box) => [box.value, box.checked])) };
+  if (mode === "share" || mode === "race") chosen.notes = false;
+  return chosen;
 }
 
 // The summary counts what the file will hold, so leaving out marks shows in it.
@@ -467,7 +480,8 @@ async function buildFile(declared = { world: null, worldDeclared: false }) {
     gameHash: await hashGameId(chart.recording?.game),
     version: host.version,
     world: declared.world,
-    worldDeclared: declared.worldDeclared
+    worldDeclared: declared.worldDeclared,
+    timestamps: mode === "race" ? "relative" : "none"
   });
 }
 

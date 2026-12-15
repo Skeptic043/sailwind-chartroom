@@ -1,5 +1,5 @@
 // Draws the chart canvas and moves its view. Tool previews are drawn by interaction.mjs through setOverlay().
-import { mapPalette, paperTile } from "./theme.mjs";
+import { isDark, mapPalette, paperTile } from "./theme.mjs";
 import { MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
@@ -139,6 +139,7 @@ export function drawChart() {
     pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, origin.x, origin.y]));
     context.save();
     context.globalAlpha = palette.texture;
+    if (palette.textureBlend) context.globalCompositeOperation = isDark() ? "overlay" : "multiply";
     context.fillStyle = pattern;
     context.fillRect(0, 0, width, height);
     context.restore();

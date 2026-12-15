@@ -34,10 +34,14 @@ public sealed class SettingsRulesTests
     [Fact]
     public void ReadsTheThemeChoicesAndCurrentMode()
     {
-        var settings = AppSettings.Parse(JsonDocument.Parse("""{"tools":[{"mode":"select","label":"Select","key":"v"}],"theme":"sailwind","appearance":"light","dark":false,"themes":[{"id":"chartroom","label":"Chartroom"},{"id":"sailwind","label":"Sailwind paper"}],"appearances":[{"id":"system","label":"Match Windows"},{"broken":true}]}""").RootElement)!;
-        Assert.Equal(("sailwind", "light", false), (settings.Theme, settings.Appearance, settings.Dark));
+        var settings = AppSettings.Parse(JsonDocument.Parse("""{"tools":[{"mode":"select","label":"Select","key":"v"}],"theme":"sailwind","appearance":"light","paperTexture":"subtle","sharpCorners":true,"dark":false,"themes":[{"id":"chartroom","label":"Chartroom"},{"id":"sailwind","label":"Sailwind paper"}],"appearances":[{"id":"system","label":"Match Windows"},{"broken":true}],"paperTextures":[{"id":"theme","label":"Theme default"},{"id":"subtle","label":"Subtle"}],"colorSlots":[{"id":"panel","label":"Panels","group":"ui"}],"themeDefaults":{"sailwind:light":{"panel":"#ecdfbf"}},"customColors":{"sailwind:light":{"panel":"#e0d0a8"}}}""").RootElement)!;
+        Assert.Equal(("sailwind", "light", "subtle", true, false), (settings.Theme, settings.Appearance, settings.PaperTexture, settings.SharpCorners, settings.Dark));
         Assert.Equal(["chartroom", "sailwind"], settings.Themes.Select(choice => choice.Id));
         Assert.Equal("Match Windows", Assert.Single(settings.Appearances).Label);
+        Assert.Equal(["theme", "subtle"], settings.PaperTextures.Select(choice => choice.Id));
+        Assert.Equal("panel", Assert.Single(settings.ColorSlots).Id);
+        Assert.Equal("#ecdfbf", settings.ThemeDefaults["sailwind:light"]["panel"]);
+        Assert.Equal("#e0d0a8", settings.CustomColors["sailwind:light"]["panel"]);
     }
 
     [Fact]

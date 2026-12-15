@@ -592,6 +592,9 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
                 "interfaceSize": applied.interfaceSize,
                 "theme": applied.theme,
                 "appearance": applied.appearance,
+                "paperTexture": applied.paperTexture,
+                "sharpCorners": applied.sharpCorners,
+                "customColors": applied.customColors,
                 "iconSize": applied.iconSize,
                 "seasonCalendar": applied.seasonCalendar
             ] as [String: Any]])

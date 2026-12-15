@@ -19,6 +19,13 @@ public struct SettingChoice: Equatable {
     public var label: String
 }
 
+/// One adjustable colour slot in the Theme tab.
+public struct ColorSlot: Equatable {
+    public var id: String
+    public var label: String
+    public var group: String
+}
+
 /// What the Settings window edits. The page owns and saves these; the window only shows them.
 /// The same rules as desktop/SettingsRules.cs.
 public struct AppSettings: Equatable {
@@ -30,6 +37,12 @@ public struct AppSettings: Equatable {
     /// The theme and appearance choices the page offers, and whether the page is dark now.
     public var themes: [SettingChoice] = []
     public var appearances: [SettingChoice] = []
+    public var paperTexture = "theme"
+    public var sharpCorners = false
+    public var paperTextures: [SettingChoice] = []
+    public var colorSlots: [ColorSlot] = []
+    public var themeDefaults: [String: [String: String]] = [:]
+    public var customColors: [String: [String: String]] = [:]
     /// The default icon size for locations, encounters and notes, and the sizes the page offers.
     public var iconSize = "normal"
     public var iconSizes: [SettingChoice] = []
@@ -73,6 +86,12 @@ public struct AppSettings: Equatable {
                                    theme: object["theme"] as? String ?? "chartroom", appearance: object["appearance"] as? String ?? "system")
         settings.themes = choices(object["themes"])
         settings.appearances = choices(object["appearances"])
+        settings.paperTexture = object["paperTexture"] as? String ?? "theme"
+        settings.sharpCorners = JSONValue.bool(object["sharpCorners"]) == true
+        settings.paperTextures = choices(object["paperTextures"])
+        settings.colorSlots = slots(object["colorSlots"])
+        settings.themeDefaults = colorMaps(object["themeDefaults"])
+        settings.customColors = colorMaps(object["customColors"])
         settings.iconSize = object["iconSize"] as? String ?? "normal"
         settings.iconSizes = choices(object["iconSizes"])
         settings.seasonCalendar = object["seasonCalendar"] as? String ?? "climate"
@@ -91,6 +110,27 @@ public struct AppSettings: Equatable {
             guard let entry = choice as? [String: Any], let id = entry["id"] as? String, let label = entry["label"] as? String else { return nil }
             return SettingChoice(id: id, label: label)
         }
+    }
+
+    private static func slots(_ value: Any?) -> [ColorSlot] {
+        (value as? [Any] ?? []).compactMap { slot in
+            guard let entry = slot as? [String: Any], let id = entry["id"] as? String, let label = entry["label"] as? String else { return nil }
+            return ColorSlot(id: id, label: label, group: entry["group"] as? String ?? "ui")
+        }
+    }
+
+    private static func colorMaps(_ value: Any?) -> [String: [String: String]] {
+        guard let object = value as? [String: Any] else { return [:] }
+        var result: [String: [String: String]] = [:]
+        for (key, raw) in object {
+            guard let inner = raw as? [String: Any] else { continue }
+            var map: [String: String] = [:]
+            for (slot, val) in inner {
+                if let hex = val as? String, !hex.isEmpty { map[slot] = hex }
+            }
+            if !map.isEmpty { result[key] = map }
+        }
+        return result
     }
 
     /// Nil when every key is one letter or number, unique, and not a fixed key; otherwise what to fix.

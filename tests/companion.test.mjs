@@ -457,11 +457,14 @@ test("a voyage file holds only what the player chose to share", async () => {
   assert.equal(file.points.length, 2, "marks are left out by default");
   assert.equal(file.points[0].windFrom, 90);
   assert.equal(file.points[0].boat, "Brig");
-  assert.equal(file.points[0].utc, 100);
+  assert.equal(file.points[0].utc, undefined, "wall-clock utc is omitted by default");
   assert.deepEqual(file.visits.map((visit) => visit.port), ["Gold Rock City"], "only visits within the range");
   assert.equal(file.notes, undefined, "notes are left out by default");
-  assert.deepEqual(file.plugins, chart.recording.plugins);
+  assert.equal(file.plugins, undefined, "loaded mods are left out by default for plain shares");
   assert.ok(!JSON.stringify(file).includes("secret-game-id"), "the game id itself never leaves");
+  const withModsAndTime = buildVoyageFile(chart, { from: 0, to: 2, share: { ...defaultShare(), plugins: true }, timestamps: "relative" });
+  assert.deepEqual(withModsAndTime.plugins, chart.recording.plugins);
+  assert.equal(withModsAndTime.points[0].utc, 0, "relative timestamps start at 0");
   const lean = buildVoyageFile(chart, { from: 0, to: 2, share: { ...defaultShare(), boat: false, wind: false, hull: false, plugins: false, visits: false, notes: true, marks: true } });
   assert.equal(lean.points.length, 3);
   assert.equal(lean.points[0].boat, undefined);
@@ -521,13 +524,16 @@ test("Chartroom Voyages forms, courses from routes, and race checks match the si
     { type: "position", day: 3, hour: 10, lat: 31.5, lon: -4, utc: 1100 },
     { type: "position", day: 3, hour: 12, lat: neverdin.lat, lon: neverdin.lon, utc: 1300 }
   )).points;
-  const file = buildVoyageFile(chart, { from: 0, to: 2 });
+  const file = buildVoyageFile(chart, { from: 0, to: 2, share: { ...defaultShare(), plugins: true }, timestamps: "relative" });
+  assert.equal(file.points[0].utc, 0);
+  assert.equal(file.points[2].utc, 300);
   const dash = { ...oneWay, start: oneWay.start };
   const result = checkRaceLocally(dash, file);
   assert.equal(result.ok, true, result.reason);
   assert.equal(result.gameHours, 2);
+  assert.equal(result.irlSeconds, 200);
   assert.match(checkRaceLocally({ ...dash, rules: { mods: { mode: "block", plugins: ["com.example.blocked"] } } }, file).reason, /doesn't allow com\.example\.blocked/);
-  assert.match(checkRaceLocally(dash, buildVoyageFile(chart, { from: 0, to: 1 })).reason, /doesn't reach Neverdin/);
+  assert.match(checkRaceLocally(dash, buildVoyageFile(chart, { from: 0, to: 1, share: { ...defaultShare(), plugins: true }, timestamps: "relative" })).reason, /doesn't reach Neverdin/);
   // Auto-find locates the valid run inside a longer track and produces a passing slice.
   const longTrack = [
     { t: 50, lat: 20, lon: 20, utc: 500 },
