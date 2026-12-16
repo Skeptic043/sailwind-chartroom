@@ -3,6 +3,15 @@
     <channel>
         <title>Sailwind Chartroom</title>
         <item>
+            <title>0.17.2</title>
+            <pubDate>Wed, 16 Dec 2026 19:12:25 +0000</pubDate>
+            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
+            <sparkle:version>0.17.2999</sparkle:version>
+            <sparkle:shortVersionString>0.17.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.2/SailwindChartroom-macos-universal-0.17.2.zip" length="2324263" type="application/octet-stream" sparkle:edSignature="i0Ao7p+rZ03kPQAT2ZYCL2TQ/Dkf2oCCVypj3gELONMzh19EN9H5ICouegY4HfwhyP2s6656qtzpvic1YcFTCw=="/>
+        </item>
+        <item>
             <title>0.17.0</title>
             <pubDate>Tue, 15 Dec 2026 19:24:27 +0000</pubDate>
             <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
@@ -19,15 +28,6 @@
             <sparkle:shortVersionString>0.16.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.16.4/SailwindChartroom-macos-universal-0.16.4.zip" length="2253417" type="application/octet-stream" sparkle:edSignature="6iKjVZ8Oe/Bxc4A72upDYbjCcrvFgIujm0UaXMoVQd7f6hwBeZkwEurK4JEBFFJiwOzr9o9tGrTg1pBcPu1pCg=="/>
-        </item>
-        <item>
-            <title>0.15.3</title>
-            <pubDate>Sun, 13 Dec 2026 16:55:54 +0000</pubDate>
-            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
-            <sparkle:version>0.15.3999</sparkle:version>
-            <sparkle:shortVersionString>0.15.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.15.3/SailwindChartroom-macos-universal-0.15.3.zip" length="2235055" type="application/octet-stream" sparkle:edSignature="1EwtcTm5HXcwon5gYcIYbrol1V890/Vy4GPAQMuCjoVAD/pFxta8Ztal09s4eb63MtGamythrtwgN55zQYp9CQ=="/>
         </item>
         <item>
             <title>0.6.0-rc.1</title>
