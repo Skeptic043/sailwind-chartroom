@@ -35,10 +35,13 @@ test("editable PNG exports isolate grouped strokes and reopen as drawings and ch
     await menu("file","import-"+suffix);
     await (await chooser).setFiles({name:"test.png",mimeType:"image/png",buffer:png});
     await page.locator("#exchange-accept").click();
-    if (kind==="drawing") await chartroom.clickChart(320,350);
+    if (kind==="drawing") {
+      // Placement starts after the dialog's close event; clicking earlier would draw a dot instead.
+      await expect(page.locator("#toast")).toHaveText(/Click to place/);
+      await chartroom.clickChart(320,350);
+    } else await expect.poll(async()=>(await chartroom.saved()).charts.length).toBe(2);
     await expect.poll(async()=>(await chartroom.chart()).strokes.length).toBe(5);
   }
-  expect((await chartroom.saved()).charts).toHaveLength(2);
 });
 
 test("image-only chart remains visible without editable metadata", async ({chartroom,page}) => {
