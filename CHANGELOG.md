@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.2
+
+#### New
+- Added PNG import and export for charts and drawings to `File`, and editable PNGs open in both Chartroom and Chartroom at Sea
+- Added `Group drawings` and `Ungroup drawing` to `Edit` so you can move and export groups of strokes together
+- Drawing exports include only the selected strokes on a transparent background
+
 ## 0.17.0
 
 #### New

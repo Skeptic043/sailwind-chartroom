@@ -122,10 +122,10 @@ export function renderArtPanel() {
   byId("inspector").hidden = !item;
   if (preview && preview.item !== item) commitPreview();
   const erase = drawing && erasing;
-  brushPanel(item && !image && !erase ? item : null);
+  brushPanel(item && !item.groupId && !image && !erase ? item : null);
   byId("reach-row").hidden = !erase;
   if (!item) return false;
-  byId("heading").textContent = drawing ? "Draw" : image ? "Artwork" : "Stroke";
+  byId("heading").textContent = drawing ? "Draw" : image ? "Artwork" : item.groupId ? "Drawing" : "Stroke";
   byId("actions").hidden = drawing;
   byId("erase").hidden = !drawing;
   byId("erase").setAttribute("aria-pressed", String(erasing));
@@ -134,7 +134,7 @@ export function renderArtPanel() {
   for (const field of fields()) {
     const key = field.dataset.art;
     const row = field.closest("label") || field.parentElement;
-    row.hidden = erase || !(key in item) || (image && key === "width") || (image && key === "color" && item.style !== "ink");
+    row.hidden = (item.groupId && key !== "name") || erase || !(key in item) || (image && key === "width") || (image && key === "color" && item.style !== "ink");
     field.disabled = Boolean(item.locked);
     if (key === "width") {
       field.max = 40;
@@ -233,6 +233,10 @@ export function initArt() {
     }
     else if (target && !target.locked) {
       if (target[key] !== value) commit((chart) => {
+        if (key === "name" && target.groupId) {
+          for (const s of chart.strokes) if (s.groupId === target.groupId) s.name = value.trim() || "Drawing";
+          return;
+        }
         if (key === "fixed" && selection?.kind === "art") {
           const size = canvasSize();
           if (value) {
@@ -392,7 +396,7 @@ export function beginArt(screen, pointerId, event = null) {
   if (selection) selectItem(null, null);
   if (erasing) {
     const chart = activeChart();
-    const hit = [...artHits(chart, viewLayers(chart), screen.x, screen.y, byId("reach").valueAsNumber)].find(([kind,s]) => kind === "stroke" && !s.locked);
+    const hit = [...artHits(chart, viewLayers(chart), screen.x, screen.y, byId("reach").valueAsNumber)].find(([kind,s]) => kind === "stroke" && !s.locked && !s.groupId);
     if (hit) commit(() => removeChartItems(chart, [{ kind:"stroke", id:hit[1].id }]));
     return null;
   }

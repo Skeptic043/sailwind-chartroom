@@ -558,20 +558,20 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
     private func export(name: String, contents: String) {
         let fileName = URL(fileURLWithPath: name).lastPathComponent
         if let folder = options.exportFolder {
-            write(contents, to: folder.appendingPathComponent(fileName))
+            write(contents, named: fileName, to: folder.appendingPathComponent(fileName))
             return
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = fileName
         panel.canCreateDirectories = true
         panel.beginSheetModal(for: window) { [weak self] response in
-            if response == .OK, let url = panel.url { self?.write(contents, to: url) }
+            if response == .OK, let url = panel.url { self?.write(contents, named: fileName, to: url) }
         }
     }
 
-    private func write(_ contents: String, to url: URL) {
+    private func write(_ contents: String, named fileName: String, to url: URL) {
         do {
-            try Data(contents.utf8).write(to: url, options: .atomic)
+            try writeChartExport(named: fileName, contents: contents, to: url)
         } catch {
             log.write("Export failed: \(error.localizedDescription)")
             warn("The file could not be saved:\n\(error.localizedDescription)")

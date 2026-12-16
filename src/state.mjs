@@ -220,10 +220,17 @@ export function clearSelection() {
   selectedKeys.clear();
 }
 
+export function expandDrawingSelection() {
+  const strokes = activeChart().strokes;
+  const groups = new Set(strokes.filter(s => s.groupId && selectedKeys.has(selectionKey("stroke", s.id))).map(s => s.groupId));
+  for (const s of strokes) if (groups.has(s.groupId)) selectedKeys.add(selectionKey("stroke", s.id));
+}
+
 export function replaceSelectionState(kind, id) {
   if (!kind || !id) return clearSelection();
   selection = { kind, id };
   selectedKeys = new Set([selectionKey(kind, id)]);
+  if (kind === "stroke") expandDrawingSelection();
 }
 
 // Makes an already selected item the primary one, whose inspector is shown, without changing the set.
@@ -239,7 +246,9 @@ export function selectItem(kind, id, { additive = false } = {}) {
     if (additive) {
       if (selectedKeys.has(key)) {
         selectedKeys.delete(key);
-        if (selectionKey(selection?.kind, selection?.id) === key) {
+        const group = kind === "stroke" && activeChart().strokes.find(s => s.id === id)?.groupId;
+        if (group) for (const s of activeChart().strokes) if (s.groupId === group) selectedKeys.delete(selectionKey("stroke",s.id));
+        if (!selectedKeys.has(selectionKey(selection?.kind, selection?.id))) {
           const replacement = selectedRefs().at(-1);
           selection = replacement ?? null;
         }
@@ -256,6 +265,7 @@ export function selectItem(kind, id, { additive = false } = {}) {
 
 // Redraws the inspector, list and chart after a selection change or a rejected edit.
 export function refreshSelection() {
+  expandDrawingSelection();
   views.selection();
 }
 

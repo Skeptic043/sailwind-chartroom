@@ -1335,7 +1335,7 @@ function sanitizeArt(value, stroke) {
     const pressures = Array.isArray(rawPressures) && rawPressures.length * 2 === p.length && rawPressures.every((n) => Number.isFinite(n))
       ? rawPressures.map((n) => Math.round(clampNumber(n, 0.05, 1, 0.5) * 100) / 100)
       : null;
-    return { ...common, brush: isBrush(value.brush) ? value.brush : "fountain", points: p.slice(), ...(pressures && { pressures }) };
+    return { ...common, ...(cleanText(value.groupId,120) && { groupId: cleanText(value.groupId,120), name: name || "Drawing" }), brush: isBrush(value.brush) ? value.brush : "fountain", points: p.slice(), ...(pressures && { pressures }) };
   }
   return {
     ...common, name, assetId: cleanText(value.assetId, 120),

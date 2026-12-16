@@ -1031,3 +1031,5 @@ body.chart-readonly #inspector-host input,
 body.chart-readonly #inspector-host textarea,
 body.chart-readonly #inspector-host select,
 body.chart-readonly #inspector-host button:not([data-allow-readonly]) { opacity: 0.55; pointer-events: none; }
+
+#exchange-preview { max-width: 100%; max-height: 38vh; object-fit: contain; }

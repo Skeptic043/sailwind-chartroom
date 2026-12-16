@@ -138,3 +138,9 @@ test("phone deleting artwork does not strip shared PNG when desktop duplicated o
   assert.equal(reloadedB.imageAssets.length, 1);
   assert.equal(reloadedB.imageAssets[0].id, "a");
 });
+
+test("a grouped drawing retains its name and parts through chart reload", () => {
+  const strokes = ["a","b"].map(id => ({ ...data.strokes[0], id, groupId: "pair", name: "Compass" }));
+  const chart = sanitizeChart({ strokes });
+  assert.deepEqual(chart.strokes.map(s => [s.groupId,s.name]), [["pair","Compass"],["pair","Compass"]]);
+});

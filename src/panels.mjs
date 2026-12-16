@@ -5,7 +5,7 @@ import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islan
 import { assignedBoats } from "./boats.mjs";
 import { formatBearing, formatDegreesMinutes, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
 import { elements } from "./dom.mjs";
-import { activeChart, isReadOnly, isSelected, live, liveGame, selectItem, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
+import { expandDrawingSelection, activeChart, isReadOnly, isSelected, live, liveGame, selectItem, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
 import { centerOn, drawChart, trackWindColour } from "./render.mjs";
 import { mapPalette } from "./theme.mjs";
 import { SEASON_LABELS, seasonAt } from "./seasons.mjs";
@@ -301,6 +301,12 @@ function renderLockControls() {
   }
   for (const id of PLACEMENT_FIELDS) elements[id].disabled = locked;
   elements["resolve-feature"].disabled = locked;
+  expandDrawingSelection();
+  const parts = chart.strokes.filter(s => isSelected("stroke",s.id));
+  const blocked = isReadOnly(chart) || parts.some(s => s.locked);
+  document.getElementById("group-drawing").disabled = blocked || parts.length < 2;
+  document.getElementById("ungroup-drawing").disabled = blocked || !parts.some(s => s.groupId);
+  document.getElementById("export-drawing").disabled = !parts.length;
   const refs = selectedRefs().filter((ref) => ref.kind !== "map-island");
   elements["lock-selected"].disabled = !refs.some((ref) => !isLocked(chart, ref));
   elements["unlock-selected"].disabled = !refs.some((ref) => isLocked(chart, ref));
@@ -399,6 +405,13 @@ export function renderFeatureList() {
   const query = elements["feature-search"].value.trim().toLowerCase();
   const filter = elements["item-filter"].value;
   const chart = activeChart();
+  const groups = new Set();
+  const drawings = chart.strokes.filter(s => {
+    if (!s.groupId) return true;
+    if (groups.has(s.groupId)) return false;
+    groups.add(s.groupId);
+    return true;
+  });
   const items = [
     ...chart.features.map((item) => {
       const boats = assignedBoats(item);
@@ -419,13 +432,14 @@ export function renderFeatureList() {
     ...chart.segments.map((item) => ({ kind: "line", item, name: `Kept ${item.color} line`, detail: `${formatNm(distanceNm(item, item.end))} nm · ${formatBearing(bearingDegrees(item, item.end))}`, marker: "╱" })),
     ...chart.winds.map((item) => ({ kind: "wind", item, name: item.label || "Wind", detail: withDayTime(`Flows toward ${formatDirection(item.bearing)}`, item), marker: "➤" })),
     ...chart.artwork.map((item) => ({ kind: "art", item, name: item.name || "Artwork", detail: "Image", marker: "▧" })),
-    ...chart.strokes.map((item, index) => ({ kind: "stroke", item, name: "Stroke " + (index + 1), detail: item.color, marker: "✎" })),
+    ...drawings
+      .map((item, index) => ({ kind: "stroke", item, name: item.name || "Stroke " + (index + 1), detail: item.color, marker: "✎" })),
     ...chart.notes.map((item) => ({ kind: "note", item, name: item.name || firstLine(item.text) || "Note", detail: withDayTime("Note", item), search: item.text, marker: "✎" })),
     ...chart.navigatorFixes.map((item) => ({ kind: "fix", item, name: `${NAVIGATOR_TOOLS[item.tool] ?? "Navigator"} fix`, detail: [formatGameTime(item.t), fixReading(item)].filter(Boolean).join(" · "), search: item.navigator, marker: "⌖" })),
     ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" }))
   ].filter((entry) => (filter === "all" || entry.kind === filter)
     && `${entry.name} ${entry.detail} ${assignedBoats(entry.item).map((boat) => boat.provider).join(" ")} ${entry.item.notes ?? ""} ${entry.search ?? ""}`.toLowerCase().includes(query));
-  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.artwork.length + chart.strokes.length + chart.navigatorFixes.length;
+  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.artwork.length + drawings.length + chart.navigatorFixes.length;
   elements["feature-list"].replaceChildren(...items.map((entry) => {
     const { kind, item } = entry;
     const focus = kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item);

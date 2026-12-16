@@ -545,9 +545,11 @@ internal sealed partial class ChartWindow
 
         try
         {
-            File.WriteAllText(targetPath, export.Contents);
+            if (export.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                File.WriteAllBytes(targetPath, Convert.FromBase64String(export.Contents));
+            else File.WriteAllText(targetPath, export.Contents);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
         {
             ShowAlert("Sailwind Chartroom", $"The file could not be saved:\n{error.Message}");
             Post(new { type = "export-result", id = export.Id, saved = false, opened = false });

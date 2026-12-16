@@ -24,6 +24,10 @@
           <hr>
           <button id="import-json" type="button" title="Load a Chartroom backup, Sailwind Web Map file or Scrambled Seas world XML">Import chart, map or Scrambled Seas world</button>
           <button id="export-json" type="button" title="Save just this chart to a JSON file you can share or re-import">Export this chart</button>
+          <button id="import-chart-png" type="button" title="Open an editable Chartroom PNG as a new chart">Import chart PNG</button>
+          <button id="export-chart-png" type="button" title="Save the whole chart as a PNG with or without editable data">Export chart PNG</button>
+          <button id="import-drawing" type="button" title="Place a drawing from an editable Chartroom PNG on this chart">Import drawing</button>
+          <button id="export-drawing" type="button" title="Save only the selected strokes on a transparent background" disabled>Export drawing</button>
           <button id="export-csv" type="button" title="Export all charted locations and coordinates as a spreadsheet CSV">Export locations as CSV</button>
           <button id="export-all" type="button" title="Save every chart and folder into one backup file">Back up all charts</button>
           <button id="open-folder" type="button" title="Open the folder on your computer where Chartroom saves your charts" hidden>Open save folder</button>
@@ -41,6 +45,8 @@
           <button id="undo" type="button" title="Undo the last change on this chart">Undo <kbd>Ctrl Z</kbd></button>
           <button id="redo" type="button" title="Redo a change you undid">Redo <kbd>Ctrl Y</kbd></button>
           <hr>
+          <button id="group-drawing" type="button" title="Move and export the selected strokes as one drawing" disabled>Group drawings</button>
+          <button id="ungroup-drawing" type="button" title="Edit the individual strokes in the selected drawing again" disabled>Ungroup drawing</button>
           <button id="lock-selected" type="button" title="Prevent the selected items from being dragged or deleted by accident">Lock selected</button>
           <button id="unlock-selected" type="button" title="Allow the selected items to be moved or deleted again">Unlock selected</button>
         </div>
@@ -618,6 +624,17 @@
 
   <input id="voyage-file" type="file" accept=".json,application/json" multiple hidden>
   <input id="track-file" type="file" accept=".txt,.jsonl,text/plain" hidden>
+  <input id="exchange-file" type="file" accept=".png,image/png" hidden>
+  <dialog id="exchange-dialog" class="floating-dialog" aria-labelledby="exchange-title">
+    <form method="dialog" class="dialog-card">
+      <h2 id="exchange-title"></h2>
+      <img id="exchange-preview" alt="Preview">
+      <label>Name<input id="exchange-name" maxlength="100" required></label>
+      <label id="exchange-option"><input type="checkbox" id="exchange-editable" checked> Include editable data</label>
+      <p class="fineprint" id="exchange-hint"></p>
+      <div class="dialog-actions"><button value="cancel" formnovalidate>Cancel</button><button value="accept" id="exchange-accept">Export</button></div>
+    </form>
+  </dialog>
   <input id="json-file" type="file" accept=".json,application/json,.xml,text/xml" hidden>
 
   <dialog id="chart-dialog">

@@ -79,11 +79,17 @@ Pushing a release tag (`vX.Y.Z`) runs `.github/workflows/linux-release.yml`, whi
 
 ## Chart files
 
-Exports are JSON objects of the form `{ "format": "sailwind-chartroom", "version": 1, "exportedAt": "...", "charts": [...] }`. Increase `SCHEMA_VERSION` in `src/model.mjs` when the saved shape of a chart changes in a way older versions can't read, upgrade older files in `importChartData`, and add a fixture to `tests/fixtures/` written by the previous version. Files from before the format label, and Sailwind Interactive Map exports, still import.
+JSON chart exports and backups use `{ "format": "sailwind-chartroom", "version": 4, "exportedAt": "...", "charts": [...] }`. Increase `SCHEMA_VERSION` in `src/model.mjs` when the saved shape of a chart changes in a way older versions can't read, upgrade older files in `importChartData`, and add a fixture to `tests/fixtures/` written by the previous version. Files from before the format label, and Sailwind Interactive Map exports, still import.
+
+### Editable PNGs
+
+`src/exchange.mjs` handles previews, placement and imports. `src/exchange-png.mjs` stores UTF-8 JSON in a private `swCh` chunk before `IEND`. Its version is independent of `SCHEMA_VERSION`. Version 1 carries `kind` (`chart` or `drawing`), `name` and `data`. A drawing contains only relative strokes. A chart includes its saved objects and embedded artwork. Image-only exports omit the chunk.
+
+The page sends PNG bytes as Base64 to the native hosts. Use the original export name to choose the encoding even when the player renames the file. Keep text exports in UTF-8. Run `node --test tests/art.test.mjs` and `npx playwright test tests/browser/exchange.spec.mjs` for the model and browser checks. On macOS, `swift test --package-path macos --filter ChartExportTests` checks renamed files.
 
 ### Drawing data
 
-A stroke stores its brush ID, colour, opacity, width, reference zoom and a flat list of longitude and latitude offsets from its anchor. A single pair of offsets represents a dot. Brush tips ship with the app. Imported pictures are stored separately in `imageAssets` and referenced by `artwork`. Keep brush IDs stable when changing labels.
+A stroke stores its brush ID, colour, opacity, width, reference zoom and a flat list of longitude and latitude offsets from its anchor. A single pair of offsets represents a dot. Grouped strokes keep their own IDs and share a `groupId` and `name`. Brush tips ship with the app. Imported pictures are stored separately in `imageAssets` and referenced by `artwork`. Keep brush IDs stable when changing labels.
 
 ## Sailwind theme images
 

@@ -117,7 +117,7 @@ async function connectDesktop({ post, listen }) {
     exportFile: (name, contents, _type, options = {}) => post({
       type: "export-file",
       name,
-      contents,
+      contents: _type === "image/png" ? contents.split(",")[1] : contents,
       ...(options?.id && { id: options.id }),
       ...(options?.openUrl && { openUrl: options.openUrl }),
       ...(options?.reveal && { reveal: true })
@@ -187,7 +187,7 @@ function connectBrowser() {
     },
     // A plain browser downloads the file.
     exportFile(name, contents, type) {
-      const url = URL.createObjectURL(new Blob([contents], { type }));
+      const url = type === "image/png" ? contents : URL.createObjectURL(new Blob([contents], { type }));
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = name;
@@ -400,7 +400,7 @@ async function connectDevice() {
       setTimeout(() => events.emit("saved", { ok: true }), 0);
     },
     exportFile(name, contents, type) {
-      const url = URL.createObjectURL(new Blob([contents], { type }));
+      const url = type === "image/png" ? contents : URL.createObjectURL(new Blob([contents], { type }));
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = name;

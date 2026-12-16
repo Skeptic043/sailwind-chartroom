@@ -544,9 +544,11 @@ internal sealed partial class MainForm : Form
         }
         try
         {
-            File.WriteAllText(dialog.FileName, export.Contents);
+            if (export.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                File.WriteAllBytes(dialog.FileName, Convert.FromBase64String(export.Contents));
+            else File.WriteAllText(dialog.FileName, export.Contents);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
         {
             MessageBox.Show(this, $"The file could not be saved:\n{error.Message}", "Sailwind Chartroom", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             Post(new { type = "export-result", id = export.Id, saved = false, opened = false });

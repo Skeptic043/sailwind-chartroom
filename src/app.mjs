@@ -1,3 +1,4 @@
+import { initExchange } from "./exchange.mjs";
 // Entry point: connects to the host, loads the workspace and wires the page's controls.
 import { MAX_CLOCK_PERCENT, MIN_CLOCK_PERCENT, archiveActiveRoute, createLine, sailMasterRoute, savedRouteForPoint } from "./model.mjs";
 import { connectHost } from "./host.mjs";
@@ -327,6 +328,7 @@ function formatImportAge(modified) {
   if (hours < 48) return `updated ${hours} hour${hours === 1 ? "" : "s"} ago`;
   return `updated ${Math.round(hours / 24)} days ago`;
 }
+initExchange();
 elements["export-json"].addEventListener("click", exportActiveChart);
 elements["export-csv"].addEventListener("click", exportLocationsCsv);
 elements["export-all"].addEventListener("click", exportWorkspace);

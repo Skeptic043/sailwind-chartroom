@@ -112,7 +112,7 @@ export function setOverlay(draw) {
   overlay = draw;
 }
 
-export function drawChart() {
+export function drawChart(exporting = false) {
   if (pendingDraw) {
     cancelAnimationFrame(pendingDraw);
     pendingDraw = 0;
@@ -168,7 +168,7 @@ export function drawChart() {
   drawRoute(palette, chart, layers);
   // Recorded positions sit above route lines, which often run along them.
   drawComparisons(palette);
-  drawExportRange(palette);
+  if (exporting !== true) drawExportRange(palette);
   if (layers.track && layers.navigatorFixes) drawNavigatorFixes(palette, chart, layers);
   const lastPosition = layers.track ? drawTrack(palette, chart, layers) : null;
   if (layers.deadReckoning) drawDrPositions(palette, chart, layers);
@@ -176,6 +176,7 @@ export function drawChart() {
   drawNotes(palette);
   // Where you are now stays in sight above islands and locations.
   if (lastPosition) drawLastPosition(lastPosition, palette, layers.labels);
+  if (exporting === true) return;
   overlay(palette);
   drawArtOverlay(chart, layers);
   drawCompassRose(width - 56, height - 64, palette);
@@ -1410,7 +1411,7 @@ function updateZoomLabel() {
   elements["zoom-label"].textContent = `${nmPerHundredPixels.toFixed(digits)} nm / 100 px`;
 }
 
-export function fitData() {
+export function fitData(exporting = false) {
   const chart = activeChart();
   const layers = viewLayers(chart);
   // Only what the chart shows; hidden layers stay out of the fit.
@@ -1418,7 +1419,7 @@ export function fitData() {
     ...shownItems(chart, "measure", layers).flatMap((measure) => [measure, measure.end]), ...shownItems(chart, "wind", layers), ...shownItems(chart, "line", layers).flatMap((line) => [line, line.end])];
   addArtBounds(chart, layers, points);
   // A Scrambled Seas world's map counts while it is shown, so the whole world fits on screen.
-  for (const { centre, kind } of vanillaIslands(chart, layers)) if (kind === "imported" || kind === "scrambled") points.push(centre);
+  for (const { centre, kind } of vanillaIslands(chart, layers)) if (exporting === true || kind === "imported" || kind === "scrambled") points.push(centre);
   for (const feature of shownItems(chart, "feature", layers)) {
     points.push(feature);
     if (feature.rangeNm) points.push(...[0, 90, 180, 270].map((bearing) => destinationPoint(feature, bearing, feature.rangeNm)));
@@ -1442,6 +1443,17 @@ export function fitData() {
     if (layers.searchLines) points.push(search);
     for (const nm of edges) points.push(...[extent.fromDeg, search.bearing, extent.toDeg].map((bearing) => destinationPoint(search, bearing, nm)));
   }
+  if (exporting === true) {
+    for (const p of shownItems(chart, "note", layers)) points.push(p);
+    for (const fix of shownItems(chart, "fix", layers)) if (Number.isFinite(fix.lat) && Number.isFinite(fix.lon)) points.push(fix);
+    if (layers.drawings) for (const s of chart.strokes) {
+      const pad = s.width/s.baseZoom;
+      points.push({lat:s.lat-pad,lon:s.lon-pad},{lat:s.lat+pad,lon:s.lon+pad});
+    }
+    for (const c of chart.comparisons) if (c.shown !== false) for (const p of c.points ?? []) points.push(p);
+    if (points.length) fitPoints(points,true);
+    return;
+  }
   if (!points.length) {
     activeChart().view = { lat: 10, lon: 0, zoom: 5 };
     persist(); drawChart(); return;
@@ -1450,7 +1462,7 @@ export function fitData() {
 }
 
 // Loops rather than Math.min(...list): a long track has more positions than a call takes arguments.
-export function fitPoints(points) {
+export function fitPoints(points, exporting = false) {
   const bounds = { minLat: Infinity, maxLat: -Infinity, minLon: Infinity, maxLon: -Infinity };
   for (const point of points) {
     bounds.minLat = Math.min(bounds.minLat, point.lat);
@@ -1464,9 +1476,9 @@ export function fitPoints(points) {
   activeChart().view = {
     lat: (bounds.minLat + bounds.maxLat) / 2,
     lon: (bounds.minLon + bounds.maxLon) / 2,
-    zoom: clamp(Math.min((rectangle.width - 100) / width, (rectangle.height - 100) / height), MIN_ZOOM, MAX_ZOOM)
+    zoom: clamp(Math.min(Math.max(1,rectangle.width - 100) / width, Math.max(1,rectangle.height - 100) / height), exporting ? 0.001 : MIN_ZOOM, MAX_ZOOM)
   };
-  persist(); drawChart();
+  if (!exporting) { persist(); drawChart(); }
 }
 
 export function centerOn(point) {
