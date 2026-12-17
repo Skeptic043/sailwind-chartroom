@@ -9,6 +9,7 @@ const HULLS = Object.freeze({
   kakam: { deckY: 34, points: [[8, 33], [28, 35], [92, 32], [83, 40], [30, 42], [13, 39]] },
   happyBay: { deckY: 30, points: [[4, 25], [18, 29], [86, 29], [96, 24], [91, 37], [81, 44], [28, 45], [9, 39]] },
   clipper: { deckY: 31, points: [[2, 27], [17, 31], [98, 25], [89, 39], [22, 43], [7, 37]] },
+  swan: { deckY: 30, points: [[3, 24], [15, 24], [20, 30], [97, 26], [88, 40], [25, 43], [8, 37]] },
   shba: { deckY: 31, points: [[5, 29], [17, 32], [94, 27], [86, 40], [28, 43], [10, 38]] },
   gloriana: { deckY: 27, points: [[3, 17], [18, 18], [27, 27], [95, 24], [88, 42], [28, 45], [8, 37]] },
   aelasyl: { deckY: 26, points: [[3, 17], [18, 17], [25, 25], [88, 26], [97, 19], [92, 36], [84, 44], [25, 46], [7, 37]] },
@@ -58,7 +59,8 @@ export const BOAT_CATALOG = Object.freeze([
   boat("paraw/paraw", "Paraw", "Paraw", "Small", 14.4, { hull: "paraw", rigs: [rig(50, 6, "crab", 28, 1)], outriggers: true }),
   boat("san-juan/san-juan", "San Juan", "San Juan", "Medium", 22.0, { hull: "sanJuan", rigs: [rig(33, 6, "lateen", 24, -1), rig(61, 8, "lateen", 22, -1), rig(62, 11, "staysail", 29, 1, { mast: false })], structures: [[[6, 19], [23, 19], [28, 28], [8, 28]]], bowsprit: true }),
   boat("shattered-seas/shba", "Sh'ba", "Shattered Seas", "Medium", 19.2, { hull: "shba", rigs: [rig(44, 6, "gaff", 23, -1), rig(72, 9, "lateen", 22, -1)], structures: [[[8, 24], [23, 24], [29, 31], [10, 31]]], bowsprit: true }),
-  boat("shattered-seas/clipper", "Clipper", "Shattered Seas", "Large", 39.5, { hull: "clipper", rigs: [rig(30, 3, "square", 22, 1, { tiers: 2 }), rig(52, 2, "square", 24, 1, { tiers: 2 }), rig(74, 5, "square", 20, 1, { tiers: 2 })], structures: [[[4, 21], [21, 21], [27, 30], [6, 30]]], bowsprit: true, sternFlag: true })
+  boat("shattered-seas/clipper", "Clipper", "Shattered Seas", "Large", 39.5, { hull: "clipper", rigs: [rig(30, 3, "square", 22, 1, { tiers: 2 }), rig(52, 2, "square", 24, 1, { tiers: 2 }), rig(74, 5, "square", 20, 1, { tiers: 2 })], structures: [[[4, 21], [21, 21], [27, 30], [6, 30]]], bowsprit: true, sternFlag: true }),
+  boat("swan/swan", "Swan", "Swan", "Large", 34, { hull: "swan", rigs: [rig(62, 2, "square", 26, 1, { tiers: 2 }), rig(41, 8, "gaff", 18, -1)], bowsprit: true, sternFlag: true })
 ]);
 
 const BY_ID = new Map(BOAT_CATALOG.map((entry) => [entry.id, entry]));

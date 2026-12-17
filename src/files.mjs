@@ -1,5 +1,5 @@
 // Imports from files the player chooses, and exports written through the host's save dialog.
-import { exportFile, featuresToCsv, importChartData, importScrambledSeas, isVoyageRecorderText, parseTrackText, readVoyageRecorder } from "./model.mjs";
+import { exportFile, featuresToCsv, importChartData, importScrambledSeas, isVoyageRecorderText, parseTrackText, readVoyageRecorder, useGameClock } from "./model.mjs";
 import { parseScrambledSeasXml } from "./scrambled-seas.mjs";
 import { addRecordingExtras, applyMarks, discoveredMarks } from "./discoveries.mjs";
 import { showToast } from "./dom.mjs";
@@ -18,6 +18,8 @@ export function importTrackText(text) {
     if (points.length) revealLayer(chart, "track", points[0]);
     // Ports, landfalls and missions become marks too, as when following the recording.
     if (!voyage) return;
+    // Its miles follow the game clock it was recorded at (TimeScale), so the chart counts the same miles.
+    if (voyage.clock) useGameClock(chart.clockPercent = voyage.clock);
     const marks = discoveredMarks(chart, voyage, { clearReached: workspace.settings.clearReachedAreas });
     applyMarks(chart, marks);
     for (const feature of marks.features) revealLayer(chart, "feature", feature);

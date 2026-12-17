@@ -50,6 +50,13 @@ export const context = canvas.getContext("2d");
 // macOS app uses, doesn't focus buttons and checkboxes when they're clicked, so clicks count as well.
 let lastTouched = null;
 for (const type of ["pointerdown", "focusin"]) document.addEventListener(type, (event) => { lastTouched = event.target; }, true);
+
+// A field being typed in is saved before a click anywhere else acts. The chart picks a new item on pointerdown,
+// before the browser would blur the field, so its change would otherwise be saved to the newly picked item.
+document.addEventListener("pointerdown", (event) => {
+  const field = document.activeElement;
+  if (field?.matches?.("input, textarea, select") && !field.contains(event.target)) field.blur();
+}, true);
 export function keysBelongTo(box) {
   return box.contains(lastTouched);
 }

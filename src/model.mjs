@@ -1345,7 +1345,7 @@ function sanitizeArt(value, stroke) {
       screenX: clampNumber(value.screenX, 0, 1, 0.5),
       screenY: clampNumber(value.screenY, 0, 1, 0.5)
     }),
-    style: ["ink", "parchment"].includes(value.style) ? value.style : "original"
+    style: ["ink", "parchment", "oil"].includes(value.style) ? value.style : "original"
   };
 }
 
@@ -1673,6 +1673,8 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   let session = null;
   // Voyage Recorder's keys as last written, on a session line or a keys line.
   let keys = null;
+  // The game clock the recording's miles were read at (TimeScale), the latest one given, or null.
+  let clock = null;
   // Climate's settings when a climate line changed them after the latest session line.
   let climate = null;
   let fixes = [];
@@ -1727,6 +1729,9 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
       continue;
     }
     if ((record?.type === "session" || record?.type === "keys") && record.keys) keys = sanitizeRecorderKeys(record.keys) ?? keys;
+    if ((record?.type === "session" || record?.type === "mission") && Number.isFinite(record.clock) && record.clock > 0) {
+      clock = clampNumber(record.clock, MIN_CLOCK_PERCENT, MAX_CLOCK_PERCENT, 100);
+    }
     if (record?.type === "undo" && cleanText(record.id, 40)) {
       const id = cleanText(record.id, 40);
       const index = points.findIndex((point) => point.markId === id);
@@ -1846,7 +1851,7 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   carry.newSession = newSession;
   carry.game = game;
   carry.vanilla = vanilla;
-  return { points, ports, landfalls, missions, notes, visits, fixes, session, climate, keys, newGames, undone, stoppedAtNewGame };
+  return { points, ports, landfalls, missions, notes, visits, fixes, session, climate, keys, clock, newGames, undone, stoppedAtNewGame };
 }
 
 // What a Voyage Recorder session line says about the game it records: which game, the world (vanilla or a

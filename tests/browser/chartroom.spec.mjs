@@ -30,6 +30,24 @@ test("adds, edits and deletes a location, saving each change", async ({ chartroo
   await expect.poll(async () => (await chartroom.chart()).features.length).toBe(0);
 });
 
+test("notes typed for one location are kept when the chart is clicked to pick another", async ({ chartroom, page }) => {
+  await chartroom.open();
+  for (const [x, y, name] of [[500, 300, "Gold Rock"], [700, 500, "Dragon Cliffs"]]) {
+    await chartroom.press("l");
+    await chartroom.clickChart(x, y);
+    await page.locator("#feature-name").fill(name);
+    await page.locator("#feature-name").press("Enter");
+  }
+  await chartroom.press("v");
+  await chartroom.clickChart(500, 300);
+  await expect(page.locator("#feature-name")).toHaveValue("Gold Rock");
+  await page.locator("#feature-notes").fill("Buys rum cheap");
+  // Straight to the other location, with no Tab or click elsewhere first.
+  await chartroom.clickChart(700, 500);
+  await expect(page.locator("#feature-name")).toHaveValue("Dragon Cliffs");
+  await expect.poll(async () => (await chartroom.chart()).features.map((feature) => feature.notes ?? "")).toEqual(["Buys rum cheap", ""]);
+});
+
 test("a reload keeps edits made since launch", async ({ chartroom, page }) => {
   await chartroom.open();
   await chartroom.press("l");

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.9
+
+#### New
+- Added the [Swan](https://github.com/Regnion/Swan-class_Sloop-of-War) to the boat markers
+- Added an `Oil` appearance for artwork
+- Note and encounter popouts can be resized
+- Route legs show the compass point beside the bearing (thank you Dixit on Discord for the suggestion)
+
+#### Fixed
+- Clicking the chart straight after typing in a field, such as a location's `Notes`, no longer loses what you typed (thank you Dixit and HerpDerp on Discord for the report)
+- `Game clock %` is now set from [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) recordings and synced [Chartroom at Sea](https://github.com/Skeptic043/Chartroom-at-Sea) charts, so mission search areas land where they're supposed to with the [TimeScale](https://github.com/NANDbrew/TimeScale) mod (thank you Dixit on Discord for the report)
+
 ## 0.17.4
 
 #### New

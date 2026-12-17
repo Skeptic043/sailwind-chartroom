@@ -370,7 +370,6 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 .note-popout {
   position: absolute;
   z-index: 8;
-  width: 260px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -405,7 +404,7 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
 .popout-type-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border: 0; background: transparent; text-align: left; font-size: 12.5px; }
 .popout-type-item:hover, .popout-type-item:focus-visible { background: var(--panel-2); }
 .popout-type-item[aria-checked="true"] { color: var(--accent-strong); font-weight: 650; }
-.note-popout textarea { min-height: 140px; height: 180px; resize: vertical; font-size: 13px; line-height: 1.45; }
+.note-popout textarea { width: 238px; min-width: 238px; max-width: min(720px, 70vw); min-height: 140px; height: 180px; resize: both; font-size: 13px; line-height: 1.45; }
 #chart-canvas.resize { cursor: ew-resize; }
 #chart-canvas.move-end { cursor: move; }
 #chart-canvas.dragging { cursor: grabbing; }
@@ -938,6 +937,7 @@ body.phone .track-key, body.phone .key-overlay { left: 10px !important; right: a
 body.phone .climate-winds-panel { top: auto !important; bottom: 70px !important; }
 /* A note opens as a sheet along the bottom rather than beside its icon. */
 body.phone .note-popout { position: fixed !important; z-index: 46; left: 0 !important; right: 0 !important; top: auto !important; bottom: var(--toolbar-height) !important; width: auto !important; max-height: 50dvh; border-radius: 14px 14px 0 0; }
+body.phone .note-popout textarea { width: auto; min-width: 0; max-width: none; resize: vertical; }
 /* Dialogs take the width, with a margin; Export a voyage is a half sheet so the track stays in view. */
 body.phone dialog { width: calc(100vw - 32px); max-width: none; }
 body.phone .dialog-card { padding: 18px; }

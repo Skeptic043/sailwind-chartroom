@@ -9,6 +9,11 @@ export function formatBearing(degrees) {
   return `${String(Math.round(degrees) % 360).padStart(3, "0")}° ${compassPoint(degrees)}`;
 }
 
+// A route leg's label: its miles and heading, in degrees and compass point as Measure gives them.
+export function routeLegLabel(leg) {
+  return `${formatNm(leg.nm)} nm · ${formatBearing(leg.bearing)}`;
+}
+
 // Release notes are short Markdown. Headings, bullets and paragraphs become lines; links keep their
 // address in brackets, since the page cannot open them.
 export function releaseNoteLines(notes) {

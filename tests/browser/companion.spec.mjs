@@ -767,3 +767,33 @@ test("map import shows discovered files without auto-importing and offers Browse
   await page.locator('#import-form button[type="submit"]').click();
   await expect.poll(() => page.evaluate(() => window.__host.imports.at(-1))).toEqual({ file: 1 });
 });
+
+test("a note's popout widens as well as lengthens when its text box is dragged out", async ({ chartroom, page }) => {
+  await chartroom.open();
+  await chartroom.press("n");
+  await chartroom.clickChart(300, 300);
+  const popout = page.locator("#note-popout");
+  const text = page.locator("#note-popout-text");
+  await expect(popout).toBeVisible();
+  const before = await popout.boundingBox();
+  const field = await text.boundingBox();
+  // The text box's own resize grip, in its bottom right corner.
+  await page.mouse.move(field.x + field.width - 3, field.y + field.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(field.x + field.width + 150, field.y + field.height + 60, { steps: 5 });
+  await page.mouse.up();
+  const after = await popout.boundingBox();
+  expect(after.width).toBeGreaterThan(before.width + 120);
+  expect(after.height).toBeGreaterThan(before.height + 40);
+
+  // Widened past the room on either side of its icon, it still stays on the chart.
+  const grown = await text.boundingBox();
+  await page.mouse.move(grown.x + grown.width - 3, grown.y + grown.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(grown.x + grown.width + 900, grown.y + grown.height, { steps: 5 });
+  await page.mouse.up();
+  const stage = await page.locator("#chart-canvas").boundingBox();
+  const wide = await popout.boundingBox();
+  expect(wide.x).toBeGreaterThanOrEqual(stage.x);
+  expect(wide.x + wide.width).toBeLessThanOrEqual(stage.x + stage.width);
+});

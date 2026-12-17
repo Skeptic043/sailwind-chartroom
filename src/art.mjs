@@ -1,4 +1,5 @@
 import { brushes, groups, loadTips, paintBrush } from "./brushes.mjs";
+import { oilPaint } from "./oil.mjs";
 import { makeId, pngSize, removeChartItems } from "./model.mjs";
 import { canvas, context, showToast } from "./dom.mjs";
 import { activeChart, workspace, persist, commit, isSelected, replaceSelectionState, revealLayer, selectedItem, selection, selectItem, viewLayers } from "./state.mjs";
@@ -455,7 +456,11 @@ function styledImage(asset, style, color) {
     surface.width = img.width; surface.height = img.height;
     const c = surface.getContext("2d");
     c.drawImage(img, 0, 0);
-    if (style !== "original") {
+    if (style === "oil") {
+      const pixels = c.getImageData(0, 0, img.width, img.height);
+      oilPaint(pixels.data, img.width, img.height);
+      c.putImageData(pixels, 0, 0);
+    } else if (style !== "original") {
       const pixels = c.getImageData(0, 0, img.width, img.height), d = pixels.data;
       const ink = style !== "parchment";
       const rgb = [240,210,157];

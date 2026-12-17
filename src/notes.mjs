@@ -23,6 +23,8 @@ let typingTimer = null;
 export function initNotes() {
   elements["note-popout-text"].maxLength = MAX_NOTE_LENGTH;
   elements["note-popout-close"].addEventListener("click", closeNote);
+  // Dragging the text box wider or taller moves the popout with it, so it stays beside its icon and on the chart.
+  new ResizeObserver(() => { if (!elements["note-popout"].hidden) positionNotePopout(); }).observe(elements["note-popout-text"]);
   elements["note-popout-text"].addEventListener("change", saveText);
   // The popout's title is the note's name: click it to edit, Enter to finish.
   elements["note-popout-title"].addEventListener("change", saveName);
@@ -135,7 +137,8 @@ export function positionNotePopout() {
   const width = popout.offsetWidth;
   const height = popout.offsetHeight;
   const right = icon.x + ICON_GAP_PX + width + EDGE_PX <= stage.width || icon.x < stage.width / 2;
-  const left = right ? icon.x + ICON_GAP_PX : icon.x - ICON_GAP_PX - width;
+  // A popout widened past the room on either side stays on the chart, over its icon if need be.
+  const left = Math.max(EDGE_PX, Math.min(right ? icon.x + ICON_GAP_PX : icon.x - ICON_GAP_PX - width, stage.width - width - EDGE_PX));
   const top = Math.min(Math.max(EDGE_PX, icon.y - height / 2), Math.max(EDGE_PX, stage.height - height - EDGE_PX));
   popout.classList.toggle("right", right);
   popout.classList.toggle("left", !right);

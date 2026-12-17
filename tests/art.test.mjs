@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createWorkspace, exportFile, importChartData, sanitizeChart, removeChartItems, translateChartItems, shownItems } from "../src/model.mjs";
 
 import { applyOps, createShadow, diffWorkspace } from "../src/sync.mjs";
+import { oilPaint } from "../src/oil.mjs";
 
 test("brush choices survive reload", () => {
   for (const brush of ["fine", "fountain", "calligraphy", "dry-ink", "mechanical", "sketch", "graphite", "charcoal", "round", "flat", "bristle", "highlighter", "stipple", "sponge", "splatter", "rake"]) {
@@ -143,4 +144,20 @@ test("a grouped drawing retains its name and parts through chart reload", () => 
   const strokes = ["a","b"].map(id => ({ ...data.strokes[0], id, groupId: "pair", name: "Compass" }));
   const chart = sanitizeChart({ strokes });
   assert.deepEqual(chart.strokes.map(s => [s.groupId,s.name]), [["pair","Compass"],["pair","Compass"]]);
+});
+
+test("the oil appearance survives reload, keeps hard edges and leaves transparency alone", () => {
+  const chart = sanitizeChart({ ...data, artwork: [{ ...data.artwork[0], style: "oil" }] });
+  assert.equal(sanitizeChart(chart).artwork[0].style, "oil");
+  const width = 64, height = 64, picture = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4;
+    picture.fill(x < width / 2 ? 30 : 220, i, i + 3);
+    picture[i + 3] = y * 4;
+  }
+  const oil = oilPaint(picture.slice(), width, height);
+  const row = (height / 2) * width * 4;
+  assert.ok(oil.every((value, i) => i % 4 !== 3 || value === picture[i]), "alpha changed");
+  assert.ok(oil.some((value, i) => i % 4 !== 3 && value !== picture[i]), "colours unchanged");
+  assert.ok(oil[row + (width / 2 - 2) * 4] < 100 && oil[row + (width / 2 + 1) * 4] > 150, "edge blurred");
 });

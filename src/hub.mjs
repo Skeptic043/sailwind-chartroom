@@ -185,6 +185,7 @@ function handleGameChart(message) {
     ...raw,
     id: chartId,
     name: raw.name || message.name || `Sea chart #${itemId}`,
+    gameMiles: true,
     gameRef
   });
   if (!incoming) return;

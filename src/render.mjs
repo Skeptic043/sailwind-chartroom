@@ -3,7 +3,7 @@ import { isDark, mapPalette, paperTile } from "./theme.mjs";
 import { MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
-import { clamp, formatBearing, formatDirection, formatNm, isNightTime, nearlyMultiple, shortCoordinate } from "./format.mjs";
+import { clamp, formatBearing, formatDirection, formatNm, isNightTime, nearlyMultiple, routeLegLabel, shortCoordinate } from "./format.mjs";
 import { canvas, context, elements } from "./dom.mjs";
 import { addArtBounds, drawArt, drawArtOverlay } from "./art.mjs";
 import { activeChart, isSelected, persist, viewLayers, workspace } from "./state.mjs";
@@ -1023,7 +1023,7 @@ function drawSavedRoutes(palette, chart, layers) {
       if (active) drawLegArrow(leg, palette.route);
       if (active && layers.routeDistances && labelVisible("saved-leg", `${route.id}:${index}`)) {
         const mid = worldToScreen(leg.mid);
-        labelPill(`${formatNm(leg.nm)} nm · ${Math.round(leg.bearing)}°`, mid.x, mid.y - 12, palette);
+        labelPill(routeLegLabel(leg), mid.x, mid.y - 12, palette);
       }
     });
     for (const point of route.points) {
@@ -1055,7 +1055,7 @@ function drawRoute(palette, chart, layers) {
     drawLegArrow(leg, palette.route);
     if (layers.routeDistances && labelVisible("route-leg", index)) {
       const mid = worldToScreen(leg.mid);
-      labelPill(`${formatNm(leg.nm)} nm · ${Math.round(leg.bearing)}°`, mid.x, mid.y - 12, palette);
+      labelPill(routeLegLabel(leg), mid.x, mid.y - 12, palette);
     }
   });
   route.forEach((point, index) => {

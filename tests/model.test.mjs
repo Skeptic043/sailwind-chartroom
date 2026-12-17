@@ -449,11 +449,12 @@ test("preserves deliberately blank location and rough-area names", () => {
 });
 
 test("bundles distinct stock and mod boat markers without Leopard's companion cutter", () => {
-  assert.equal(BOAT_CATALOG.length, 22);
+  assert.equal(BOAT_CATALOG.length, 23);
   assert.equal(new Set(BOAT_CATALOG.map((boat) => boat.id)).size, BOAT_CATALOG.length);
   assert.equal(BOAT_CATALOG.filter((boat) => boat.provider === "Vanilla").length, 8);
   assert.equal(boatById("dinghies/cutter").name, "Cutter");
   assert.equal(boatById("san-juan/san-juan").name, "San Juan");
+  assert.equal(boatById("swan/swan").name, "Swan");
   assert.equal(boatById("age-of-exploration/cagafuego").name, "Cagafuego");
   assert.equal(boatById("age-of-exploration/cagafuego").lengthM, 43.3);
   assert.equal(BOAT_CATALOG.some((boat) => boat.id === "hms-leopard/cutter"), false);
@@ -1061,6 +1062,28 @@ test("Voyage Recorder ports and missions become locations and search areas, once
   assert.deepEqual([again.features, again.searches, again.cleared, again.answered], [[], [], [], []], "reading the same log again changes nothing");
 });
 
+test("a recording's game clock (TimeScale) sets the chart's miles, so its missions land where the game means", async () => {
+  const { readVoyageRecorder, searchExtent, useGameClock } = await import("../src/model.mjs");
+  const { applyMarks, discoveredMarks } = await import("../src/discoveries.mjs");
+  const log = [
+    '{"type":"session","day":1,"hour":7,"game":"g","world":{"kind":"vanilla"},"clock":100}',
+    '{"type":"mission","day":1,"hour":8,"origin":"Here","originLat":0,"originLon":0,"destination":"There","heading":90,"points":16,"miles":70,"clock":50}'
+  ].join("\n");
+  const found = readVoyageRecorder(log);
+  assert.equal(found.clock, 50, "the latest clock the recording gives");
+  assert.equal(readVoyageRecorder('{"type":"session","day":1,"hour":7,"game":"g"}').clock, null, "older recordings give no clock");
+  const chart = createChart();
+  chart.clockPercent = found.clock;
+  applyMarks(chart, discoveredMarks(chart, found));
+  try {
+    useGameClock(chart.clockPercent);
+    const { centre } = searchExtent(chart.searches[0]);
+    assert.ok(Math.abs(centre.lon - 1) < 0.01 && Math.abs(centre.lat) < 0.01, `70 miles at 50% landed at ${centre.lon}° instead of 1°`);
+  } finally {
+    useGameClock(100);
+  }
+});
+
 test("a port reached removes the rough areas marked for it and charts the island", async () => {
   const { discoveredMarks, applyMarks } = await import("../src/discoveries.mjs");
   const chart = createChart();
@@ -1308,4 +1331,10 @@ test("Show map draws a mod island only while its own switch is on, even when Voy
   imported.layers.modHuelva = true;
   assert.deepEqual(mapIslands(imported).map(({ island }) => island.id), ["age-of-exploration/huelva"]);
   assert.deepEqual(shownItems(imported, "map-island").map((item) => item.id), ["age-of-exploration/huelva"]);
+});
+
+test("route legs read their heading as Measure does, compass point included", async () => {
+  const { routeLegLabel } = await import("../src/format.mjs");
+  assert.equal(routeLegLabel({ nm: 12.34, bearing: 45 }), "12.3 nm · 045° NE");
+  assert.equal(routeLegLabel({ nm: 140, bearing: 191.25 }), "140 nm · 191° SbW");
 });

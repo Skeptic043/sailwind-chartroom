@@ -1,6 +1,6 @@
 // Follows Voyage Recorder or Coordinate Viewer as it records: the desktop host finds or asks for the file,
 // watches it and sends each new run of lines.
-import { isVoyageRecorderText, parseTrackText, readVoyageRecorder } from "./model.mjs";
+import { isVoyageRecorderText, parseTrackText, readVoyageRecorder, useGameClock } from "./model.mjs";
 import { addRecordingExtras, applyMarks, discoveredMarks, hasMarks } from "./discoveries.mjs";
 import { elements, showToast } from "./dom.mjs";
 import { activeChart, appendOutsideHistory, changeOutsideHistory, host, insertOutsideHistory, live, persist, revealLayer, workspace } from "./state.mjs";
@@ -91,7 +91,7 @@ function addPositions(text) {
   // Its chart was deleted, so there is nowhere left to put the positions.
   if (!chart) return host.stopTrack();
   let points;
-  let found = { ports: [], landfalls: [], missions: [], notes: [], visits: [], fixes: [], session: null, climate: null, keys: null, newGames: 0, undone: [] };
+  let found = { ports: [], landfalls: [], missions: [], notes: [], visits: [], fixes: [], session: null, climate: null, keys: null, clock: null, newGames: 0, undone: [] };
   // Only the latest game in the whole file joins the chart.
   const firstRun = wholeFile;
   wholeFile = false;
@@ -109,6 +109,9 @@ function addPositions(text) {
     followedChartId = null;
     host.stopTrack();
   }
+  // Its miles follow the game clock it was recorded at (TimeScale), so the chart counts the same miles.
+  if (found.clock && found.clock !== chart.clockPercent) changeOutsideHistory(chart, (target) => { target.clockPercent = found.clock; });
+  useGameClock(chart.clockPercent);
   const marks = discoveredMarks(chart, found, { clearReached: workspace.settings.clearReachedAreas });
   if (found.keys) workspace.settings.recorderKeys = found.keys;
   const notes = addRecordingExtras(chart, found, {
