@@ -6,13 +6,13 @@ import { host, persist, workspace } from "./state.mjs";
 const STEPS = [
   {
     title: "The chart canvas",
-    body: "Drag to pan and scroll to zoom. Feel free to try clicking or testing each highlighted control as you go. Live cursor coordinates and zoom level stay in the bottom-left corner.",
+    body: "Drag to pan and scroll to zoom. Feel free to test each highlighted control as you go. Live cursor coordinates and zoom stay in the bottom-left corner.",
     target: () => document.getElementById("chart-canvas"),
     placement: "center"
   },
   {
     title: "Chart tools",
-    body: "Pick a tool here or press its shortcut key. Select & pan (V), Add location (L), Plot route (R) and Measure (M) cover most everyday charting.",
+    body: "Pick a tool here or press its shortcut. Add location (L), Measure (M), Plot route (R), Search area, Add DR, Draw and Add Art cover charting, navigation and custom artwork.",
     target: () => document.querySelector(".left-panel .tool-grid"),
     placement: "right"
   },
@@ -24,25 +24,34 @@ const STEPS = [
   },
   {
     title: "Chart items",
-    body: "Everything you place or record is listed here. Click any item to inspect, edit, hide or lock it.",
+    body: "Everything you place or record is listed here. Click any item to inspect, edit, hide or lock it. Shift-drag selects several items at once.",
     target: () => document.querySelector(".right-panel"),
     placement: "left"
   },
   {
+    title: "Sharing, mobile and Game link",
+    body: "Open File to manage charts, import or export editable chart and drawing PNGs, pair a phone or tablet with Mobile device link, or sync live with Chartroom at Sea via Game link.",
+    target: () => document.querySelector('.app-menu[data-menu="file"] > summary'),
+    placement: "bottom"
+  },
+  {
     title: "View and Map",
-    body: "Open View to turn chart marks, island outlines and your recorded track on or off. Map shows Sailwind's islands, mod islands and the winds whenever you want more reference.",
-    target: () => document.querySelector('.app-menu[data-menu="map"] > summary'),
+    body: "Open View to toggle chart marks, drawings, island outlines and tracks. Map reveals Sailwind's islands, mod islands, trade winds and Climate's seasonal winds whenever you want reference.",
+    target: () => [
+      document.querySelector('.app-menu[data-menu="view"] > summary'),
+      document.querySelector('.app-menu[data-menu="map"] > summary')
+    ],
     placement: "bottom"
   },
   {
     title: "Live tracking and Voyages",
-    body: "Use Voyage to follow your boat live with Voyage Recorder or Coordinate Viewer.",
+    body: "Use Voyage to follow your boat live with Voyage Recorder or Coordinate Viewer, compare saved voyages, or share voyages and races on Chartroom Voyages.",
     target: () => document.querySelector('.app-menu[data-menu="voyage"] > summary'),
     placement: "bottom"
   },
   {
     title: "You're ready to chart",
-    body: "Open Help > Help and shortcuts anytime for the full shortcut list, or File > Settings for themes and preferences. You can replay this tutorial from Help > Tutorial.",
+    body: "Open Help > Help and shortcuts anytime for the full shortcut list, or File > Settings for themes and preferences. Replay this tour from Help > Tutorial.",
     target: () => document.querySelector('.app-menu[data-menu="help"] > summary'),
     placement: "bottom"
   }
@@ -188,9 +197,18 @@ function renderStep() {
   nextBtn.focus();
 }
 
-function visibleRect(el) {
-  if (!el) return null;
-  const rect = el.getBoundingClientRect();
+function visibleRect(target) {
+  if (!target) return null;
+  if (Array.isArray(target)) {
+    const rects = target.map((el) => visibleRect(el)).filter(Boolean);
+    if (!rects.length) return null;
+    const left = Math.min(...rects.map((r) => r.left));
+    const top = Math.min(...rects.map((r) => r.top));
+    const right = Math.max(...rects.map((r) => r.right));
+    const bottom = Math.max(...rects.map((r) => r.bottom));
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  }
+  const rect = target.getBoundingClientRect();
   if (rect.width < 4 || rect.height < 4) return null;
   if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight) return null;
   return rect;

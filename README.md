@@ -2,6 +2,8 @@
 
 A charting desk for Sailwind. Mark islands, plot and save routes, narrow down islands from mission directions, navigate by dead reckoning, follow your boat live with [Voyage Recorder](https://github.com/Skeptic043/sailwind-voyage-recorder) or Coordinate Viewer, and publish your worlds, routes and races on [Chartroom Voyages](https://skeptic043.github.io/sailwind-chartroom-voyages/).
 
+New to Chartroom? See the [visual guide](GUIDE.md) or run `Help` > `Tutorial` inside the app.
+
 ## Screenshots
 
 ![Sailwind Chartroom using the Sailwind theme](assets/screenshots/sailwind-theme.webp)

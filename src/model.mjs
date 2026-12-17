@@ -39,7 +39,8 @@ export const VIEW_LON_LIMIT = 360;
 export const MIN_ZOOM = 1.5;
 // Close enough in for the smallest island to fill the chart.
 export const MAX_ZOOM = 100000;
-export const MAX_RANGE_NM = 500;
+export const MAX_SEARCH_NM = 180 * NM_PER_DEGREE * MAX_CLOCK_PERCENT / 100;
+export const MAX_RANGE_NM = MAX_SEARCH_NM;
 
 export function makeId(prefix = "id") {
   const token = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -822,7 +823,7 @@ function sanitizeSearch(value) {
 }
 
 // Halfway round the world at the fastest game clock: no mission can be farther than that.
-const MAX_SEARCH_NM = 180 * NM_PER_DEGREE * MAX_CLOCK_PERCENT / 100;
+// (Defined alongside MAX_RANGE_NM at the top of this file.)
 
 export function searchExtent(search) {
   const marginNm = search.distanceNm * search.tolerancePct / 100;
@@ -1457,7 +1458,7 @@ function sanitizeDrPosition(value) {
     lat: Number(value.lat),
     lon: Number(value.lon),
     t: Number.isFinite(value.t) && value.t >= 0 ? Number(value.t) : null,
-    sigmaNm: clampNumber(value.sigmaNm, 0, 5000, 0),
+    sigmaNm: clampNumber(value.sigmaNm, 0, MAX_RANGE_NM, 0),
     label: cleanText(value.label, 100),
     course: normalizeDegrees(Number(worked.course) || 0),
     speedKn: clampNumber(worked.speedKn, 0, 40, 0),

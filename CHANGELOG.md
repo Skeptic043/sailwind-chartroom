@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.4
+
+#### New
+- Added a visual [guide](https://github.com/Skeptic043/sailwind-chartroom/blob/main/GUIDE.md) with short looping clips covering locations, measuring, routing, search areas, and dead reckoning
+
+#### Changed
+- Updated `Help` > `Tutorial` to cover `File` (PNG sharing, `Mobile device link`, and `Game link` for [Chartroom at Sea](https://github.com/Skeptic043/Chartroom-at-Sea)) and highlight both `View` and `Map` together
+
+#### Fixed
+- Raised the `Rough area` radius and dead reckoning uncertainty caps to `252,000 nm` to match `Search area` so large areas no longer snap back to `500 nm`
+
 ## 0.17.2
 
 #### New

@@ -1551,11 +1551,11 @@ test("first-boot tutorial banner dismisses and saves, and Help > Tutorial launch
   await page.locator('.app-menu[data-menu="help"] > summary').click();
   await page.locator("#tutorial").click();
   await expect(page.locator("#tutorial-overlay")).toBeVisible();
-  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 1 of 7");
+  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 1 of 8");
   await page.locator("[data-tutorial-next]").click();
-  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 2 of 7");
+  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 2 of 8");
   await page.locator("[data-tutorial-back]").click();
-  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 1 of 7");
+  await expect(page.locator(".tutorial-step-count")).toHaveText("Step 1 of 8");
   await page.locator(".tutorial-close").click();
   await expect(page.locator("#tutorial-overlay")).toBeHidden();
 });
