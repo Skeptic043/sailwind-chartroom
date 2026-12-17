@@ -3,6 +3,15 @@
     <channel>
         <title>Sailwind Chartroom</title>
         <item>
+            <title>0.17.9</title>
+            <pubDate>Thu, 17 Dec 2026 22:47:21 +0000</pubDate>
+            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
+            <sparkle:version>0.17.9999</sparkle:version>
+            <sparkle:shortVersionString>0.17.9</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.9/SailwindChartroom-macos-universal-0.17.9.zip" length="2327483" type="application/octet-stream" sparkle:edSignature="NkvLfVRBnC2qtoLU48+HI7xxgoSHjb7thLUg8NWgPd8mU+StimVPM8kJ70glP1VMFsAlOwqPPQ/MBeGBkImhAw=="/>
+        </item>
+        <item>
             <title>0.17.4</title>
             <pubDate>Thu, 17 Dec 2026 00:21:13 +0000</pubDate>
             <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
@@ -19,15 +28,6 @@
             <sparkle:shortVersionString>0.17.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.2/SailwindChartroom-macos-universal-0.17.2.zip" length="2324263" type="application/octet-stream" sparkle:edSignature="i0Ao7p+rZ03kPQAT2ZYCL2TQ/Dkf2oCCVypj3gELONMzh19EN9H5ICouegY4HfwhyP2s6656qtzpvic1YcFTCw=="/>
-        </item>
-        <item>
-            <title>0.17.0</title>
-            <pubDate>Tue, 15 Dec 2026 19:24:27 +0000</pubDate>
-            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
-            <sparkle:version>0.17.999</sparkle:version>
-            <sparkle:shortVersionString>0.17.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.0/SailwindChartroom-macos-universal-0.17.0.zip" length="2316086" type="application/octet-stream" sparkle:edSignature="W9236tphf70o3rigd7EfDu2zhHdYq9+RSaVldI5L/PndMLzjUStiuFxrngvnkBzdQHIH8bhHU7P5OAp3dpxgAA=="/>
         </item>
         <item>
             <title>0.6.0-rc.1</title>
