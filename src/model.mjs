@@ -201,7 +201,8 @@ const VANILLA_MAP = Object.freeze(VANILLA_ISLANDS.map((island) => ({ island, cen
 // recording) when it has one, or else the game's own map ("vanilla"), plus any mod islands switched on. A
 // scrambled world lists the mod islands it moved, which wait for their switches too.
 function chartMap(chart, layers = chart.layers) {
-  const scrambled = chart.scramble || chart.recording?.world?.kind === "scrambled";
+  const layout = chart.gameRef?.layout;
+  const scrambled = layout ? layout.kind === "scrambled" : chart.scramble || chart.recording?.world?.kind === "scrambled";
   const base = scrambled ? scrambledMapIslands(chart).filter(({ island }) => modIslandSwitchedOn(island, layers)) : VANILLA_MAP;
   const modIslands = modMapIslands(layers);
   if (!modIslands.length) return base;
@@ -483,6 +484,11 @@ export function sanitizeGameRef(value) {
   if (!gameId || !itemId) return null;
   const ref = { gameId, itemId };
   if (Number.isInteger(value.saveSlot) && value.saveSlot >= 0) ref.saveSlot = value.saveSlot;
+  if (value.layout?.kind === "vanilla") ref.layout = { kind: "vanilla" };
+  if (value.layout?.kind === "scrambled") {
+    const islandOffsets = sanitizeOffsets(value.layout.islandOffsets);
+    if (islandOffsets) ref.layout = { kind: "scrambled", islandOffsets };
+  }
   return ref;
 }
 
@@ -491,6 +497,13 @@ export function cloneChartAsStandalone(chart) {
   const now = new Date().toISOString();
   copy.id = makeId("chart");
   copy.gameRef = null;
+  if (chart.gameRef?.layout?.kind === "scrambled" && !copy.scramble && !copy.recording?.islandOffsets?.length) {
+    copy.recording = {
+      ...(copy.recording && typeof copy.recording === "object" ? copy.recording : { game: "" }),
+      world: copy.recording?.world?.kind === "scrambled" ? copy.recording.world : { kind: "scrambled" },
+      islandOffsets: chart.gameRef.layout.islandOffsets.slice()
+    };
+  }
   copy.name = cleanText(`${chart.name} (copy)`, 80) || "Chart copy";
   copy.createdAt = now;
   copy.updatedAt = now;
@@ -1854,6 +1867,12 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   return { points, ports, landfalls, missions, notes, visits, fixes, session, climate, keys, clock, newGames, undone, stoppedAtNewGame };
 }
 
+// East and north in metres, one pair per island in game order.
+function sanitizeOffsets(offsets) {
+  return Array.isArray(offsets) && offsets.length > 0 && offsets.length <= 400 &&
+    offsets.length % 2 === 0 && offsets.every(Number.isFinite) ? offsets.slice() : null;
+}
+
 // What a Voyage Recorder session line says about the game it records: which game, the world (vanilla or a
 // Scrambled Seas world) and the loaded mods. Recordings from before 0.2.0 have only the game.
 export function sanitizeRecording(value) {
@@ -1865,9 +1884,7 @@ export function sanitizeRecording(value) {
     guid: cleanText(plugin?.guid, 200), name: cleanText(plugin?.name, 200), version: cleanText(plugin?.version, 40)
   })).filter((plugin) => plugin.guid) : null;
   const climate = sanitizeClimate(value.climate);
-  // Where Scrambled Seas moved each island, in metres east and north, by island number.
-  const offsets = world?.kind === "scrambled" && Array.isArray(value.islandOffsets) && value.islandOffsets.length <= 400 &&
-    value.islandOffsets.length % 2 === 0 && value.islandOffsets.every(Number.isFinite) ? value.islandOffsets.map(Number) : null;
+  const offsets = world?.kind === "scrambled" ? sanitizeOffsets(value.islandOffsets) : null;
   const terra = sanitizeTerraIncognita(value.terraIncognita);
   return {
     game: cleanText(value.game, 40),

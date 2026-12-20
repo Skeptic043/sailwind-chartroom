@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.11
+
+#### Fixed
+- Synced [Chartroom at Sea](https://github.com/Skeptic043/Chartroom-at-Sea) charts now keep the save's island positions (vanilla or [Scrambled Seas](https://github.com/NANDbrew/scrambled-seas)) separately from recordings and chart content, including when a recording is cleared, a conflict is resolved, or a chart is cloned with `Make editable copy` (thanks Trepnick on Discord for the report)
+
 ## 0.17.9
 
 #### New

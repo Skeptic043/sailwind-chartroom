@@ -831,6 +831,60 @@ function scrambleXml(count) {
     "  <archOffsets />", "  <islandOffsets>", vectors, "  </islandOffsets>", "</ScrambledSeasSaveContainer>"].join("\r\n");
 }
 
+test("a linked chart keeps the save's map after reload independently of its recording", async () => {
+  const { mapIslands, cloneChartAsStandalone } = await import("../src/model.mjs");
+  const chart = createChart();
+  chart.layers.vanillaMap = true;
+  chart.gameRef = { gameId: "save", itemId: 1, layout: { kind: "scrambled", islandOffsets: [9000, -18000] } };
+  const centre = islandById("alankh/gold_rock_city").sourceCenter;
+  const goldRock = (target = sanitizeWorkspace({ charts: [chart] }).charts[0]) => mapIslands(target)
+    .find(({ island }) => island.id === "alankh/gold_rock_city").centre;
+  assert.ok(Math.abs(goldRock().lon - centre.lon - 1) < 1e-4);
+  assert.ok(Math.abs(goldRock().lat - centre.lat + 2) < 1e-4);
+  const standalone = cloneChartAsStandalone(chart);
+  assert.equal(standalone.gameRef, null);
+  assert.ok(Math.abs(goldRock(standalone).lon - centre.lon - 1) < 1e-4);
+  assert.ok(Math.abs(goldRock(standalone).lat - centre.lat + 2) < 1e-4);
+  chart.recording = { world: { kind: "scrambled" }, islandOffsets: [9000, 9000] };
+  chart.gameRef.layout = { kind: "vanilla" };
+  assert.deepEqual(goldRock(), centre);
+  chart.gameRef.layout = { kind: "scrambled", islandOffsets: [9000] };
+  assert.ok(Math.abs(goldRock().lat - centre.lat - 1) < 1e-4);
+});
+
+test("gameRef.layout overrides conflicting or absent recording/scramble data and rejects malformed offsets", async () => {
+  const { mapIslands, cloneChartAsStandalone, sanitizeGameRef } = await import("../src/model.mjs");
+  const centre = islandById("alankh/gold_rock_city").sourceCenter;
+  const goldRock = (chart) => mapIslands(chart).find(({ island }) => island.id === "alankh/gold_rock_city").centre;
+
+  // Malformed layouts are dropped instead of replacing a valid map with broken offsets.
+  for (const bad of [
+    { kind: "scrambled", islandOffsets: [] },
+    { kind: "scrambled", islandOffsets: [9000, 9000, 9000] },
+    { kind: "scrambled", islandOffsets: [9000, Number.NaN] }
+  ]) {
+    assert.equal(sanitizeGameRef({ gameId: "save", itemId: 1, layout: bad }).layout, undefined);
+  }
+
+  // A vanilla recording on a live scrambled save (e.g. after importing a chart) cannot un-scramble the map.
+  const chart = createChart();
+  chart.layers.vanillaMap = true;
+  chart.recording = { game: "save", world: { kind: "vanilla" } };
+  chart.gameRef = { gameId: "save", itemId: 1, layout: { kind: "scrambled", islandOffsets: [9000, -18000] } };
+  const loaded = sanitizeWorkspace({ charts: [chart] }).charts[0];
+  assert.ok(Math.abs(goldRock(loaded).lon - centre.lon - 1) < 1e-4);
+  assert.ok(Math.abs(goldRock(loaded).lat - centre.lat + 2) < 1e-4);
+
+  // Cloning a chart whose recording is already scrambled keeps its existing recording offsets unchanged.
+  const withRecording = createChart();
+  withRecording.layers.vanillaMap = true;
+  withRecording.recording = { game: "save", world: { kind: "scrambled" }, islandOffsets: [18000, 0] };
+  withRecording.gameRef = { gameId: "save", itemId: 1, layout: { kind: "scrambled", islandOffsets: [9000, -18000] } };
+  const cloned = cloneChartAsStandalone(withRecording);
+  assert.deepEqual(cloned.recording.islandOffsets, [18000, 0]);
+  assert.ok(Math.abs(goldRock(cloned).lon - centre.lon - 2) < 1e-4);
+});
+
 test("a Scrambled Seas save moves each Fire Fish Lagoon islet with the island it belongs to", () => {
   // Island N moves N degrees east: the West Islet is part of Sen'na (28), the South Island of Fire Fish Town (26).
   const chart = importScrambledSeas(parseScrambledSeasXml(scrambleXml(67)));

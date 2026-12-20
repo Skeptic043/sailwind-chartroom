@@ -8,6 +8,127 @@ const emit = (page, message) => page.evaluate((message) => window.__host.emit(me
 const savedName = (page) => page.evaluate(() => window.__host.workspace?.charts?.[0]?.name);
 const broadcasts = async (page) => (await sync(page)).filter((entry) => entry.type === "sync-broadcast").flatMap((entry) => entry.ops);
 
+test("Game Link keeps the save's islands separate from parchment content", async ({ chartroom, page }) => {
+  await chartroom.open(null, { devices: true });
+  await emit(page, { type: "game-joined" });
+  const send = (message) => emit(page, { type: "game-message", message });
+  const layout = { kind: "scrambled", islandOffsets: Array(200).fill(9000) };
+  const original = { type: "game-chart", gameId: "test", itemId: 1, chart: {
+    name: "Original", features: [{ id: "mine", name: "Mine", lat: 30, lon: 1 }],
+    segments: [{ id: "line", lat: 30, lon: 1, end: { lat: 31, lon: 2 }, color: "blue" }]
+  } };
+  await send({ ...original, layout });
+  const first = await chartroom.chart();
+  expect(first.gameRef.layout).toEqual(layout);
+  expect(first.recording).toBeNull();
+  await send({ ...original, itemId: 2, chart: { name: "Found" } });
+  expect((await chartroom.chart()).id).toBe("game:test:2");
+  await send({ type: "game-ops", chartId: "game:test:2", ops: [], layout });
+  expect((await chartroom.chart()).gameRef.layout).toEqual(layout);
+  const echoedGameRef = (await sync(page)).some((entry) =>
+    entry.message?.type === "game-ops" && entry.message.ops?.some((op) => op.op === "field" && op.key === "gameRef"));
+  expect(echoedGameRef).toBe(false);
+  await send({ type: "game-active-chart", chartId: first.id });
+  expect(await chartroom.chart()).toEqual(first);
+  await emit(page, { type: "game-left" });
+  await emit(page, { type: "game-joined" });
+  await send({ ...original, chart: { ...original.chart, name: "Changed" } });
+  await page.locator('#game-conflict-form button[value="game"]').click();
+  const changed = await chartroom.chart();
+  expect(changed.gameRef.layout).toEqual(layout);
+  expect(changed.features).toEqual(first.features);
+  expect(changed.segments).toEqual(first.segments);
+  await send({ ...original, layout: { kind: "vanilla" } });
+  await page.locator('#game-conflict-form button[value="desktop"]').click();
+  expect((await chartroom.chart()).gameRef.layout).toEqual({ kind: "vanilla" });
+  expect((await sync(page)).find((entry) => entry.message?.type === "game-replace").message.chart.name).toBe("Changed");
+});
+
+test("scrambled layout survives clearing recording, malformed or missing layouts, and switching to a found chart", async ({ chartroom, page }) => {
+  const offsets = [9000, -18000];
+  const layout = { kind: "scrambled", islandOffsets: offsets };
+  const features = [{ id: "mine", name: "Mine", lat: 30, lon: 1 }];
+  const segments = [{ id: "line", lat: 30, lon: 1, end: { lat: 31, lon: 2 }, color: "blue" }];
+  const seedChart = {
+    id: "game:test:1", name: "Main", gameRef: { gameId: "test", itemId: 1 },
+    layers: { vanillaMap: true },
+    recording: { game: "save-1", world: { kind: "scrambled" }, islandOffsets: offsets },
+    features, segments, updatedAt: "2026-01-01T00:00:00.000Z"
+  };
+  await chartroom.open({ version: 3, activeChartId: "game:test:1", charts: [seedChart] }, { devices: true });
+  await emit(page, { type: "device-joined", deviceId: "phone" });
+  await emit(page, { type: "game-joined" });
+  const send = (message) => emit(page, { type: "game-message", message });
+
+  // Older game chart without layout or recording opens a conflict; accepting game promotes legacy recording offsets.
+  await send({ type: "game-chart", gameId: "test", itemId: 1, chart: { name: "Main", features, segments, recording: null } });
+  await page.locator('#game-conflict-form button[value="game"]').click();
+  let main = await chartroom.chart();
+  expect(main.gameRef.layout).toEqual(layout);
+  expect(main.recording).toBeNull();
+  expect(main.features).toMatchObject(features);
+  expect(main.segments).toMatchObject(segments);
+
+  // Syncing a found shipwreck chart (no recording) switches active chart while both keep scrambled islands.
+  await send({ type: "game-chart", gameId: "test", itemId: 2, layout, chart: { name: "Shipwreck", features: [{ id: "wreck", name: "Wreck", lat: 32, lon: 2 }] } });
+  expect((await chartroom.chart()).id).toBe("game:test:2");
+  expect((await chartroom.chart()).gameRef.layout).toEqual(layout);
+  await send({ type: "game-active-chart", chartId: "game:test:1" });
+  expect((await chartroom.chart()).id).toBe("game:test:1");
+
+  // Null or malformed layout updates must leave the confirmed scrambled layout intact.
+  const savesBefore = await page.evaluate(() => window.__host.saves);
+  const updatedBefore = (await chartroom.chart()).updatedAt;
+  await send({ type: "game-ops", chartId: "game:test:1", ops: [], layout: null });
+  await send({ type: "game-ops", chartId: "game:test:1", ops: [], layout: { kind: "scrambled", islandOffsets: [] } });
+  expect((await chartroom.chart()).gameRef.layout).toEqual(layout);
+  expect((await chartroom.chart()).updatedAt).toBe(updatedBefore);
+  expect(await page.evaluate(() => window.__host.saves)).toBe(savesBefore);
+
+  // A valid layout-only update persists once, forwards to paired devices, bumps nothing in content, and does not echo gameRef to the game.
+  const updatedLayout = { kind: "scrambled", islandOffsets: [18000, -9000] };
+  await send({ type: "game-ops", chartId: "game:test:1", ops: [], layout: updatedLayout });
+  main = await chartroom.chart();
+  expect(main.gameRef.layout).toEqual(updatedLayout);
+  expect(main.updatedAt).toBe(updatedBefore);
+  expect(await page.evaluate(() => window.__host.saves)).toBe(savesBefore + 1);
+  await expect.poll(async () => (await broadcasts(page)).some((op) => op.op === "field" && op.key === "gameRef" && op.value?.layout?.islandOffsets?.[0] === 18000)).toBe(true);
+  const echoedGameRef = (await sync(page)).some((entry) =>
+    entry.message?.type === "game-ops" && entry.message.ops?.some((op) => op.op === "field" && op.key === "gameRef"));
+  expect(echoedGameRef).toBe(false);
+
+  // A layout-only update while a conflict is pending updates the chart's map regardless of the player's choice.
+  await emit(page, { type: "game-left" });
+  await emit(page, { type: "game-joined" });
+  await send({ type: "game-chart", gameId: "test", itemId: 1, chart: { name: "Main edited", features, segments } });
+  await send({ type: "game-ops", chartId: "game:test:1", ops: [], layout });
+  await page.locator('#game-conflict-form button[value="desktop"]').click();
+  expect((await chartroom.chart()).gameRef.layout).toEqual(layout);
+  expect((await chartroom.chart()).features).toMatchObject(features);
+  expect((await chartroom.chart()).segments).toMatchObject(segments);
+});
+
+test("legacy linked chart keeps scrambled layout when a game-ops batch clears recording before layout arrives", async ({ chartroom, page }) => {
+  const offsets = [9000, -18000];
+  const features = [{ id: "mine", name: "Mine", lat: 30, lon: 1 }];
+  const seedChart = {
+    id: "game:test:1", name: "Main", gameRef: { gameId: "test", itemId: 1 },
+    layers: { vanillaMap: true },
+    recording: { game: "save-1", world: { kind: "scrambled" }, islandOffsets: offsets },
+    features
+  };
+  await chartroom.open({ version: 3, activeChartId: "game:test:1", charts: [seedChart] }, { devices: true });
+  await emit(page, { type: "game-joined" });
+  const send = (message) => emit(page, { type: "game-message", message });
+  // Same content with recording matches silently (no layout sent yet).
+  await send({ type: "game-chart", gameId: "test", itemId: 1, chart: { name: "Main", features, recording: seedChart.recording } });
+  await send({ type: "game-ops", chartId: "game:test:1", ops: [{ op: "field", chartId: "game:test:1", key: "recording", value: null, base: seedChart.recording }] });
+  const after = await chartroom.chart();
+  expect(after.recording).toBeNull();
+  expect(after.gameRef.layout).toEqual({ kind: "scrambled", islandOffsets: offsets });
+  expect(after.features).toMatchObject(features);
+});
+
 async function join(chartroom, page) {
   await chartroom.open(null, { devices: true });
   await emit(page, { type: "device-joined", deviceId: "phone" });

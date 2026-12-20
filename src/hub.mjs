@@ -3,7 +3,7 @@
 // loopback as a distinct "game" peer that owns only its opted-in parchments. Every change desktop saves goes
 // out to connected devices (whole workspace) and to the game (only live game-owned charts).
 import { CHART_FIELDS, ITEM_LISTS, SET_LISTS, applyOps, chartsDiffer, createChartShadow, createShadow, diffChart, diffWorkspace } from "./sync.mjs";
-import { sanitizeChart } from "./model.mjs";
+import { sanitizeChart, sanitizeGameRef } from "./model.mjs";
 import { elements, showToast } from "./dom.mjs";
 import { historyCopies, host, isReadOnly, liveGame, onPersist, persist, resetHistory, settleAfterOutsideChange, workspace } from "./state.mjs";
 import { answerMissing, declineMissing, onMissingAsked } from "./live-track.mjs";
@@ -174,13 +174,24 @@ function hydrateAssets(rawChart) {
   };
 }
 
+// The save owns island positions, independently of the player's choice of chart edits.
+// Older senders and unavailable offsets leave the last confirmed map alone.
+function updateGameLayout(chart, ref) {
+  if (!ref?.layout || JSON.stringify(chart.gameRef?.layout) === JSON.stringify(ref.layout)) return false;
+  for (const copy of historyCopies(chart)) copy.gameRef = ref;
+  // Keep the game shadow in step so broadcast() sends the layout to paired devices without echoing gameRef back to the game.
+  const known = gameShadows.get(chart.id);
+  if (known) known.fields.gameRef = JSON.stringify(ref);
+  return true;
+}
+
 function handleGameChart(message) {
   const gameId = String(message.gameId ?? "").trim();
   const itemId = Number(message.itemId);
   if (!gameId || !Number.isInteger(itemId) || itemId <= 0) return;
   const chartId = `game:${gameId}:${itemId}`;
   const raw = hydrateAssets(message.chart ?? {});
-  const gameRef = { gameId, itemId, ...(Number.isInteger(message.saveSlot) && message.saveSlot >= 0 ? { saveSlot: message.saveSlot } : {}) };
+  const gameRef = { gameId, itemId, layout: message.layout, ...(Number.isInteger(message.saveSlot) && message.saveSlot >= 0 ? { saveSlot: message.saveSlot } : {}) };
   const incoming = sanitizeChart({
     ...raw,
     id: chartId,
@@ -206,13 +217,18 @@ function handleGameChart(message) {
     return;
   }
 
+  const layoutChanged = updateGameLayout(existing, incoming.gameRef);
+
   if (!chartsDiffer(existing, incoming)) {
     liveGame.chartIds.add(chartId);
     gameShadows.set(chartId, createChartShadow(existing));
     sendGameLive();
+    if (layoutChanged) persist();
     renderAllFn();
     return;
   }
+
+  if (layoutChanged) persist();
 
   const index = gameConflicts.findIndex((entry) => entry.chartId === chartId);
   const conflict = { chartId, existing, incoming };
@@ -243,11 +259,22 @@ function serializeChartForGame(chart) {
   return JSON.parse(JSON.stringify(rest));
 }
 
+// A cached chart from before Game Link sent layouts may have its only offsets in the recording.
+function preserveLegacyLayout(chart, nextRecording, nextScramble) {
+  if (!chart?.gameRef || chart.gameRef.layout || nextRecording?.world?.kind === "vanilla" ||
+      nextRecording?.islandOffsets?.length || nextScramble || !chart.recording?.islandOffsets?.length) return false;
+  return updateGameLayout(chart, sanitizeGameRef({
+    ...chart.gameRef,
+    layout: { kind: "scrambled", islandOffsets: chart.recording.islandOffsets }
+  }));
+}
+
 function resolveGameConflict(choice) {
   const conflict = gameConflicts.shift();
   if (!conflict) return;
   const { chartId, existing, incoming } = conflict;
   if (choice === "game") {
+    preserveLegacyLayout(existing, incoming.recording, incoming.scramble);
     replaceChartContent(existing, incoming);
     liveGame.chartIds.add(chartId);
     gameShadows.set(chartId, createChartShadow(existing));
@@ -295,20 +322,39 @@ function handleGameOps(message) {
     if (applied.includes(id)) return host.syncSend("game", { type: "game-ack", batch: message.batch });
     recordApplied(id);
   }
+  let layoutChanged = false;
+  if (message.layout) {
+    const target = workspace.charts.find((entry) => entry.id === chartId);
+    if (target) layoutChanged = updateGameLayout(target, sanitizeGameRef({ ...target.gameRef, layout: message.layout }));
+  }
   const scopedOps = message.ops.filter((op) => op && op.chartId === chartId);
   if (pendingConflict) {
     applyOps({ charts: [pendingConflict.incoming], folders: [], settings: workspace.settings }, scopedOps, { check: false });
+    if (layoutChanged) persist();
+    if (message.batch !== undefined) host.syncSend("game", { type: "game-ack", batch: message.batch });
+    return;
+  }
+  if (!scopedOps.length && !layoutChanged) {
     if (message.batch !== undefined) host.syncSend("game", { type: "game-ack", batch: message.batch });
     return;
   }
   const opened = workspace.activeChartId;
-  applyOps(workspace, scopedOps, { check: false, targets: historyCopies });
-  const chart = workspace.charts.find((entry) => entry.id === chartId);
-  if (chart) {
-    chart.updatedAt = new Date().toISOString();
-    gameShadows.set(chartId, createChartShadow(chart));
+  if (scopedOps.length) {
+    const chart = workspace.charts.find((entry) => entry.id === chartId);
+    if (chart) {
+      const recOp = scopedOps.filter((op) => op.op === "field" && op.key === "recording").at(-1);
+      if (recOp) {
+        const scrambleOp = scopedOps.filter((op) => op.op === "field" && op.key === "scramble").at(-1);
+        if (preserveLegacyLayout(chart, recOp.value, scrambleOp ? scrambleOp.value : chart.scramble)) layoutChanged = true;
+      }
+    }
+    applyOps(workspace, scopedOps, { check: false, targets: historyCopies });
+    if (chart) {
+      chart.updatedAt = new Date().toISOString();
+      gameShadows.set(chartId, createChartShadow(chart));
+    }
+    settleAfterOutsideChange(opened);
   }
-  settleAfterOutsideChange(opened);
   persist();
   renderAllFn();
   if (message.batch !== undefined) host.syncSend("game", { type: "game-ack", batch: message.batch });

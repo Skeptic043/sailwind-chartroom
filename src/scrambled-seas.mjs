@@ -131,8 +131,9 @@ const recordedMaps = new WeakMap();
 // The chart's Scrambled Seas world: its imported file's, or else the one its recording says where Scrambled Seas
 // moved each island.
 export function scrambledMapIslands(chart) {
-  if (chart.scramble) return importedMapIslands(chart);
-  const offsets = chart.recording?.islandOffsets;
+  const layout = chart.gameRef?.layout;
+  if (!layout && chart.scramble) return importedMapIslands(chart);
+  const offsets = layout ? layout.islandOffsets : chart.recording?.islandOffsets;
   if (!offsets?.length) return [];
   if (!recordedMaps.has(offsets)) {
     const pairs = [];
