@@ -263,6 +263,12 @@ export function selectItem(kind, id, { additive = false } = {}) {
   refreshSelection();
 }
 
+export function selectItems(refs, primary) {
+  selectedKeys = new Set(refs.map((ref) => selectionKey(ref.kind, ref.id)));
+  selection = { kind: primary.kind, id: primary.id };
+  refreshSelection();
+}
+
 // Redraws the inspector, list and chart after a selection change or a rejected edit.
 export function refreshSelection() {
   expandDrawingSelection();

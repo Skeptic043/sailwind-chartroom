@@ -57,7 +57,7 @@ import {
   setShareViewSettings,
   summarizeRoute,
   tradeWindAt,
-  translateChartItems
+  translateChartItems, sanitizeChart
 } from "../src/model.mjs";
 import { ISLAND_CATALOG, ISLAND_GROUPS, VANILLA_ISLANDS, assignedIsland, islandContains, islandGroup, islandById, islandByName, normalizeIslandName, searchIsland, visibleIsland } from "../src/islands.mjs";
 import { LOCATION_ICONS } from "../src/icons.mjs";
@@ -718,7 +718,7 @@ test("tool shortcuts are single unique keys that leave Fit and Islands alone", a
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "f" }), /fit the chart/);
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "" }), /Add wind/);
   const restored = sanitizeWorkspace({ charts: [createChart()], settings: { shortcuts: { location: "r" }, checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 137, theme: "neon", appearance: "dusk", searchPoints: 12 } });
-  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), favouriteBrushes: [], checkForUpdates: false, skippedUpdate: "0.6", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false });
+  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], checkForUpdates: false, skippedUpdate: "0.6", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false });
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 8 } }).settings.searchPoints, 8);
   // 64 was a choice before 0.9.0.
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 64 } }).settings.searchPoints, 32);
@@ -1391,4 +1391,17 @@ test("route legs read their heading as Measure does, compass point included", as
   const { routeLegLabel } = await import("../src/format.mjs");
   assert.equal(routeLegLabel({ nm: 12.34, bearing: 45 }), "12.3 nm · 045° NE");
   assert.equal(routeLegLabel({ nm: 140, bearing: 191.25 }), "140 nm · 191° SbW");
+});
+
+test("every listed kind keeps its place in the hidden group through a save", () => {
+  const at = { lat: 30, lon: 10, unlisted: true }, end = { lat: 31, lon: 11 };
+  const chart = sanitizeChart({
+    features: [{ id: "a", ...at }], route: [{ id: "b", ...at }], savedRoutes: [{ id: "c", unlisted: true, points: [{ id: "d", lat: 30, lon: 10 }] }],
+    measures: [{ id: "e", ...at, end }], segments: [{ id: "f", ...at, end }], winds: [{ id: "g", ...at, bearing: 90 }],
+    searches: [{ id: "h", ...at, bearing: 90, distanceNm: 50 }], notes: [{ id: "i", ...at, text: "x" }],
+    drPositions: [{ id: "j", ...at, from: end }], strokes: [{ id: "k", ...at, points: [0, 0, 1, 1] }],
+    navigatorFixes: [{ id: "l", ...at, t: 5, tool: "quadrant" }]
+  });
+  for (const list of ["features", "route", "savedRoutes", "measures", "segments", "winds", "searches", "notes", "drPositions", "strokes", "navigatorFixes"])
+    assert.equal(chart[list][0]?.unlisted, true, list);
 });

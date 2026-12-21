@@ -389,13 +389,15 @@ export function sanitizeCustomColors(value) {
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
   return {
     shortcuts: sanitizeShortcuts(value?.shortcuts),
     favouriteBrushes: Array.isArray(value?.favouriteBrushes) ? [...new Set(value.favouriteBrushes.filter(isBrush))] : [],
+    // The groups folded up in the chart items list, by item kind.
+    collapsedItemGroups: Array.isArray(value?.collapsedItemGroups) ? [...new Set(value.collapsedItemGroups.filter((group) => group === "hidden" || ITEM_KINDS.includes(group)))] : ["hidden"],
     checkForUpdates: value?.checkForUpdates !== false,
     skippedUpdate: cleanText(value?.skippedUpdate, 40),
     tutorialSeen: value?.tutorialSeen === true,
@@ -497,6 +499,7 @@ export function cloneChartAsStandalone(chart) {
   const now = new Date().toISOString();
   copy.id = makeId("chart");
   copy.gameRef = null;
+  delete copy.pendingUnlisted;
   if (chart.gameRef?.layout?.kind === "scrambled" && !copy.scramble && !copy.recording?.islandOffsets?.length) {
     copy.recording = {
       ...(copy.recording && typeof copy.recording === "object" ? copy.recording : { game: "" }),
@@ -542,6 +545,9 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   pruneImages(base);
   base.notes = arrayOf(value.notes, sanitizeNote);
   base.gameRef = sanitizeGameRef(value.gameRef);
+  // Items moved in or out of the list's hidden group while the game was closed, by "kind:id", for its next connection.
+  const pending = base.gameRef && Object.entries(value.pendingUnlisted ?? {}).filter(([, unlisted]) => typeof unlisted === "boolean");
+  if (pending?.length) base.pendingUnlisted = Object.fromEntries(pending);
   base.recording = sanitizeRecording(value.recording);
   base.visits = arrayOf(value.visits, sanitizeVisit);
   base.navigatorFixes = arrayOf(value.navigatorFixes, sanitizeNavigatorFix);
@@ -759,6 +765,36 @@ export function setLocked(chart, refs, locked) {
   }
 }
 
+// The selected items the chart items list has a row for: not track positions, map islands or a saved route's waypoints.
+export function listedRefs(chart, refs) {
+  return refs.filter((ref) => !["track", "map-island", "saved-point"].includes(ref.kind) && itemForRef(chart, ref));
+}
+
+// Moves items in or out of the chart items list's hidden group. A saved route goes as one item.
+export function setUnlisted(chart, refs, unlisted) {
+  for (const ref of refs) {
+    const item = itemForRef(chart, ref);
+    if (!item) continue;
+    if (unlisted) item.unlisted = true;
+    else delete item.unlisted;
+  }
+}
+
+// Gives a chart's items another copy's places in or out of the hidden group, and says whether any changed.
+export function matchUnlisted(chart, other) {
+  let changed = false;
+  for (const kind of [...Object.keys(ITEM_LISTS), "saved-route"]) {
+    const unlisted = new Set(chartItems(other, kind).filter((item) => item.unlisted).map((item) => item.id));
+    for (const item of chartItems(chart, kind)) {
+      if (unlisted.has(item.id) === (item.unlisted === true)) continue;
+      changed = true;
+      if (unlisted.has(item.id)) item.unlisted = true;
+      else delete item.unlisted;
+    }
+  }
+  return changed;
+}
+
 export function translateChartItems(chart, refs, delta, { strict = false } = {}) {
   const unique = new Map();
   for (const ref of pointRefs(chart, refs)) {
@@ -831,7 +867,7 @@ function sanitizeSearch(value) {
     tolerancePct: clampNumber(value.tolerancePct, 0, 90, DEFAULT_TOLERANCE_PCT),
     ...(anchor && { anchor }),
     ...(boatIds.length && { boatIds }),
-    ...lockedFlag(value)
+    ...itemFlags(value)
   };
 }
 
@@ -1170,7 +1206,7 @@ function sanitizeFeature(value) {
     ...(isLocationIcon(value.icon) && { icon: value.icon }),
     ...(discovery && { discovery }),
     ...sizeField(value),
-    ...lockedFlag(value)
+    ...itemFlags(value)
   };
 }
 
@@ -1206,9 +1242,14 @@ function sanitizeBoatIds(value) {
   return [...new Set(ids.map((id) => cleanText(id, 120)).filter(Boolean))].slice(0, MAX_BOATS);
 }
 
-// A locked item stays where it is until it is unlocked.
-function lockedFlag(value) {
-  return value?.locked === true ? { locked: true } : {};
+// A locked item stays where it is until it is unlocked. An unlisted one sits in the chart items list's
+// hidden group; the chart still shows it.
+function itemFlags(value) {
+  return { ...(value?.locked === true && { locked: true }), ...unlistedFlag(value) };
+}
+
+function unlistedFlag(value) {
+  return value?.unlisted === true ? { unlisted: true } : {};
 }
 
 function sanitizeBearing(value) {
@@ -1226,7 +1267,7 @@ function sanitizeBearing(value) {
 function sanitizeMeasure(value) {
   const point = sanitizePoint(value, "measure");
   if (!point || !isFiniteCoordinate(value.end?.lat, value.end?.lon)) return null;
-  return { id: point.id, lat: point.lat, lon: point.lon, end: { lat: Number(value.end.lat), lon: Number(value.end.lon) }, ...lockedFlag(value) };
+  return { id: point.id, lat: point.lat, lon: point.lon, end: { lat: Number(value.end.lat), lon: Number(value.end.lon) }, ...itemFlags(value) };
 }
 
 function sanitizeWind(value) {
@@ -1241,7 +1282,7 @@ function sanitizeWind(value) {
     label: label.toLowerCase() === "trade wind" ? "" : label,
     day: cleanText(value.day, 30),
     time: cleanText(value.time, 30),
-    ...lockedFlag(value)
+    ...itemFlags(value)
   };
 }
 
@@ -1272,7 +1313,7 @@ function sanitizeNote(value) {
     ...(Number.isFinite(value.hull) && value.hull >= 0 && value.hull <= 100 && { hull: Math.round(value.hull) }),
     ...(Number.isFinite(value.windDeg) && { windDeg: normalizeDegrees(value.windDeg) }),
     ...sizeField(value),
-    ...lockedFlag(value)
+    ...itemFlags(value)
   };
 }
 
@@ -1336,7 +1377,7 @@ function sanitizeArt(value, stroke) {
   if (!point) return null;
   const { id, lat, lon, name } = point;
   const common = {
-    id, lat, lon, ...lockedFlag(value),
+    id, lat, lon, ...itemFlags(value),
     color: /^#[0-9a-f]{6}$/i.test(value.color) ? value.color : "#382718",
     width: clampNumber(value.width, 1, stroke ? 40 : 2048, 3),
     baseZoom: clampNumber(value.baseZoom, 1, 100000, 30),
@@ -1374,7 +1415,7 @@ function sanitizePoint(value, prefix, valid = isFiniteCoordinate) {
 
 function sanitizeRoutePoint(value) {
   const point = sanitizePoint(value, "route");
-  return point ? { ...point, notes: cleanText(value.notes, 1000), day: cleanText(value.day, 30), time: cleanText(value.time, 30), ...lockedFlag(value) } : null;
+  return point ? { ...point, notes: cleanText(value.notes, 1000), day: cleanText(value.day, 30), time: cleanText(value.time, 30), ...itemFlags(value) } : null;
 }
 
 function sanitizeSavedRoute(value) {
@@ -1385,6 +1426,7 @@ function sanitizeSavedRoute(value) {
     name: cleanText(value.name, 100) || "Saved route",
     createdAt: validDate(value.createdAt) || new Date().toISOString(),
     hidden: value.hidden === true,
+    ...unlistedFlag(value),
     points
   };
 }
@@ -1438,7 +1480,7 @@ function sanitizeTrackPoint(value, legacyWind = false) {
     ...(Number.isFinite(value.utc) && value.utc > 0 && { utc: Number(value.utc) }),
     ...(Number.isFinite(value.windKnots) && value.windKnots >= 0 && { windKnots: Number(value.windKnots) }),
     ...(Number.isFinite(value.windSpeed) && value.windSpeed >= 0 && { windSpeed: Number(value.windSpeed) }),
-    ...lockedFlag(value)
+    ...itemFlags(value)
   };
 }
 
@@ -1479,7 +1521,7 @@ function sanitizeDrPosition(value) {
     percent: clampNumber(worked.percent, 0, 100, 0),
     from: { lat: Number(from.lat), lon: Number(from.lon), label: cleanText(from.label, 120) },
     createdAt: validDate(value.createdAt) || new Date().toISOString(),
-    ...lockedFlag(value)
+    ...itemFlags(value)
   };
 }
 
@@ -1496,7 +1538,7 @@ function sanitizeSegment(value) {
     lon: Number(start.lon),
     end: { lat: Number(end.lat), lon: Number(end.lon) },
     color: LINE_COLOURS.find((name) => colour.includes(name)) ?? LINE_COLOURS[0],
-    ...lockedFlag(value)
+    ...itemFlags(value)
   };
 }
 
@@ -1931,6 +1973,7 @@ function sanitizeNavigatorFix(value) {
     ...(cleanText(value.sky, 40) && { sky: cleanText(value.sky, 40) }),
     ...(value.showLabel === false && { showLabel: false }),
     ...(value.hidden === true && { hidden: true }),
+    ...unlistedFlag(value),
     // The boat, course, speed and wind when it was taken, as on a recorded position.
     ...(cleanText(value.boat, 60) && { boat: recordedBoatName(value.boat) }),
     ...(Number.isFinite(value.course) && { course: normalizeDegrees(value.course) }),

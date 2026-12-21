@@ -268,6 +268,65 @@ test("chart items filter and search narrow the list", async ({ chartroom, page }
   await expect(chartroom.items()).toHaveCount(1);
 });
 
+test("chart item groups fold and items move to the hidden group, both remembered", async ({ chartroom, page }) => {
+  await chartroom.open();
+  await chartroom.press("l");
+  await chartroom.clickChart(500, 400);
+  await chartroom.press("l");
+  await chartroom.clickChart(560, 400);
+  await chartroom.press("r");
+  await chartroom.clickChart(700, 400);
+  await chartroom.press("Escape");
+  const group = (id) => page.locator(`.item-group[data-group="${id}"]`);
+  await group("route").click();
+  await expect(chartroom.items()).toHaveCount(2);
+  await expect(page.locator("#hide-from-list")).toBeDisabled();
+  await chartroom.items().first().click();
+  await page.locator("#hide-from-list").click();
+  await expect(chartroom.items()).toHaveCount(1);
+  await expect(group("hidden").locator(".count")).toHaveText("1");
+  // The chart keeps the item, and undo brings its row back.
+  expect((await chartroom.chart()).features.map((feature) => feature.unlisted === true)).toEqual([true, false]);
+  await chartroom.press("Control+z");
+  await expect(chartroom.items()).toHaveCount(2);
+  await chartroom.press("Control+Shift+z");
+  await expect(chartroom.items()).toHaveCount(1);
+  await page.reload();
+  await expect(group("route")).toHaveAttribute("aria-expanded", "false");
+  await expect(chartroom.items()).toHaveCount(1);
+  // Searching looks inside folded groups, without unfolding them for good.
+  await page.locator("#feature-search").fill("waypoint");
+  await expect(chartroom.items()).toHaveCount(1);
+  await expect(chartroom.items().first()).toHaveClass(/kind-route/);
+  await page.locator("#feature-search").fill("");
+  await expect(group("route")).toHaveAttribute("aria-expanded", "false");
+  await group("hidden").click();
+  await expect(chartroom.items()).toHaveCount(2);
+  await chartroom.items().last().click();
+  await expect(page.locator("#hide-from-list")).toHaveText("Show in list");
+  await page.locator("#hide-from-list").click();
+  await expect(group("hidden")).toHaveCount(0);
+  await expect(chartroom.items()).toHaveCount(2);
+});
+
+test("chart item rows select one, a Shift range or by Ctrl, and hide together", async ({ chartroom, page }) => {
+  await chartroom.open(seaWith({ features: ["A", "B", "C", "D"].map((name, index) => ({ id: name, name, lat: 30 + index, lon: 5 })) }));
+  const selected = () => page.locator("#feature-list .feature-row.selected strong").allTextContents();
+  const row = (name) => chartroom.items().filter({ has: page.locator("strong", { hasText: name }) });
+  await row("A").click();
+  await row("C").click({ modifiers: ["Shift"] });
+  expect(await selected()).toEqual(["A", "B", "C"]);
+  await row("B").click({ modifiers: ["Shift"] });
+  expect(await selected()).toEqual(["A", "B"]);
+  await row("D").click({ modifiers: ["Control"] });
+  await row("B").click({ modifiers: ["Control"] });
+  expect(await selected()).toEqual(["A", "D"]);
+  await page.locator("#hide-from-list").click();
+  await expect(chartroom.items()).toHaveCount(2);
+  await row("C").click();
+  expect(await selected()).toEqual(["C"]);
+});
+
 test("menus open from the keyboard and close with Escape", async ({ chartroom, page }) => {
   await chartroom.open();
   await expect(page.locator(".app-menu > summary")).toHaveText(["File", "Edit", "View", "Map", "Voyage", "Help"]);
@@ -498,6 +557,8 @@ test("panel buttons stay in view however narrow the side panel gets", async ({ c
   await narrow("190px");
   expect(await buttonsInView("#track-inspector"), "track position buttons").toBe(true);
   await narrow("");
+  // The chart follows its new size a frame or two later.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
   await chartroom.clickChart(canvas.width / 2 + 100, canvas.height / 2 - 100);
   await expect(page.locator("#fix-inspector")).toBeVisible();
   await narrow("190px");
@@ -1586,7 +1647,7 @@ test("selecting overlapping navigator fixes offers Plot location, hides them, an
       { id: "fix-lon", t: 30.2, day: "1", time: "06:12", tool: "chronometer", lon: -4, error: 0.75 }
     ]
   }));
-  const rows = page.locator("#feature-list button");
+  const rows = page.locator("#feature-list .feature-row");
   await rows.nth(0).click();
   await rows.nth(1).click({ modifiers: ["Shift"] });
   await expect(page.locator("#fix-plot-panel")).toBeVisible();

@@ -14,8 +14,11 @@ test("editable PNG exports isolate grouped strokes and reopen as drawings and ch
     await page.locator('[data-menu="'+name+'"] summary').click();
     await page.locator("#"+id).click();
   }
+  // One stroke hidden from the list doesn't hide the drawing it joins.
+  await page.evaluate(async()=>{ const {activeChart,commit}=await import("/src/state.mjs"); commit(()=>{ activeChart().strokes[0].unlisted=true; }); });
   await menu("edit","group-drawing");
   const parts=(await chartroom.chart()).strokes;
+  expect(parts.some(part=>part.unlisted)).toBe(false);
   expect(parts[0].groupId).toBeTruthy();
   expect(parts[1].groupId).toBe(parts[0].groupId);
   for (const kind of ["drawing","chart"]) {

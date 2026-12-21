@@ -1,11 +1,11 @@
 import { renderArtPanel } from "./art.mjs";
 // Renders the side panels: chart header, layers, route summary, inspectors and the chart item list.
-import { NAVIGATOR_TOOLS, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
+import { NAVIGATOR_TOOLS, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, itemForRef, listedRefs, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
 import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
 import { formatBearing, formatDegreesMinutes, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
 import { elements } from "./dom.mjs";
-import { expandDrawingSelection, activeChart, isReadOnly, isSelected, live, liveGame, selectItem, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
+import { expandDrawingSelection, activeChart, host, isReadOnly, isSelected, live, liveGame, persist, selectItem, selectItems, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
 import { centerOn, drawChart, trackWindColour } from "./render.mjs";
 import { mapPalette } from "./theme.mjs";
 import { SEASON_LABELS, seasonAt } from "./seasons.mjs";
@@ -401,15 +401,18 @@ function withDayTime(detail, item) {
   return item.day || item.time ? `${detail} · ${[item.day && `Day ${item.day}`, item.time].filter(Boolean).join(" ")}` : detail;
 }
 
+// The row a Shift-click in the chart items list extends from.
+let listAnchor = null;
+
 export function renderFeatureList() {
   const query = elements["feature-search"].value.trim().toLowerCase();
   const filter = elements["item-filter"].value;
   const chart = activeChart();
-  const groups = new Set();
+  const drawingGroups = new Set();
   const drawings = chart.strokes.filter(s => {
     if (!s.groupId) return true;
-    if (groups.has(s.groupId)) return false;
-    groups.add(s.groupId);
+    if (drawingGroups.has(s.groupId)) return false;
+    drawingGroups.add(s.groupId);
     return true;
   });
   const items = [
@@ -437,10 +440,15 @@ export function renderFeatureList() {
     ...chart.notes.map((item) => ({ kind: "note", item, name: item.name || firstLine(item.text) || "Note", detail: withDayTime("Note", item), search: item.text, marker: "✎" })),
     ...chart.navigatorFixes.map((item) => ({ kind: "fix", item, name: `${NAVIGATOR_TOOLS[item.tool] ?? "Navigator"} fix`, detail: [formatGameTime(item.t), fixReading(item)].filter(Boolean).join(" · "), search: item.navigator, marker: "⌖" })),
     ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" }))
-  ].filter((entry) => (filter === "all" || entry.kind === filter)
+  ];
+  const shown = items.filter((entry) => (filter === "all" || entry.kind === filter)
     && `${entry.name} ${entry.detail} ${assignedBoats(entry.item).map((boat) => boat.provider).join(" ")} ${entry.item.notes ?? ""} ${entry.search ?? ""}`.toLowerCase().includes(query));
   elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.artwork.length + drawings.length + chart.navigatorFixes.length;
-  elements["feature-list"].replaceChildren(...items.map((entry) => {
+  const refs = listedRefs(chart, selectedRefs());
+  // A phone can't change a synced chart while the game is closed: only the PC keeps the change for it.
+  elements["hide-from-list"].disabled = !refs.length || (host.device && isReadOnly(chart));
+  elements["hide-from-list"].textContent = refs.length && refs.every((ref) => itemForRef(chart, ref).unlisted) ? "Show in list" : "Hide from list";
+  const row = (entry) => {
     const { kind, item } = entry;
     const focus = kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item);
     const button = document.createElement("button");
@@ -452,17 +460,61 @@ export function renderFeatureList() {
     button.querySelector("small").textContent = isLocked(chart, { kind, id: item.id }) ? `${entry.detail} · Locked` : entry.detail;
     button.querySelector(".coords").textContent = `${focus.lat.toFixed(1)}°, ${focus.lon.toFixed(1)}°`;
     button.addEventListener("click", (event) => {
-      selectItem(kind, item.id, { additive: event.shiftKey });
-      if (!event.shiftKey && !(kind === "art" && item.fixed)) centerOn(focus);
+      const anchor = listAnchor && isSelected(listAnchor.kind, listAnchor.id) ? listAnchor : selection;
+      // A grouped drawing's row stands for whichever of its strokes was picked on the chart.
+      const group = anchor?.kind === "stroke" && itemForRef(chart, anchor)?.groupId;
+      const from = event.shiftKey && anchor ? rowsShown.findIndex((shown) => shown.kind === anchor.kind && (shown.item.id === anchor.id || (group && shown.item.groupId === group))) : -1;
+      if (from >= 0) {
+        const to = rowsShown.indexOf(entry);
+        selectItems(rowsShown.slice(Math.min(from, to), Math.max(from, to) + 1).map((shown) => ({ kind: shown.kind, id: shown.item.id })), { kind, id: item.id });
+        listAnchor = { kind: anchor.kind, id: anchor.id };
+        return;
+      }
+      const additive = event.ctrlKey || event.metaKey;
+      listAnchor = { kind, id: item.id };
+      selectItem(kind, item.id, { additive });
+      if (!additive && !event.shiftKey && !(kind === "art" && item.fixed)) centerOn(focus);
     });
     return button;
+  };
+  // The type filter's choices name the groups and set their order. The hidden group comes last.
+  const groups = [...elements["item-filter"].options].filter((option) => option.value !== "all")
+    .map((option) => ({ id: option.value, label: option.textContent, entries: shown.filter((entry) => entry.kind === option.value && !entry.item.unlisted) }));
+  groups.push({ id: "hidden", label: "Hidden from list", entries: shown.filter((entry) => entry.item.unlisted) });
+  const rowsShown = [];
+  elements["feature-list"].replaceChildren(...groups.filter((group) => group.entries.length).flatMap((group) => {
+    // Searching opens every group with a match, and picking a type opens that type's.
+    const forced = Boolean(query) || group.id === filter;
+    const open = forced || !workspace.settings.collapsedItemGroups.includes(group.id);
+    if (open) rowsShown.push(...group.entries);
+    return [groupHeading(group, open, forced), ...(open ? group.entries.map(row) : [])];
   }));
-  if (!items.length) {
+  if (!shown.length) {
     const empty = document.createElement("p");
     empty.className = "fineprint";
     empty.textContent = query ? "No chart items match this search." : "Your chart items will collect here.";
     elements["feature-list"].append(empty);
   }
+}
+
+function groupHeading({ id, label, entries }, open, forced) {
+  const heading = document.createElement("button");
+  heading.type = "button";
+  heading.className = "item-group";
+  heading.dataset.group = id;
+  heading.setAttribute("aria-expanded", String(open));
+  heading.disabled = forced;
+  heading.innerHTML = `<span></span><span class="count"></span>`;
+  heading.firstElementChild.textContent = label;
+  heading.lastElementChild.textContent = entries.length;
+  heading.addEventListener("click", () => {
+    const collapsed = workspace.settings.collapsedItemGroups;
+    workspace.settings.collapsedItemGroups = open ? [...collapsed, id] : collapsed.filter((group) => group !== id);
+    persist();
+    renderFeatureList();
+    elements["feature-list"].querySelector(`[data-group="${id}"]`)?.focus();
+  });
+  return heading;
 }
 
 function firstLine(text) {

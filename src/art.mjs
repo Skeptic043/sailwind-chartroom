@@ -176,8 +176,8 @@ export function initArt() {
   byId("copy").onclick = () => {
     const item = selectedItem();
     if (item && selection.kind === "art") {
-      if (item.fixed) place({ ...item, locked: false, screenX: Math.min(1, (item.screenX ?? 0.5) + 0.03) });
-      else place({ ...item, locked: false, lon: Math.min(180, item.lon + 16 / activeChart().view.zoom) });
+      if (item.fixed) place({ ...item, locked: false, unlisted: false, screenX: Math.min(1, (item.screenX ?? 0.5) + 0.03) });
+      else place({ ...item, locked: false, unlisted: false, lon: Math.min(180, item.lon + 16 / activeChart().view.zoom) });
     }
   };
   // Preview without writing intermediate values to history, sync or disk.

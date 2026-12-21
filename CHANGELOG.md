@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.13
+
+#### New
+- Click a `Chart items` heading to collapse its group (thank you HerpDerp on Discord for the suggestion)
+- Added `Hide from list`, which moves the selected items to a `Hidden from list` group
+- Added Shift-click and Ctrl-click support In `Chart items`
+
 ## 0.17.11
 
 #### Fixed

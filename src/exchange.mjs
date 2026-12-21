@@ -14,10 +14,12 @@ function group(split) {
   const parts = selected();
   if (!parts.length || parts.some(s => s.locked) || (!split && parts.length < 2)) return;
   const id = makeId("drawing"), name = parts.find(p => p.name)?.name || "Drawing";
+  // A drawing is one row in the chart items list: hidden there only when all its strokes were.
+  const unlisted = parts.every(p => p.unlisted);
   commit(() => {
     for (const part of parts) {
       if (split) { delete part.name; delete part.groupId; }
-      else { part.groupId = id; part.name = name; }
+      else { part.groupId = id; part.name = name; if (!unlisted) delete part.unlisted; }
     }
     replaceSelectionState("stroke",parts[0].id);
   });
@@ -144,7 +146,7 @@ function place(strokes, name) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.button!==0) return cancel();
     const {x,y}=eventPoint(e), at=screenToWorld(x,y), groupId=makeId("drawing");
-    const parts=strokes.map(s => ({ ...s, groupId,name,locked:false,id:makeId("stroke"),
+    const parts=strokes.map(s => ({ ...s, groupId,name,locked:false,unlisted:false,id:makeId("stroke"),
       lon:at.lon+s.lon*scale,lat:at.lat+s.lat*scale,points:s.points.map(p=>p*scale),baseZoom:s.baseZoom/scale }));
     if (parts.some(s=>Math.abs(s.lat)>90 || Math.abs(s.lon)>180 || s.baseZoom<1 || s.baseZoom>100000 || s.points.some(p=>Math.abs(p)>720))) {
       showToast("Drawing outside chart or size limits.",true); return;

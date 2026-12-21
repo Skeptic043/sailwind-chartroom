@@ -3,7 +3,7 @@
 // loopback as a distinct "game" peer that owns only its opted-in parchments. Every change desktop saves goes
 // out to connected devices (whole workspace) and to the game (only live game-owned charts).
 import { CHART_FIELDS, ITEM_LISTS, SET_LISTS, applyOps, chartsDiffer, createChartShadow, createShadow, diffChart, diffWorkspace } from "./sync.mjs";
-import { sanitizeChart, sanitizeGameRef } from "./model.mjs";
+import { matchUnlisted, sanitizeChart, sanitizeGameRef, setUnlisted } from "./model.mjs";
 import { elements, showToast } from "./dom.mjs";
 import { historyCopies, host, isReadOnly, liveGame, onPersist, persist, resetHistory, settleAfterOutsideChange, workspace } from "./state.mjs";
 import { answerMissing, declineMissing, onMissingAsked } from "./live-track.mjs";
@@ -219,11 +219,17 @@ function handleGameChart(message) {
 
   const layoutChanged = updateGameLayout(existing, incoming.gameRef);
 
-  if (!chartsDiffer(existing, incoming)) {
+  // What the list hides is never worth asking about: with nothing else different, the game's copy stands, then
+  // this one's waiting changes. A conflict leaves the chart alone until the player chooses.
+  const compared = structuredClone(existing);
+  const listChanged = matchUnlisted(compared, incoming);
+  if (!chartsDiffer(compared, incoming)) {
+    for (const copy of historyCopies(existing)) matchUnlisted(copy, incoming);
     liveGame.chartIds.add(chartId);
     gameShadows.set(chartId, createChartShadow(existing));
     sendGameLive();
-    if (layoutChanged) persist();
+    applyPendingUnlisted(existing);
+    if (layoutChanged || listChanged) persist();
     renderAllFn();
     return;
   }
@@ -235,6 +241,17 @@ function handleGameChart(message) {
   if (index >= 0) gameConflicts[index] = conflict;
   else gameConflicts.push(conflict);
   if (elements["game-conflict-dialog"] && !elements["game-conflict-dialog"].open) askNextGameConflict();
+}
+
+// List changes made while the game was closed, put over the game's copy. Saving then sends them to the game.
+function applyPendingUnlisted(chart) {
+  if (!chart.pendingUnlisted) return;
+  for (const [key, unlisted] of Object.entries(chart.pendingUnlisted)) {
+    const separator = key.indexOf(":");
+    for (const copy of historyCopies(chart)) setUnlisted(copy, [{ kind: key.slice(0, separator), id: key.slice(separator + 1) }], unlisted);
+  }
+  delete chart.pendingUnlisted;
+  persist();
 }
 
 function askNextGameConflict() {
@@ -255,7 +272,7 @@ function replaceChartContent(target, incoming) {
 }
 
 function serializeChartForGame(chart) {
-  const { view, layers, ...rest } = chart;
+  const { view, layers, pendingUnlisted, ...rest } = chart;
   return JSON.parse(JSON.stringify(rest));
 }
 
@@ -280,6 +297,7 @@ function resolveGameConflict(choice) {
     gameShadows.set(chartId, createChartShadow(existing));
     if (workspace.activeChartId === chartId) resetHistory();
     sendGameLive();
+    applyPendingUnlisted(existing);
     persist();
     renderAllFn();
   } else {
@@ -287,6 +305,8 @@ function resolveGameConflict(choice) {
     gameShadows.set(chartId, createChartShadow(existing));
     host.syncSend("game", { type: "game-replace", chartId, chart: serializeChartForGame(existing) });
     sendGameLive();
+    delete existing.pendingUnlisted;
+    persist();
     renderAllFn();
   }
   if (gameConflicts.length) {

@@ -24,7 +24,7 @@ const STEPS = [
   },
   {
     title: "Chart items",
-    body: "Everything you place or record is listed here. Click any item to inspect, edit, hide or lock it. Shift-drag selects several items at once.",
+    body: "Everything you place or record is listed here by type. Click a heading to fold its group, or any item to inspect, edit, hide or lock it. Shift-drag selects several items at once.",
     target: () => document.querySelector(".right-panel"),
     placement: "left"
   },

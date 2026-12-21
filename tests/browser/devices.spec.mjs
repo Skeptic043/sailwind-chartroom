@@ -44,6 +44,50 @@ test("Game Link keeps the save's islands separate from parchment content", async
   expect((await sync(page)).find((entry) => entry.message?.type === "game-replace").message.chart.name).toBe("Changed");
 });
 
+for (const conflict of [null, "game", "desktop"]) {
+  test(`items hidden from the list while the game is closed reach it on reconnecting, ${conflict ? `after choosing ${conflict}` : "without a conflict"}`, async ({ chartroom, page }) => {
+    await chartroom.open(null, { devices: true });
+    const send = (message) => emit(page, { type: "game-message", message });
+    const original = { type: "game-chart", gameId: "test", itemId: 1, chart: { name: "Main", features: [
+      { id: "one", name: "One", lat: 30, lon: 1 }, { id: "two", name: "Two", lat: 31, lon: 1 }, { id: "three", name: "Three", lat: 32, lon: 1, unlisted: true }] } };
+    await emit(page, { type: "game-joined" });
+    await send(original);
+    await emit(page, { type: "game-left" });
+    await chartroom.items().filter({ hasText: "One" }).click();
+    await page.locator("#hide-from-list").click();
+    await expect(chartroom.items()).toHaveCount(1);
+    // Remembered over a restart, though nothing else on the chart can change.
+    expect((await chartroom.chart()).pendingUnlisted).toEqual({ "feature:one": true });
+    await page.reload();
+    await expect(chartroom.items()).toHaveCount(1);
+    const before = (await sync(page)).length;
+    await emit(page, { type: "game-joined" });
+    await send(conflict ? { ...original, chart: { ...original.chart, name: "Renamed" } } : original);
+    if (conflict) {
+      await expect(page.locator("#game-conflict-dialog")).toBeVisible();
+      await expect(chartroom.items()).toHaveCount(1); // still hidden while the question is open
+    }
+    if (conflict) await page.locator(`#game-conflict-form button[value="${conflict}"]`).click();
+    else await expect(page.locator("#game-conflict-dialog")).toBeHidden();
+    const ops = async () => (await sync(page)).slice(before).filter((entry) => entry.message?.type === "game-ops").flatMap((entry) => entry.message.ops);
+    if (conflict === "desktop") {
+      const sent = (await sync(page)).slice(before).find((entry) => entry.message?.type === "game-replace").message.chart;
+      expect(sent.features.map((feature) => feature.unlisted === true)).toEqual([true, false, true]);
+      expect(sent.pendingUnlisted).toBeUndefined();
+    } else await expect.poll(async () => (await ops()).map((op) => [op.op, op.item?.id, op.item?.unlisted])).toEqual([["put", "one", true]]);
+    const chart = await chartroom.chart();
+    expect(chart.pendingUnlisted).toBeUndefined();
+    expect(chart.features.map((feature) => feature.unlisted === true)).toEqual([true, false, true]);
+    // A change made in the game while desktop was away is taken without asking, and saved.
+    if (conflict) return;
+    await emit(page, { type: "game-left" });
+    await emit(page, { type: "game-joined" });
+    await send({ ...original, chart: { ...original.chart, features: original.chart.features.map((feature) => ({ ...feature, unlisted: feature.id === "two" })) } });
+    await expect(page.locator("#game-conflict-dialog")).toBeHidden();
+    await expect.poll(async () => (await chartroom.chart()).features.map((feature) => feature.unlisted === true)).toEqual([false, true, false]);
+  });
+}
+
 test("scrambled layout survives clearing recording, malformed or missing layouts, and switching to a found chart", async ({ chartroom, page }) => {
   const offsets = [9000, -18000];
   const layout = { kind: "scrambled", islandOffsets: offsets };

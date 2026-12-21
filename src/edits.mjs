@@ -1,10 +1,10 @@
 // Chart edits started from panels, dialogs and tools.
 import { LOCATION_ICONS } from "./icons.mjs";
-import { createFeature, createNote, createSearch, createWind, destinationPoint, locationRangeForType, parseBearing, parseCoordinate, removeChartItems, searchExtent, setLocked, trackWindText, translateChartItems } from "./model.mjs";
+import { createFeature, createNote, createSearch, createWind, destinationPoint, itemForRef, listedRefs, locationRangeForType, parseBearing, parseCoordinate, removeChartItems, searchExtent, setLocked, setUnlisted, trackWindText, translateChartItems } from "./model.mjs";
 import { clamp, positiveNumber } from "./format.mjs";
 import { parseDayTime } from "./gametime.mjs";
 import { elements, showToast } from "./dom.mjs";
-import { clearSelection, commit, refreshSelection, replaceSelectionState, revealLayer, selectedItem, selectedRefs, selection } from "./state.mjs";
+import { activeChart, clearSelection, commit, historyCopies, isReadOnly, persist, refreshSelection, replaceSelectionState, revealLayer, selectedItem, selectedRefs, selection } from "./state.mjs";
 import { fitPoints } from "./render.mjs";
 import { answeredByLocation, removeAnswered } from "./discoveries.mjs";
 
@@ -192,6 +192,21 @@ export function lockSelected(locked) {
   if (!selection) return;
   const refs = selectedRefs();
   commit((chart) => setLocked(chart, refs, locked));
+}
+
+// Moves the selected items to the list's hidden group, or back when they are all in it.
+export function hideSelectedFromList() {
+  const chart = activeChart();
+  const refs = listedRefs(chart, selectedRefs());
+  if (!refs.length) return;
+  const unlisted = !refs.every((ref) => itemForRef(chart, ref)?.unlisted);
+  if (!isReadOnly(chart)) return commit((edited) => setUnlisted(edited, refs, unlisted));
+  // A synced chart is read-only while Sailwind is closed, but its list can still be tidied. The game gets the
+  // change when it next connects.
+  for (const copy of historyCopies(chart)) setUnlisted(copy, refs, unlisted);
+  chart.pendingUnlisted = { ...chart.pendingUnlisted, ...Object.fromEntries(refs.map((ref) => [`${ref.kind}:${ref.id}`, unlisted])) };
+  persist();
+  refreshSelection();
 }
 
 export function deleteSelected() {

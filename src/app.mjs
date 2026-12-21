@@ -9,7 +9,7 @@ import { eventPoint, screenToWorld } from "./viewport.mjs";
 import { drawChart, fitData, resizeCanvas, setOverlay } from "./render.mjs";
 import { findHit } from "./hits.mjs";
 import { initArt, cancelPendingArt } from "./art.mjs";
-import { addLocation, deleteSelected, lockSelected, removeTrackJoin, updateSavedRouteFromForm, updateSelectedFromForm } from "./edits.mjs";
+import { addLocation, deleteSelected, hideSelectedFromList, lockSelected, removeTrackJoin, updateSavedRouteFromForm, updateSelectedFromForm } from "./edits.mjs";
 import { beginResolution, drawToolPreview, extendSavedRoute, mode, pointerState, setMode, setSpacePressed, stopEdgePan, zoomAt } from "./interaction.mjs";
 import { LAYER_CONTROLS, renderEverything, renderFeatureList, renderInspector, renderRouteSummary } from "./panels.mjs";
 import { applyLayout, endPanelResize, movePanelResize, resizePanelFromKeyboard, startPanelResize, togglePanel } from "./layout.mjs";
@@ -258,6 +258,7 @@ elements["remove-boat"].addEventListener("click", () => {
 // Chart items
 elements["feature-search"].addEventListener("input", renderFeatureList);
 elements["item-filter"].addEventListener("change", renderFeatureList);
+elements["hide-from-list"].addEventListener("click", hideSelectedFromList);
 
 // Files
 async function reportErrors(action, input) {
