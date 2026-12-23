@@ -10,7 +10,7 @@ import { makeId, sanitizeChart, sanitizeImageAssets, sanitizeRecorderKeys, visit
 import { sanitizeFolders, settleChartFolders } from "./folders.mjs";
 
 // Lists whose items have ids. Each item syncs on its own, so edits to different items never conflict.
-export const ITEM_LISTS = Object.freeze(["features", "savedRoutes", "track", "measures", "winds", "searches", "segments", "drPositions", "notes", "imageAssets", "artwork", "strokes", "comparisons", "navigatorFixes"]);
+export const ITEM_LISTS = Object.freeze(["features", "savedRoutes", "track", "measures", "winds", "searches", "segments", "drPositions", "notes", "imageAssets", "artwork", "strokes", "comparisons", "navigatorFixes", "navigatorTrack"]);
 // Lists without ids that only grow, so they merge by adding what's missing.
 export const SET_LISTS = Object.freeze({ visits: visitKey, dismissedNotes: (id) => id, dismissedFixes: (key) => key });
 // Values that sync whole. The active route is one because its order is its meaning.

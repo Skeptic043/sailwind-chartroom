@@ -98,7 +98,8 @@ public sealed class LanServerTests : IDisposable
     {
         store = new DeviceStore(folder);
         store.SetEnabled(true);
-        server = new LanServer(store, events, port: 0);
+        // Listening beyond this PC would make Windows Firewall ask about the test runner.
+        server = new LanServer(store, events, port: 0, listenAddress: IPAddress.Loopback);
         server.Start();
     }
 
@@ -158,6 +159,20 @@ public sealed class LanServerTests : IDisposable
         Assert.Contains(LanServer.DeviceMarker, page);
         var missing = await http.GetAsync($"http://127.0.0.1:{server.Port}/../desktop/devices.json");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task KeepsAcceptingAfterConnectionsAreDroppedBeforeTheyAreAnswered()
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            using var dropped = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+            // Closing without a goodbye resets the connection, as a phone losing its network can.
+            dropped.LingerState = new System.Net.Sockets.LingerOption(true, 0);
+            await dropped.ConnectAsync(IPAddress.Loopback, server.Port);
+        }
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        Assert.Contains(LanServer.DeviceMarker, await http.GetStringAsync($"http://127.0.0.1:{server.Port}/"));
     }
 
     [Fact]

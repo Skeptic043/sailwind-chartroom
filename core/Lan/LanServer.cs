@@ -25,7 +25,7 @@ internal interface ILanEvents
 /// app; the WebSocket's first message must pair with the code the player is showing or present a device's
 /// token, and anything else closes it.
 /// </summary>
-internal sealed class LanServer(DeviceStore store, ILanEvents events, int port = LanServer.DefaultPort, bool loopbackOnly = false) : IDisposable
+internal sealed class LanServer(DeviceStore store, ILanEvents events, int port = LanServer.DefaultPort, bool loopbackOnly = false, IPAddress? listenAddress = null) : IDisposable
 {
     public const int DefaultPort = 47821;
     /// <summary>Reserved peer ID for a local Chartroom at Sea connection over loopback.</summary>
@@ -49,7 +49,7 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
     /// <summary>Starts listening. Throws <see cref="SocketException"/> when the port is taken.</summary>
     public void Start()
     {
-        listener = new TcpListener(loopbackOnly ? IPAddress.Loopback : IPAddress.Any, port);
+        listener = new TcpListener(loopbackOnly ? IPAddress.Loopback : listenAddress ?? IPAddress.Any, port);
         listener.Start();
         _ = AcceptAsync(listener);
     }
@@ -102,15 +102,24 @@ internal sealed class LanServer(DeviceStore store, ILanEvents events, int port =
     {
         while (!stopping.IsCancellationRequested)
         {
-            TcpClient client;
-            try { client = await server.AcceptTcpClientAsync(stopping.Token); }
-            catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
-            if (client.Client.RemoteEndPoint is IPEndPoint remote
-                && (loopbackOnly ? IsLoopback(remote.Address) : IsLocalNetwork(remote.Address)))
+            TcpClient? client = null;
+            try
             {
-                _ = HandleAsync(client, IsLoopback(remote.Address));
+                client = await server.AcceptTcpClientAsync(stopping.Token);
+                if (client.Client.RemoteEndPoint is IPEndPoint remote
+                    && (loopbackOnly ? IsLoopback(remote.Address) : IsLocalNetwork(remote.Address)))
+                {
+                    _ = HandleAsync(client, IsLoopback(remote.Address));
+                }
+                else client.Dispose();
             }
-            else client.Dispose();
+            catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException) { return; }
+            catch (SocketException)
+            {
+                // The device dropped this connection before it was answered. The next one is still welcome.
+                client?.Dispose();
+                await Task.Delay(50);
+            }
         }
     }
 

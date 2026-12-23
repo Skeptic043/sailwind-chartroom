@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createChart, readVoyageRecorder, sanitizeChart, sanitizeClimate, newNavigatorFixes } from "../src/model.mjs";
+import { createChart, readVoyageRecorder, sanitizeChart, sanitizeClimate, newNavigatorFixes, newNavigatorLegs, removeChartItems } from "../src/model.mjs";
 import { CLIMATE_BOX, climateSettings, climateWind, strongestClimateWind } from "../src/climate-winds.mjs";
 import { seasonAt, seasonColour } from "../src/seasons.mjs";
 import { addRecordingExtras } from "../src/discoveries.mjs";
@@ -134,6 +134,40 @@ test("navigator fixes join a chart once and survive saving", () => {
   assert.equal(sanitizeChart({ ...chart, climateDay: 400 }).climateDay, null);
   // Charts from 0.8.0 kept dead reckoning under "fixes"; those stay dead reckoning.
   assert.deepEqual(sanitizeChart({ fixes: [{ kind: "dr", lat: 30, lon: 1, t: 5 }] }).navigatorFixes, []);
+});
+
+test("the navigator's dead reckoning joins a chart once, survives saving and stays apart from the player's", () => {
+  const leg = (hour, values) => JSON.stringify({ type: "reckoning", day: 4, hour, source: "virtualcrew", navigator: "Sam", fromLat: 31, fromLon: -2.25, lat: 31.05, lon: -2.2, heading: 45, knots: 5.2, hours: 1.5, error: 0.8, ...values });
+  const log = [
+    `{"type":"session","day":4,"hour":6,"game":"g"}`,
+    leg(12.4958),
+    leg(14, { fromLat: 31.05, fromLon: -2.2, lat: 31.1, lon: -2.15 }),
+    // A leg missing one of its ends is left out.
+    leg(15, { fromLat: undefined })
+  ].join("\n");
+  const { legs, points, fixes } = readVoyageRecorder(log);
+  assert.deepEqual([legs.length, points.length, fixes.length], [2, 0, 0]);
+  const { id, ...first } = legs[0];
+  // Chartroom at Sea reads the same recording and must give the leg this id, or a synced chart draws it twice.
+  assert.equal(id, "leg-108.4958-31.0500--2.2000");
+  assert.deepEqual(first, { t: 108.4958, day: "4", time: "12:29", fromLat: 31, fromLon: -2.25, lat: 31.05, lon: -2.2, heading: 45, knots: 5.2, hours: 1.5, error: 0.8, navigator: "Sam" });
+  const chart = createChart();
+  const apply = { add: (key, items) => chart[key].push(...items), setRecording: () => {} };
+  addRecordingExtras(chart, readVoyageRecorder(log), apply);
+  addRecordingExtras(chart, readVoyageRecorder(log), apply);
+  assert.equal(chart.navigatorTrack.length, 2);
+  assert.equal(chart.drPositions.length, 0);
+  assert.deepEqual(newNavigatorLegs(createChart(), legs), chart.navigatorTrack);
+  assert.deepEqual(sanitizeChart(JSON.parse(JSON.stringify(chart))).navigatorTrack, chart.navigatorTrack);
+  assert.deepEqual(sanitizeChart({}).navigatorTrack, []);
+  // A leg's name is kept, and a deleted leg stays deleted when the recording is read again.
+  chart.navigatorTrack[1].name = "Past the reef";
+  assert.equal(sanitizeChart(JSON.parse(JSON.stringify(chart))).navigatorTrack[1].name, "Past the reef");
+  removeChartItems(chart, [{ kind: "leg", id: legs[0].id }]);
+  addRecordingExtras(chart, readVoyageRecorder(log), apply);
+  assert.deepEqual(chart.navigatorTrack.map((item) => item.name), ["Past the reef"]);
+  // Only the latest game's legs are kept.
+  assert.equal(readVoyageRecorder(`${log}\n{"type":"session","day":1,"hour":6,"game":"h"}`, undefined, { latestGame: true }).legs.length, 0);
 });
 
 test("positions past 180 degrees with Border Expander's free sailing are kept, and its wrap stays one stretch", async () => {

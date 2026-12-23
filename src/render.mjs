@@ -1,6 +1,6 @@
 // Draws the chart canvas and moves its view. Tool previews are drawn by interaction.mjs through setOverlay().
 import { isDark, mapPalette, paperTile } from "./theme.mjs";
-import { MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
+import { chartItemFocusPoint, MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatBearing, formatDirection, formatNm, isNightTime, nearlyMultiple, routeLegLabel, shortCoordinate } from "./format.mjs";
@@ -169,6 +169,7 @@ export function drawChart(exporting = false) {
   // Recorded positions sit above route lines, which often run along them.
   drawComparisons(palette);
   if (exporting !== true) drawExportRange(palette);
+  if (layers.track && layers.navigatorTrack) drawNavigatorTrack(palette, chart, layers);
   if (layers.track && layers.navigatorFixes) drawNavigatorFixes(palette, chart, layers);
   const lastPosition = layers.track ? drawTrack(palette, chart, layers) : null;
   if (layers.deadReckoning) drawDrPositions(palette, chart, layers);
@@ -481,6 +482,45 @@ function drawPartialLines(palette, chart, layers) {
     }
   }
   context.restore();
+}
+
+// The navigator's dead reckoning in their fixes' colour, dashed because it is only where they think the boat sailed.
+function drawNavigatorTrack(palette, chart, layers) {
+  context.save();
+  const start = (leg) => worldToScreen({ lat: leg.fromLat, lon: leg.fromLon });
+  context.strokeStyle = palette.select;
+  context.lineWidth = 5;
+  for (const leg of chart.navigatorTrack) {
+    if (!isSelected("leg", leg.id)) continue;
+    const from = start(leg);
+    const to = worldToScreen(leg);
+    context.beginPath();
+    context.moveTo(from.x, from.y);
+    context.lineTo(to.x, to.y);
+    context.stroke();
+  }
+  context.strokeStyle = palette.bearing;
+  context.lineWidth = 2;
+  let run = [];
+  let end = null;
+  const draw = () => { if (run.length) strokeDashed(run, [10, 5]); };
+  for (const leg of chart.navigatorTrack) {
+    // A leg that doesn't start where the last one ended begins again from a new fix or port.
+    if (!end || leg.fromLat !== end.lat || leg.fromLon !== end.lon) {
+      draw();
+      run = [start(leg)];
+    }
+    run.push(worldToScreen(leg));
+    end = leg;
+  }
+  draw();
+  context.restore();
+  if (!layers.labels) return;
+  for (const leg of chart.navigatorTrack) {
+    if (!leg.name) continue;
+    const middle = worldToScreen(chartItemFocusPoint("leg", leg));
+    labelText(leg.name, middle.x, middle.y + 8, palette);
+  }
 }
 
 // Virtual Crew navigator fixes, drawn as the reading the navigator gave (fixes.mjs): a mark for a chronocompass,
@@ -1417,6 +1457,7 @@ export function fitData(exporting = false) {
   // Only what the chart shows; hidden layers stay out of the fit.
   const points = [...shownItems(chart, "route", layers), ...shownItems(chart, "saved-point", layers), ...shownItems(chart, "track", layers), ...shownItems(chart, "dr", layers),
     ...shownItems(chart, "measure", layers).flatMap((measure) => [measure, measure.end]), ...shownItems(chart, "wind", layers), ...shownItems(chart, "line", layers).flatMap((line) => [line, line.end])];
+  if (layers.track && layers.navigatorTrack) for (const leg of chart.navigatorTrack) points.push({ lat: leg.fromLat, lon: leg.fromLon }, leg);
   addArtBounds(chart, layers, points);
   // A Scrambled Seas world's map counts while it is shown, so the whole world fits on screen.
   for (const { centre, kind } of vanillaIslands(chart, layers)) if (exporting === true || kind === "imported" || kind === "scrambled") points.push(centre);

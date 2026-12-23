@@ -218,6 +218,11 @@ function handleGameChart(message) {
   }
 
   const layoutChanged = updateGameLayout(existing, incoming.gameRef);
+  // A Chartroom at Sea from before the navigator's track has none to compare.
+  if (!raw.navigatorTrack) incoming.navigatorTrack = structuredClone(existing.navigatorTrack);
+  // Legs recorded while desktop was closed, or too old to keep them, are only missing here.
+  const legsAdded = !existing.navigatorTrack.length && incoming.navigatorTrack.length > 0;
+  if (legsAdded) for (const copy of historyCopies(existing)) copy.navigatorTrack = structuredClone(incoming.navigatorTrack);
 
   // What the list hides is never worth asking about: with nothing else different, the game's copy stands, then
   // this one's waiting changes. A conflict leaves the chart alone until the player chooses.
@@ -229,12 +234,12 @@ function handleGameChart(message) {
     gameShadows.set(chartId, createChartShadow(existing));
     sendGameLive();
     applyPendingUnlisted(existing);
-    if (layoutChanged || listChanged) persist();
+    if (layoutChanged || listChanged || legsAdded) persist();
     renderAllFn();
     return;
   }
 
-  if (layoutChanged) persist();
+  if (layoutChanged || legsAdded) persist();
 
   const index = gameConflicts.findIndex((entry) => entry.chartId === chartId);
   const conflict = { chartId, existing, incoming };

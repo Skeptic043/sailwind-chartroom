@@ -165,6 +165,17 @@ elements["dr-label"].addEventListener("change", (event) => {
 });
 elements["delete-dr"].addEventListener("click", deleteSelected);
 elements["delete-fix"].addEventListener("click", deleteSelected);
+elements["delete-leg"].addEventListener("click", deleteSelected);
+elements["leg-form"].addEventListener("submit", (event) => event.preventDefault());
+elements["leg-name"].addEventListener("change", (event) => {
+  const leg = selection?.kind === "leg" ? selectedItem() : null;
+  if (!leg) return;
+  const name = event.target.value.trim();
+  commit(() => {
+    if (name) leg.name = name;
+    else delete leg.name;
+  });
+});
 elements["fix-show-label"].addEventListener("change", (event) => {
   const fix = selection?.kind === "fix" ? selectedItem() : null;
   if (!fix) return;
@@ -258,6 +269,11 @@ elements["remove-boat"].addEventListener("click", () => {
 // Chart items
 elements["feature-search"].addEventListener("input", renderFeatureList);
 elements["item-filter"].addEventListener("change", renderFeatureList);
+elements["item-sort"].addEventListener("change", (event) => {
+  workspace.settings.itemSort = event.target.value;
+  persist();
+  renderFeatureList();
+});
 elements["hide-from-list"].addEventListener("click", hideSelectedFromList);
 
 // Files
@@ -284,8 +300,8 @@ elements["paste-form"].addEventListener("submit", (event) => {
   });
 });
 elements["clear-track"].addEventListener("click", () => {
-  // The navigator's fixes go with the track they were taken on.
-  commit((chart) => { chart.track = []; chart.navigatorFixes = []; });
+  // The navigator's fixes and track go with the track they were taken on.
+  commit((chart) => { chart.track = []; chart.navigatorFixes = []; chart.navigatorTrack = []; });
   showToast("Track cleared. Undo brings it back.");
 });
 elements["import-json"].addEventListener("click", () => {

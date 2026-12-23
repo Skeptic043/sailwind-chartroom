@@ -658,7 +658,8 @@ function selectMarquee(start, end) {
   let last = null;
   const chart = activeChart();
   const layers = viewLayers(chart);
-  for (const kind of ITEM_KINDS.filter((candidate) => candidate !== "saved-route")) {
+  // The navigator's track runs beside the marks being picked, so its legs are only picked by clicking them.
+  for (const kind of ITEM_KINDS.filter((candidate) => candidate !== "saved-route" && candidate !== "leg")) {
     for (const item of shownItems(chart, kind, layers)) {
       const point = kind === "art" && item.fixed ? artScreen(item)
         : worldToScreen(kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item));

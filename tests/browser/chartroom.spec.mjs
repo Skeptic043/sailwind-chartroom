@@ -269,14 +269,10 @@ test("chart items filter and search narrow the list", async ({ chartroom, page }
 });
 
 test("chart item groups fold and items move to the hidden group, both remembered", async ({ chartroom, page }) => {
-  await chartroom.open();
-  await chartroom.press("l");
-  await chartroom.clickChart(500, 400);
-  await chartroom.press("l");
-  await chartroom.clickChart(560, 400);
-  await chartroom.press("r");
-  await chartroom.clickChart(700, 400);
-  await chartroom.press("Escape");
+  await chartroom.open(seaWith({
+    features: ["A", "B"].map((name, index) => ({ id: name, name, lat: 30 + index, lon: 5 })),
+    route: [{ id: "R", lat: 30, lon: 8 }]
+  }));
   const group = (id) => page.locator(`.item-group[data-group="${id}"]`);
   await group("route").click();
   await expect(chartroom.items()).toHaveCount(2);
@@ -318,8 +314,8 @@ test("chart item rows select one, a Shift range or by Ctrl, and hide together", 
   expect(await selected()).toEqual(["A", "B", "C"]);
   await row("B").click({ modifiers: ["Shift"] });
   expect(await selected()).toEqual(["A", "B"]);
-  await row("D").click({ modifiers: ["Control"] });
-  await row("B").click({ modifiers: ["Control"] });
+  await row("D").click({ modifiers: ["ControlOrMeta"] });
+  await row("B").click({ modifiers: ["ControlOrMeta"] });
   expect(await selected()).toEqual(["A", "D"]);
   await page.locator("#hide-from-list").click();
   await expect(chartroom.items()).toHaveCount(2);
@@ -1180,6 +1176,94 @@ test("ports and missions noted while following become chart marks", async ({ cha
   const chart = await chartroom.chart();
   expect(chart.features.map((feature) => [feature.name, feature.islandId])).toEqual([["Gold Rock City", "alankh/gold_rock_city"]]);
   expect([chart.searches[0].label, chart.searches[0].spreadDeg]).toEqual(["Fort Aestrin", 11.25]);
+});
+
+test("the navigator's track is drawn while following, hides with its layer and clears with the track", async ({ chartroom, page }) => {
+  // The dashes only the navigator's track is drawn with.
+  await page.addInitScript(() => {
+    window.__legs = 0;
+    const original = CanvasRenderingContext2D.prototype.stroke;
+    CanvasRenderingContext2D.prototype.stroke = function (...args) {
+      if (this.canvas.id === "chart-canvas" && this.getLineDash().join() === "10,5") window.__legs += 1;
+      original.apply(this, args);
+    };
+  });
+  const leg = (hour, fromLat, lat) => `{"type":"reckoning","day":4,"hour":${hour},"source":"virtualcrew","navigator":"Sam","fromLat":${fromLat},"fromLon":1,"lat":${lat},"lon":1.2,"heading":10,"knots":5,"hours":1,"error":0.75}\n`;
+  const runs = ['{"type":"session","day":4,"hour":6,"game":"g"}\n' + leg(9, 30, 30.3), leg(10, 30.3, 30.6)];
+  await chartroom.open(null, { recording: { name: "slot1.jsonl", runs } });
+  const menu = (name) => page.locator(`.app-menu[data-menu="${name}"] > summary`);
+  await menu("voyage").click();
+  await page.locator("#follow-track").click();
+  await expect.poll(() => page.evaluate(() => window.__host.workspace?.charts?.[0]?.navigatorTrack?.length ?? 0)).toBe(2);
+  // Fitting the chart brings the track into view.
+  const redraw = async () => {
+    await menu("view").click();
+    await page.evaluate(() => { window.__legs = 0; });
+    await page.locator("#fit-chart").click();
+  };
+  const drawn = () => page.evaluate(() => window.__legs);
+  await redraw();
+  await expect.poll(drawn).toBeGreaterThan(0);
+  expect((await chartroom.chart()).view.lat).toBeCloseTo(30.3, 1);
+  await menu("view").click();
+  await page.locator("#layer-navigator-track").uncheck();
+  await page.keyboard.press("Escape");
+  await redraw();
+  expect(await drawn()).toBe(0);
+  await menu("voyage").click();
+  await page.locator("#clear-track").click();
+  await expect.poll(async () => (await chartroom.chart()).navigatorTrack.length).toBe(0);
+});
+
+test("a leg of the navigator's track can be clicked, named and deleted", async ({ chartroom, page }) => {
+  const leg = (id, t, fromLat, lat) => ({ id, t, day: "4", time: "09:00", fromLat, fromLon: 0, lat, lon: 0, heading: 0, knots: 5, hours: 1, error: 0.75, navigator: "Sam" });
+  await chartroom.open({ version: 1, activeChartId: "main", charts: [{ id: "main", name: "Main", view: { lat: 30, lon: 0, zoom: 200 }, navigatorTrack: [leg("leg-1", 105, 30, 31), leg("leg-2", 106, 31, 32)], features: [{ id: "f", name: "Reef", lat: 30.2, lon: 0.2 }] }] });
+  // The chart is centred on the first leg's start, and north is up.
+  const box = await page.locator("#chart-canvas").boundingBox();
+  // A box around marks leaves the legs beside them alone.
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.keyboard.down("Shift");
+  await page.mouse.move(x - 60, y - 150);
+  await page.mouse.down();
+  await page.mouse.move(x + 90, y + 40, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect(page.locator("#feature-inspector")).toBeVisible();
+  await expect(page.locator("#leg-inspector")).toBeHidden();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 80);
+  await expect(page.locator("#leg-inspector")).toBeVisible();
+  await expect(page.locator("#leg-detail")).toContainText("5 kn");
+  await expect(page.locator("#feature-list .kind-leg strong")).toHaveText(["Dead reckoning leg", "Dead reckoning leg"]);
+  await expect(page.locator("#feature-list .kind-leg.selected")).toHaveCount(1);
+  await page.locator("#leg-name").fill("Past the reef");
+  await page.locator("#leg-name").press("Enter");
+  await expect.poll(async () => (await chartroom.chart()).navigatorTrack[0].name).toBe("Past the reef");
+  await expect(page.locator("#feature-list .kind-leg strong")).toHaveText(["Past the reef", "Dead reckoning leg"]);
+  await page.locator("#delete-leg").click();
+  await expect.poll(async () => (await chartroom.chart()).navigatorTrack.map((item) => item.id)).toEqual(["leg-2"]);
+});
+
+test("chart items sort by name or newest within their groups, and the choice is kept", async ({ chartroom, page }) => {
+  const at = (id, name) => ({ id, name, lat: 30, lon: 1 });
+  await chartroom.open({ version: 1, activeChartId: "main", charts: [{ id: "main", name: "Main",
+    features: [at("a", "Reef 10"), at("b", "alcove"), at("c", "Reef 2"), at("d", "Bay")],
+    winds: [{ id: "w1", label: "Zephyr", lat: 30, lon: 1, bearing: 0 }, { id: "w2", label: "Gale", lat: 30, lon: 1, bearing: 0 }] }] });
+  const names = page.locator("#feature-list .feature-row strong");
+  await expect(names).toHaveText(["Reef 10", "alcove", "Reef 2", "Bay", "Zephyr", "Gale"]);
+  await page.locator("#item-sort").selectOption("names");
+  await expect(names).toHaveText(["alcove", "Bay", "Reef 2", "Reef 10", "Gale", "Zephyr"]);
+  await page.locator("#item-sort").selectOption("newest");
+  await expect(names).toHaveText(["Bay", "Reef 2", "alcove", "Reef 10", "Gale", "Zephyr"]);
+  await expect.poll(() => page.evaluate(() => window.__host.workspace?.settings?.itemSort)).toBe("newest");
+});
+
+test("a recording holding only the navigator's findings can be pasted", async ({ chartroom, page }) => {
+  await chartroom.open(null);
+  await page.locator('.app-menu[data-menu="voyage"] > summary').click();
+  await page.locator("#paste-track").click();
+  await page.locator("#paste-text").fill('{"type":"session","day":4,"hour":6,"game":"g"}\n{"type":"reckoning","day":4,"hour":9,"source":"virtualcrew","fromLat":30,"fromLon":1,"lat":30.3,"lon":1.2,"heading":10,"knots":5,"hours":1,"error":0.75}');
+  await page.locator("#paste-form button.primary").click();
+  await expect.poll(async () => (await chartroom.chart()).navigatorTrack?.length).toBe(1);
 });
 
 test("following a save slot leaves out its earlier games", async ({ chartroom, page }) => {

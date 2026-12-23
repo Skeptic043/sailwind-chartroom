@@ -11,7 +11,7 @@ export function importTrackText(text) {
   // A save slot's log can hold earlier games; only the latest is imported.
   const voyage = isVoyageRecorderText(text) ? readVoyageRecorder(text, undefined, { latestGame: true }) : null;
   const points = voyage ? voyage.points : parseTrackText(text);
-  if (!points.length && !voyage?.ports.length && !voyage?.landfalls.length && !voyage?.missions.length && !voyage?.notes.length) throw new Error("No valid recorded positions were found.");
+  if (!points.length && !voyage?.ports.length && !voyage?.landfalls.length && !voyage?.missions.length && !voyage?.notes.length && !voyage?.fixes.length && !voyage?.legs.length) throw new Error("No valid recorded positions were found.");
   if (voyage?.keys) workspace.settings.recorderKeys = voyage.keys;
   commit((chart) => {
     for (const point of points) chart.track.push(point);

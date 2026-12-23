@@ -86,7 +86,7 @@ function validate(data, kind) {
   if (data.strokes.length>20000) throw Error("Too many strokes.");
   const chart = sanitizeChart(data);
   const ids = new Set();
-  for (const key of ["features","measures","segments","route","savedRoutes","winds","searches","drPositions","notes","strokes","artwork","imageAssets","track","navigatorFixes","comparisons"]) {
+  for (const key of ["features","measures","segments","route","savedRoutes","winds","searches","drPositions","notes","strokes","artwork","imageAssets","track","navigatorFixes","navigatorTrack","comparisons"]) {
     if ((data[key]?.length ?? 0) !== chart[key].length) throw Error("Incomplete chart data.");
     for (const item of data[key] ?? []) {
       if (!item.id && key === "track") continue;

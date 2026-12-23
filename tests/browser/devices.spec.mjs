@@ -44,6 +44,29 @@ test("Game Link keeps the save's islands separate from parchment content", async
   expect((await sync(page)).find((entry) => entry.message?.type === "game-replace").message.chart.name).toBe("Changed");
 });
 
+test("a Chartroom at Sea without the navigator's track doesn't make a chart that has one differ", async ({ chartroom, page }) => {
+  const navigatorTrack = [{ id: "leg-1", t: 105, day: "4", time: "09:00", fromLat: 30, fromLon: 1, lat: 30.3, lon: 1.2, heading: 10, knots: 5, hours: 1, error: 0.75 }];
+  const chart = { id: "game:test:1", name: "Main", gameRef: { gameId: "test", itemId: 1 }, navigatorTrack };
+  await chartroom.open({ version: 3, activeChartId: chart.id, charts: [chart] }, { devices: true });
+  await emit(page, { type: "game-joined" });
+  const send = (list) => emit(page, { type: "game-message", message: { type: "game-chart", gameId: "test", itemId: 1, chart: { name: "Main", ...list } } });
+  await send({});
+  await expect(page.locator("#game-conflict-dialog")).toBeHidden();
+  expect((await chartroom.chart()).navigatorTrack).toHaveLength(1);
+  // One that has the list with nothing in it was cleared in the game, so it does differ.
+  await send({ navigatorTrack: [] });
+  await expect(page.locator("#game-conflict-dialog")).toBeVisible();
+});
+
+test("legs recorded before desktop knew of the navigator's track join its chart without a conflict", async ({ chartroom, page }) => {
+  const leg = { id: "leg-1", t: 105, day: "4", time: "09:00", fromLat: 30, fromLon: 1, lat: 30.3, lon: 1.2, heading: 10, knots: 5, hours: 1, error: 0.75 };
+  await chartroom.open({ version: 3, activeChartId: "game:test:1", charts: [{ id: "game:test:1", name: "Main", gameRef: { gameId: "test", itemId: 1 } }] }, { devices: true });
+  await emit(page, { type: "game-joined" });
+  await emit(page, { type: "game-message", message: { type: "game-chart", gameId: "test", itemId: 1, chart: { name: "Main", navigatorTrack: [leg] } } });
+  await expect(page.locator("#game-conflict-dialog")).toBeHidden();
+  expect((await chartroom.chart()).navigatorTrack).toEqual([leg]);
+});
+
 for (const conflict of [null, "game", "desktop"]) {
   test(`items hidden from the list while the game is closed reach it on reconnecting, ${conflict ? `after choosing ${conflict}` : "without a conflict"}`, async ({ chartroom, page }) => {
     await chartroom.open(null, { devices: true });

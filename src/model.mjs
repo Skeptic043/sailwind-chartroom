@@ -91,6 +91,8 @@ export function createChart({ name = "Uncharted Sea", seed = "" } = {}) {
     visits: [],
     // Virtual Crew navigator fixes recorded by Voyage Recorder: what the navigator reported, and how far off.
     navigatorFixes: [],
+    // Their dead reckoning, one leg for each chip log reading. Kept apart from drPositions, which the player plots.
+    navigatorTrack: [],
     // The day of the year the Climate winds layer shows; null follows the latest recorded day.
     climateDay: null,
     // Optional: show recorded positions only as the player's instruments could find them (equipment.mjs).
@@ -118,7 +120,7 @@ const LAYER_DEFAULTS = Object.freeze({
   trackVoyageAutomaticLocations: true, trackVoyageManualLocations: true, trackWinds: true,
   // Recorded wind by season, from the track key.
   windWinter: true, windSpring: true, windSummer: true, windAutumn: true,
-  navigatorFixes: true,
+  navigatorFixes: true, navigatorTrack: true,
   // vanillaMap is Show map: the game's own map, or the chart's Scrambled Seas world when it has one.
   vanillaMap: false, secretIslands: false, modBottleneck: false, modHuelva: false, modTamarack: false, terraIncognita: false,
   tradeWinds: false, expandedWinds: false, climateWinds: false
@@ -188,6 +190,7 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "art") return layers.artwork;
   if (kind === "note") return layers.notes;
   if (kind === "fix") return layers.track && layers.navigatorFixes && item?.hidden !== true;
+  if (kind === "leg") return layers.track && layers.navigatorTrack;
   if (kind === "map-island") {
     const island = islandById(item.id);
     return layers.vanillaMap && (layers.secretIslands || !island?.secret) && modIslandSwitchedOn(island, layers);
@@ -289,6 +292,7 @@ export function revealLayer(chart, kind, item) {
   if (kind === "line") layers.measure = layers[`${item.color}Lines`] = true;
   if (kind === "dr") layers.deadReckoning = true;
   if (kind === "fix") layers.track = layers.navigatorFixes = true;
+  if (kind === "leg") layers.track = layers.navigatorTrack = true;
   if (kind === "stroke") layers.drawings = true;
   if (kind === "art") layers.artwork = true;
   if (kind === "note") layers.notes = true;
@@ -389,7 +393,7 @@ export function sanitizeCustomColors(value) {
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
 }
 
 function sanitizeSettings(value) {
@@ -398,6 +402,7 @@ function sanitizeSettings(value) {
     favouriteBrushes: Array.isArray(value?.favouriteBrushes) ? [...new Set(value.favouriteBrushes.filter(isBrush))] : [],
     // The groups folded up in the chart items list, by item kind.
     collapsedItemGroups: Array.isArray(value?.collapsedItemGroups) ? [...new Set(value.collapsedItemGroups.filter((group) => group === "hidden" || ITEM_KINDS.includes(group)))] : ["hidden"],
+    itemSort: ["names", "newest"].includes(value?.itemSort) ? value.itemSort : "oldest",
     checkForUpdates: value?.checkForUpdates !== false,
     skippedUpdate: cleanText(value?.skippedUpdate, 40),
     tutorialSeen: value?.tutorialSeen === true,
@@ -551,6 +556,7 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   base.recording = sanitizeRecording(value.recording);
   base.visits = arrayOf(value.visits, sanitizeVisit);
   base.navigatorFixes = arrayOf(value.navigatorFixes, sanitizeNavigatorFix);
+  base.navigatorTrack = arrayOf(value.navigatorTrack, sanitizeNavigatorLeg);
   base.climateDay = Number.isInteger(value.climateDay) && value.climateDay >= 0 && value.climateDay < 365 ? value.climateDay : null;
   base.equipment = sanitizeEquipment(value.equipment);
   base.comparisons = arrayOf(value.comparisons, sanitizeComparison).slice(0, MAX_COMPARISONS);
@@ -689,12 +695,12 @@ export function followAnchors(chart) {
 }
 
 // Every kind of item a selection can hold. A saved route owns its waypoints, which can also be selected alone.
-const ITEM_LISTS = { feature: "features", route: "route", measure: "measures", line: "segments", wind: "winds", search: "searches", track: "track", dr: "drPositions", stroke: "strokes", art: "artwork", note: "notes", fix: "navigatorFixes" };
+const ITEM_LISTS = { feature: "features", route: "route", measure: "measures", line: "segments", wind: "winds", search: "searches", track: "track", dr: "drPositions", stroke: "strokes", art: "artwork", note: "notes", fix: "navigatorFixes", leg: "navigatorTrack" };
 // An imported Scrambled Seas map's islands can be selected, noted and deleted, but never moved.
 export const ITEM_KINDS = Object.freeze([...Object.keys(ITEM_LISTS), "saved-route", "saved-point", "map-island"]);
 // Kinds that stay where they were worked out or imported: a DR position is where its course, speed and
-// time put it.
-const IMMOVABLE_KINDS = new Set(["map-island", "dr", "fix"]);
+// time put it, and so is a leg of the navigator's track.
+const IMMOVABLE_KINDS = new Set(["map-island", "dr", "fix", "leg"]);
 
 export function chartItems(chart, kind) {
   if (kind === "saved-route") return chart.savedRoutes;
@@ -718,6 +724,7 @@ export function removeChartItems(chart, refs) {
   const idsOf = (kind) => new Set(refs.filter((ref) => ref.kind === kind).map((ref) => ref.id));
   const removedNotes = idsOf("note");
   const removedFixes = idsOf("fix");
+  const removedLegs = idsOf("leg");
   const removedTrack = idsOf("track");
   const restoredFixIds = new Set();
   if (removedTrack.size) {
@@ -727,7 +734,7 @@ export function removeChartItems(chart, refs) {
       }
     }
   }
-  chart.dismissedFixes = [...new Set([...chart.dismissedFixes, ...chart.navigatorFixes.filter((fix) => removedFixes.has(fix.id)).map(navigatorFixKey)])].slice(-MAX_DISMISSED_NOTES);
+  chart.dismissedFixes = [...new Set([...chart.dismissedFixes, ...chart.navigatorFixes.filter((fix) => removedFixes.has(fix.id)).map(navigatorFixKey), ...removedLegs])].slice(-MAX_DISMISSED_NOTES);
   dismissNotes(chart, chart.notes.filter((note) => removedNotes.has(note.id) && note.recorderId).map((note) => note.recorderId));
   for (const [kind, key] of Object.entries(ITEM_LISTS)) {
     const ids = idsOf(kind);
@@ -1067,6 +1074,7 @@ export function searchOverlapLayout(searches) {
 
 export function chartItemFocusPoint(kind, item) {
   if (kind === "search") return searchExtent(item).centre;
+  if (kind === "leg") return { lat: (item.fromLat + item.lat) / 2, lon: (item.fromLon + item.lon) / 2 };
   if (kind === "measure" || kind === "line") return { lat: (item.lat + item.end.lat) / 2, lon: (item.lon + item.end.lon) / 2 };
   if (kind === "saved-route") {
     const lats = item.points.map((point) => point.lat);
@@ -1733,6 +1741,7 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   // Climate's settings when a climate line changed them after the latest session line.
   let climate = null;
   let fixes = [];
+  let legs = [];
   let newSession = carry.newSession === true;
   // null until a session line has been read.
   let game = typeof carry.game === "string" ? carry.game : null;
@@ -1770,6 +1779,7 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
           notes = [];
           visits = [];
           fixes = [];
+          legs = [];
         }
       }
       game = named;
@@ -1818,6 +1828,11 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
     if (record?.type === "fix") {
       const fix = sanitizeNavigatorFix({ ...record, t, ...when });
       if (fix) fixes.push(fix);
+      continue;
+    }
+    if (record?.type === "reckoning") {
+      const leg = sanitizeNavigatorLeg({ ...record, id: "", t, ...when });
+      if (leg) legs.push(leg);
       continue;
     }
     if ((record?.type === "port" || record?.type === "depart") && cleanText(record.port, 100) && t !== null) {
@@ -1906,7 +1921,7 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   carry.newSession = newSession;
   carry.game = game;
   carry.vanilla = vanilla;
-  return { points, ports, landfalls, missions, notes, visits, fixes, session, climate, keys, clock, newGames, undone, stoppedAtNewGame };
+  return { points, ports, landfalls, missions, notes, visits, fixes, legs, session, climate, keys, clock, newGames, undone, stoppedAtNewGame };
 }
 
 // East and north in metres, one pair per island in game order.
@@ -1991,6 +2006,36 @@ export const navigatorFixKey = (fix) => `${fix.tool}|${fix.t.toFixed(4)}|${fix.l
 export function newNavigatorFixes(chart, fixes) {
   const known = new Set([...chart.navigatorFixes.map(navigatorFixKey), ...chart.dismissedFixes]);
   return fixes.map(sanitizeNavigatorFix).filter((fix) => fix && !known.has(navigatorFixKey(fix)) && known.add(navigatorFixKey(fix)));
+}
+
+// One leg of the Virtual Crew navigator's dead reckoning, from where they reckoned it began to where it ended.
+function sanitizeNavigatorLeg(value) {
+  if (!Number.isFinite(value?.t) || !isRecordedCoordinate(value.fromLat, value.fromLon) || !isRecordedCoordinate(value.lat, value.lon)) return null;
+  const measured = (amount) => Number.isFinite(amount) && amount >= 0 ? Number(amount) : 0;
+  return {
+    // From the recording itself, so Chartroom at Sea gives the same leg the same id.
+    id: cleanText(value.id, 120) || `leg-${[value.t, value.lat, value.lon].map((number) => number.toFixed(4)).join("-")}`,
+    t: Number(value.t),
+    day: cleanText(value.day, 12),
+    time: cleanText(value.time, 12),
+    fromLat: Number(value.fromLat),
+    fromLon: Number(value.fromLon),
+    lat: Number(value.lat),
+    lon: Number(value.lon),
+    heading: Number.isFinite(value.heading) ? normalizeDegrees(value.heading) : 0,
+    knots: measured(value.knots),
+    hours: measured(value.hours),
+    error: measured(value.error),
+    ...(cleanText(value.navigator, 60) && { navigator: cleanText(value.navigator, 60) }),
+    ...(cleanText(value.name, 100) && { name: cleanText(value.name, 100) }),
+    ...itemFlags(value)
+  };
+}
+
+// Recorded legs not already on the chart or deleted from it.
+export function newNavigatorLegs(chart, legs) {
+  const known = new Set([...chart.navigatorTrack.map((leg) => leg.id), ...chart.dismissedFixes]);
+  return legs.filter((leg) => !known.has(leg.id) && known.add(leg.id));
 }
 
 const WORLD_FIELDS = new Set(["kind", "seed", "islandSpread", "minArchipelagoSeparation", "minIslandSeparation", "lonMin", "lonMax", "latMin", "latMax", "borderExpander", "scrambler", "scrambledSeas", "layout"]);

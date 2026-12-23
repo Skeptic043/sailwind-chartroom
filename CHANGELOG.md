@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.16
+
+#### New
+- `Navigator's track` draws your Virtual Crew navigator's dead reckoning as a dashed line. Needs Voyage Recorder 0.5.3 with `Navigator fixes` on
+- Click a leg of `Navigator's track` to name or delete it
+- Sort `Chart items` by `Oldest first`, `A to Z` or `Newest first`
+
+#### Fixed
+- Fixed phones, tablets and Chartroom at Sea being unable to connect after a device lost its connection at the wrong moment until Chartroom was restarted
+
 ## 0.17.13
 
 #### New

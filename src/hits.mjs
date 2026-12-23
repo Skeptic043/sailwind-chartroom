@@ -111,6 +111,12 @@ function findHits(x, y) {
     const distance = Math.hypot(near.x - x, near.y - y);
     if (distance <= reach(MEASURE_LINE_PX)) consider(kind, line.id, line, distance + 3);
   }
+  // A leg of the navigator's track is clickable along its length; anything else as close wins.
+  for (const leg of shownItems(chart, "leg", layers)) {
+    const near = closestOnSegment({ a: worldToScreen({ lat: leg.fromLat, lon: leg.fromLon }), b: worldToScreen(leg) }, { x, y });
+    const distance = Math.hypot(near.x - x, near.y - y);
+    if (distance <= reach(MEASURE_LINE_PX)) consider("leg", leg.id, leg, distance + 4, true);
+  }
   for (const [kind, item] of artHits(chart, layers, x, y)) consider(kind, item.id, item, kind === "art" ? 12 : 6);
   candidates.sort((a, b) => a.distance - b.distance);
   return candidates.filter((candidate) => candidate.distance <= reach(13));

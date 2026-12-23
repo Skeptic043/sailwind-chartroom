@@ -124,6 +124,7 @@ export const LAYER_CONTROLS = Object.freeze([
   ["layer-track-voyage-manual", "trackVoyageManualLocations", ["track", "trackVoyageRecorder"]],
   ["layer-track-winds", "trackWinds", ["track"]],
   ["layer-navigator-fixes", "navigatorFixes", ["track"]],
+  ["layer-navigator-track", "navigatorTrack", ["track"]],
   ["layer-vanilla", "vanillaMap", []],
   ["layer-secrets", "secretIslands", ["vanillaMap"]],
   ["layer-mod-bottleneck", "modBottleneck", ["vanillaMap"]],
@@ -144,7 +145,7 @@ function renderLayerControls() {
     elements[elementId].disabled = parents.some((parent) => !parent.split("|").some(shown));
   }
   elements["layer-terra-incognita"].disabled = !terraIncognitaRecorded(chart);
-  elements["clear-track"].disabled = activeChart().track.length === 0;
+  elements["clear-track"].disabled = !chart.track.length && !chart.navigatorFixes.length && !chart.navigatorTrack.length;
 }
 
 // Shows the active route, or a saved route while it or one of its waypoints is selected.
@@ -181,6 +182,9 @@ export function renderInspector() {
   const isDr = selection?.kind === "dr" && item;
   const isNote = selection?.kind === "note" && item;
   const isFix = selection?.kind === "fix" && item;
+  const isLeg = selection?.kind === "leg" && item;
+  elements["leg-inspector"].hidden = !isLeg;
+  if (isLeg) renderLegInspector(item);
   elements["fix-inspector"].hidden = !isFix;
   if (isFix) renderFixInspector(item);
   elements["note-inspector"].hidden = !isNote;
@@ -337,6 +341,17 @@ function renderDrInspector(position) {
   ].filter(Boolean).join("\n");
 }
 
+// A leg of the navigator's track, as they reckoned it.
+function renderLegInspector(leg) {
+  elements["leg-navigator"].textContent = leg.navigator ? `Navigator's track · ${leg.navigator}` : "Navigator's track";
+  elements["leg-name"].value = leg.name ?? "";
+  elements["leg-detail"].textContent = [
+    formatGameTime(leg.t),
+    `Course: ${formatBearing(leg.heading)} · Speed: ${Number(leg.knots.toFixed(1))} kn · Time sailed: ${formatDuration(leg.hours)} · Distance: ${formatNm(leg.knots * leg.hours)} nm`,
+    `Ends: ${formatCoordinate(leg.lat, "lat", 3)} · ${formatCoordinate(leg.lon, "lon", 3)}`
+  ].join("\n");
+}
+
 function renderSavedRouteInspector(route) {
   const chart = activeChart();
   const summary = summarizeRoute(route.points, chart.circumnavigation);
@@ -439,11 +454,12 @@ export function renderFeatureList() {
       .map((item, index) => ({ kind: "stroke", item, name: item.name || "Stroke " + (index + 1), detail: item.color, marker: "✎" })),
     ...chart.notes.map((item) => ({ kind: "note", item, name: item.name || firstLine(item.text) || "Note", detail: withDayTime("Note", item), search: item.text, marker: "✎" })),
     ...chart.navigatorFixes.map((item) => ({ kind: "fix", item, name: `${NAVIGATOR_TOOLS[item.tool] ?? "Navigator"} fix`, detail: [formatGameTime(item.t), fixReading(item)].filter(Boolean).join(" · "), search: item.navigator, marker: "⌖" })),
-    ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" }))
+    ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" })),
+    ...chart.navigatorTrack.map((item) => ({ kind: "leg", item, name: item.name || "Dead reckoning leg", detail: [formatGameTime(item.t), `${formatBearing(item.heading)}, ${Number(item.knots.toFixed(1))} kn`].join(" · "), search: item.navigator, marker: "╌" }))
   ];
   const shown = items.filter((entry) => (filter === "all" || entry.kind === filter)
     && `${entry.name} ${entry.detail} ${assignedBoats(entry.item).map((boat) => boat.provider).join(" ")} ${entry.item.notes ?? ""} ${entry.search ?? ""}`.toLowerCase().includes(query));
-  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.artwork.length + drawings.length + chart.navigatorFixes.length;
+  elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.artwork.length + drawings.length + chart.navigatorFixes.length + chart.navigatorTrack.length;
   const refs = listedRefs(chart, selectedRefs());
   // A phone can't change a synced chart while the game is closed: only the PC keeps the change for it.
   elements["hide-from-list"].disabled = !refs.length || (host.device && isReadOnly(chart));
@@ -481,6 +497,13 @@ export function renderFeatureList() {
   const groups = [...elements["item-filter"].options].filter((option) => option.value !== "all")
     .map((option) => ({ id: option.value, label: option.textContent, entries: shown.filter((entry) => entry.kind === option.value && !entry.item.unlisted) }));
   groups.push({ id: "hidden", label: "Hidden from list", entries: shown.filter((entry) => entry.item.unlisted) });
+  // Items are kept in the order they were added.
+  const { itemSort } = workspace.settings;
+  elements["item-sort"].value = itemSort;
+  for (const { entries } of groups) {
+    if (itemSort === "newest") entries.reverse();
+    if (itemSort === "names") entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  }
   const rowsShown = [];
   elements["feature-list"].replaceChildren(...groups.filter((group) => group.entries.length).flatMap((group) => {
     // Searching opens every group with a match, and picking a type opens that type's.

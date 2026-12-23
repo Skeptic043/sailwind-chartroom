@@ -91,7 +91,7 @@ function addPositions(text) {
   // Its chart was deleted, so there is nowhere left to put the positions.
   if (!chart) return host.stopTrack();
   let points;
-  let found = { ports: [], landfalls: [], missions: [], notes: [], visits: [], fixes: [], session: null, climate: null, keys: null, clock: null, newGames: 0, undone: [] };
+  let found = { ports: [], landfalls: [], missions: [], notes: [], visits: [], fixes: [], legs: [], session: null, climate: null, keys: null, clock: null, newGames: 0, undone: [] };
   // Only the latest game in the whole file joins the chart.
   const firstRun = wholeFile;
   wholeFile = false;
@@ -129,7 +129,7 @@ function addPositions(text) {
     }
   }
   if (!points.length && !hasMarks(marks)) {
-    if (notes.length || found.visits.length || found.fixes?.length || found.session || found.climate || found.keys) {
+    if (notes.length || found.visits.length || found.fixes?.length || found.legs?.length || found.session || found.climate || found.keys) {
       chart.updatedAt = new Date().toISOString();
       persist();
       if (chart === activeChart()) renderEverything();
