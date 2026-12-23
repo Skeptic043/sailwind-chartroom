@@ -3,6 +3,15 @@
     <channel>
         <title>Sailwind Chartroom</title>
         <item>
+            <title>0.17.16</title>
+            <pubDate>Wed, 23 Dec 2026 23:52:09 +0000</pubDate>
+            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
+            <sparkle:version>0.17.16999</sparkle:version>
+            <sparkle:shortVersionString>0.17.16</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.16/SailwindChartroom-macos-universal-0.17.16.zip" length="2332797" type="application/octet-stream" sparkle:edSignature="U5PbNN+QGsYN1hl3YXqozC5gXHD52PFNaFfMRSsTNWD+fi5RVTCwTFe0Mn04C+nMitNN7rWjqFfWk1ExGlXFCw=="/>
+        </item>
+        <item>
             <title>0.17.13</title>
             <pubDate>Mon, 21 Dec 2026 23:56:35 +0000</pubDate>
             <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
@@ -19,15 +28,6 @@
             <sparkle:shortVersionString>0.17.11</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.11/SailwindChartroom-macos-universal-0.17.11.zip" length="2328326" type="application/octet-stream" sparkle:edSignature="kw3bJXuCW9YMmcRaVZwJCdS7jU/R6EXuRmEJ1MwlayPg4Xlp3dx8o+isbReHwh2DR1TfDMhCuw6KQ28zAxuJBg=="/>
-        </item>
-        <item>
-            <title>0.17.9</title>
-            <pubDate>Thu, 17 Dec 2026 22:47:21 +0000</pubDate>
-            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
-            <sparkle:version>0.17.9999</sparkle:version>
-            <sparkle:shortVersionString>0.17.9</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.9/SailwindChartroom-macos-universal-0.17.9.zip" length="2327483" type="application/octet-stream" sparkle:edSignature="NkvLfVRBnC2qtoLU48+HI7xxgoSHjb7thLUg8NWgPd8mU+StimVPM8kJ70glP1VMFsAlOwqPPQ/MBeGBkImhAw=="/>
         </item>
         <item>
             <title>0.6.0-rc.1</title>
