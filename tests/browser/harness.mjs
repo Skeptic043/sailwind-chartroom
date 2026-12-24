@@ -157,7 +157,9 @@ export class Chartroom {
   }
 
   // Waits for the debounced save to reach the host, then returns what it holds.
+  // A message just sent to the page is let arrive first, or "Saved" would still mean the save before it.
   async saved() {
+    await this.page.evaluate(() => new Promise((done) => setTimeout(done, 0)));
     await expect(this.page.locator("#save-status")).toHaveAttribute("title", "Saved");
     return this.page.evaluate(() => window.__host.workspace);
   }
@@ -187,8 +189,12 @@ export class Chartroom {
     return this.page.evaluate(() => window.__host.messages);
   }
 
+  // Placing a location focuses its name box a moment later, so that is let happen before the box is left.
   async press(key) {
-    await this.page.evaluate(() => document.activeElement?.blur());
+    await this.page.evaluate(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+      document.activeElement?.blur();
+    });
     await this.page.keyboard.press(key);
   }
 

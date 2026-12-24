@@ -768,7 +768,7 @@ test("map import shows discovered files without auto-importing and offers Browse
   await expect.poll(() => page.evaluate(() => window.__host.imports.at(-1))).toEqual({ file: 1 });
 });
 
-test("a note's popout widens as well as lengthens when its text box is dragged out", async ({ chartroom, page }) => {
+test("a note's popout widens as well as lengthens when its text box is dragged out", async ({ chartroom, page, browserName }) => {
   await chartroom.open();
   await chartroom.press("n");
   await chartroom.clickChart(300, 300);
@@ -776,22 +776,31 @@ test("a note's popout widens as well as lengthens when its text box is dragged o
   const text = page.locator("#note-popout-text");
   await expect(popout).toBeVisible();
   const before = await popout.boundingBox();
-  const field = await text.boundingBox();
-  // The text box's own resize grip, in its bottom right corner.
-  await page.mouse.move(field.x + field.width - 3, field.y + field.height - 3);
-  await page.mouse.down();
-  await page.mouse.move(field.x + field.width + 150, field.y + field.height + 60, { steps: 5 });
-  await page.mouse.up();
+  // Playwright's WebKit for Windows and Linux can't drag any text box's resize grip, even on a bare page.
+  // There the box is given the size the drag would have left it.
+  const canDragGrip = browserName !== "webkit" || process.platform === "darwin";
+  await expect(text).toHaveCSS("resize", "both");
+  const dragOut = async (right, down) => {
+    const field = await text.boundingBox();
+    if (!canDragGrip) {
+      await text.evaluate((box, size) => Object.assign(box.style, size), { width: `${field.width + right}px`, height: `${field.height + down}px` });
+      // The popout moves with its text box on the next frame.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      return;
+    }
+    // The text box's own resize grip, in its bottom right corner.
+    await page.mouse.move(field.x + field.width - 3, field.y + field.height - 3);
+    await page.mouse.down();
+    await page.mouse.move(field.x + field.width + right, field.y + field.height + down, { steps: 5 });
+    await page.mouse.up();
+  };
+  await dragOut(150, 60);
   const after = await popout.boundingBox();
   expect(after.width).toBeGreaterThan(before.width + 120);
   expect(after.height).toBeGreaterThan(before.height + 40);
 
   // Widened past the room on either side of its icon, it still stays on the chart.
-  const grown = await text.boundingBox();
-  await page.mouse.move(grown.x + grown.width - 3, grown.y + grown.height - 3);
-  await page.mouse.down();
-  await page.mouse.move(grown.x + grown.width + 900, grown.y + grown.height, { steps: 5 });
-  await page.mouse.up();
+  await dragOut(900, 0);
   const stage = await page.locator("#chart-canvas").boundingBox();
   const wide = await popout.boundingBox();
   expect(wide.x).toBeGreaterThanOrEqual(stage.x);
