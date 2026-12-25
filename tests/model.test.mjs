@@ -449,7 +449,9 @@ test("preserves deliberately blank location and rough-area names", () => {
 });
 
 test("bundles distinct stock and mod boat markers without Leopard's companion cutter", () => {
-  assert.equal(BOAT_CATALOG.length, 23);
+  assert.equal(BOAT_CATALOG.length, 25);
+  assert.equal(boatById("coastal-craft/lemsteraak").name, "Lemsteraak");
+  assert.equal(boatById("harun/harun-al-rashid").name, "Harun al-Rashid");
   assert.equal(new Set(BOAT_CATALOG.map((boat) => boat.id)).size, BOAT_CATALOG.length);
   assert.equal(BOAT_CATALOG.filter((boat) => boat.provider === "Vanilla").length, 8);
   assert.equal(boatById("dinghies/cutter").name, "Cutter");

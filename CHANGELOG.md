@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.17
+
+#### New
+- Added [Harun al-Rashid](https://github.com/FluffyJesus/Harun-Al-Rashid) to the boat library
+
 ## 0.17.16
 
 #### New
