@@ -122,7 +122,7 @@ const LAYER_DEFAULTS = Object.freeze({
   windWinter: true, windSpring: true, windSummer: true, windAutumn: true,
   navigatorFixes: true, navigatorTrack: true,
   // vanillaMap is Show map: the game's own map, or the chart's Scrambled Seas world when it has one.
-  vanillaMap: false, secretIslands: false, modBottleneck: false, modHuelva: false, modTamarack: false, terraIncognita: false,
+  vanillaMap: false, secretIslands: false, modBottleneck: false, modCapeMercy: false, modCapeMercyIce: false, modHuelva: false, modTamarack: false, terraIncognita: false,
   tradeWinds: false, expandedWinds: false, climateWinds: false
 });
 
@@ -131,7 +131,7 @@ function defaultLayers() {
 }
 
 // Layers each chart keeps for itself while View settings are shared: its maps belong to its own world.
-const CHART_ONLY_LAYERS = new Set(["vanillaMap", "modBottleneck", "modHuelva", "modTamarack", "terraIncognita", "notes", "drawings", "artwork"]);
+const CHART_ONLY_LAYERS = new Set(["vanillaMap", "modBottleneck", "modCapeMercy", "modCapeMercyIce", "modHuelva", "modTamarack", "terraIncognita", "notes", "drawings", "artwork"]);
 
 export function isChartOnlyLayer(key) {
   return CHART_ONLY_LAYERS.has(key);
@@ -193,7 +193,7 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "leg") return layers.track && layers.navigatorTrack;
   if (kind === "map-island") {
     const island = islandById(item.id);
-    return layers.vanillaMap && (layers.secretIslands || !island?.secret) && modIslandSwitchedOn(island, layers);
+    return (island?.layerKey ? true : layers.vanillaMap) && (layers.secretIslands || !island?.secret) && modIslandSwitchedOn(island, layers);
   }
   return true;
 }
@@ -206,19 +206,30 @@ const VANILLA_MAP = Object.freeze(VANILLA_ISLANDS.map((island) => ({ island, cen
 function chartMap(chart, layers = chart.layers) {
   const layout = chart.gameRef?.layout;
   const scrambled = layout ? layout.kind === "scrambled" : chart.scramble || chart.recording?.world?.kind === "scrambled";
-  const base = scrambled ? scrambledMapIslands(chart).filter(({ island }) => modIslandSwitchedOn(island, layers)) : VANILLA_MAP;
-  const modIslands = modMapIslands(layers);
+  const scrambledList = scrambled ? scrambledMapIslands(chart) : null;
+  const base = layers.vanillaMap
+    ? (scrambledList ? scrambledList.filter(({ island }) => !island.layerKey) : VANILLA_MAP)
+    : [];
+  const scrambledMods = scrambledList
+    ? scrambledList.filter(({ island }) => island.layerKey && modIslandSwitchedOn(island, layers))
+    : [];
+  const modIslands = [...scrambledMods, ...modMapIslands(layers)];
   if (!modIslands.length) return base;
   const seen = new Set(base.map(({ island }) => island.id));
-  const extra = modIslands.filter(({ island }) => !seen.has(island.id));
+  const extra = [];
+  for (const entry of modIslands) {
+    if (seen.has(entry.island.id)) continue;
+    seen.add(entry.island.id);
+    extra.push(entry);
+  }
   return extra.length ? [...base, ...extra] : base;
 }
 
 // The map islands on show, each { island, centre, kind, item?, id?, name? }: the chart's map, with secret islands
-// at their switch, and the islands Terra Incognita built for the recorded game ("terra").
+// at their switch, mod islands on their own switches, and the islands Terra Incognita built for the recorded game ("terra").
 export function mapIslands(chart, layers = chart.layers) {
   return [
-    ...(layers.vanillaMap ? chartMap(chart, layers).filter(({ island }) => layers.secretIslands || !island.secret) : []),
+    ...chartMap(chart, layers).filter(({ island }) => layers.secretIslands || !island.secret),
     ...(layers.terraIncognita ? terraIslands(chart) : [])
   ];
 }
@@ -239,7 +250,7 @@ function terraIslands(chart) {
 // A search made from a recorded mission or hint, toward an island the chart's maps already show where it is, stays on
 // the chart but out of sight.
 function searchIslandOnMap(chart, search, layers) {
-  if (!search?.recorded || !layers.vanillaMap) return false;
+  if (!search?.recorded) return false;
   const target = islandById(search.islandId);
   if (!target || (target.secret && !layers.secretIslands)) return false;
   return chartMap(chart, layers).some(({ island }) => island.id === target.id || island.partOf === target.id || island.id === target.partOf);

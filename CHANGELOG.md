@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.20
+
+#### New
+- Added [Cape Mercy](https://github.com/UnpaidNPC-SD/cape-mercy) to the island library and `Map` menu, with an `Ice sheet` subtoggle (thanks Cap'n Beaver on Discord for the suggestion)
+- Added [The Starling](https://github.com/Dixiecapt/The-Starling) to the boat library
+
+#### Changed
+- Mod islands on the `Map` menu (`Bottleneck Isle`, `Cape Mercy`, `Huelva`, and `Tamarack`) can now be switched on without enabling `Show map` first
+
 ## 0.17.17
 
 #### New

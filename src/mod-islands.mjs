@@ -6,6 +6,7 @@
 import { TERRA_INCOGNITA_ISLANDS } from "./terra-incognita-islands.generated.mjs";
 import { TAMARACK_SHAPES } from "./tamarack-island.generated.mjs";
 import { HUELVA_SHAPES } from "./huelva-island.generated.mjs";
+import { CAPE_MERCY_SHAPES } from "./cape-mercy-island.generated.mjs";
 
 function ringBounds(rings) {
   const bounds = { minLon: Infinity, maxLon: -Infinity, minLat: Infinity, maxLat: -Infinity };
@@ -44,7 +45,8 @@ export function terraOutlineAtYaw(island, yaw) {
 }
 
 function modIsland(id, name, provider, port, sourceCenter, shapes, rootName = null, layerKey = null) {
-  return { id, name, region: provider, provider, port, secret: false, sourceCenter, ...(rootName && { rootName }), ...(layerKey && { layerKey }), bounds: ringBounds(shapes.flatMap((shape) => shape.rings)), shapes };
+  const landRings = shapes.filter((shape) => !shape.layerKey).flatMap((shape) => shape.rings);
+  return { id, name, region: provider, provider, port, secret: false, sourceCenter, ...(rootName && { rootName }), ...(layerKey && { layerKey }), bounds: ringBounds(landRings), shapes };
 }
 
 export const MOD_ISLANDS = [
@@ -60,6 +62,8 @@ export const MOD_ISLANDS = [
   modIsland("tamarack-island/tamarack", "Tamarack", "Tamarack Island", true, { lon: 5, lat: 42 }, TAMARACK_SHAPES, "Dalkey Island (Martello Tower)", "modTamarack"),
   // Age of Exploration 0.3.0, island 68 Huelva with port "Huelva" at 37.29 N 9.83 W.
   modIsland("age-of-exploration/huelva", "Huelva", "Age of Exploration", true, { lon: -9.83, lat: 37.29 }, HUELVA_SHAPES, null, "modHuelva"),
+  // Cape Mercy 0.8.3 (UnpaidNPC-SD/cape-mercy), port "Cape Mercy" at 51 N 3 W.
+  modIsland("cape-mercy/cape-mercy", "Cape Mercy", "Cape Mercy", true, { lon: -3, lat: 51 }, CAPE_MERCY_SHAPES, "Cape Mercy", "modCapeMercy"),
   ...TERRA_INCOGNITA_ISLANDS
 ];
 

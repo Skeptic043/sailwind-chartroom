@@ -119,7 +119,7 @@ export function renderIslandLibrary() {
     if (island.secret) detail.className = "secret";
     text.append(name, detail);
     button.append(preview, text);
-    drawIslandPreview(preview, island);
+    drawIslandPreview(preview, island, activeChart().layers);
     button.addEventListener("click", () => {
       const selectedOwner = selectedIslandOwner();
       if (selectedOwner) {
@@ -142,20 +142,35 @@ export function renderIslandLibrary() {
   }
 }
 
-function drawIslandPreview(canvasElement, island) {
+function drawIslandPreview(canvasElement, island, layers = null) {
   const preview = canvasElement.getContext("2d");
   const width = canvasElement.width;
   const height = canvasElement.height;
   const palette = mapPalette();
   preview.fillStyle = palette.preview;
   preview.fillRect(0, 0, width, height);
-  const spanLon = Math.max(.0001, island.bounds.maxLon - island.bounds.minLon);
-  const spanLat = Math.max(.0001, island.bounds.maxLat - island.bounds.minLat);
+  const shapes = island.shapes.filter((shape) => !shape.layerKey || layers?.[shape.layerKey] === true);
+  let bounds = island.bounds;
+  if (shapes.some((shape) => shape.layerKey)) {
+    bounds = { minLon: Infinity, maxLon: -Infinity, minLat: Infinity, maxLat: -Infinity };
+    for (const shape of shapes) {
+      for (const ring of shape.rings) {
+        for (let index = 0; index < ring.length; index += 2) {
+          bounds.minLon = Math.min(bounds.minLon, ring[index]);
+          bounds.maxLon = Math.max(bounds.maxLon, ring[index]);
+          bounds.minLat = Math.min(bounds.minLat, ring[index + 1]);
+          bounds.maxLat = Math.max(bounds.maxLat, ring[index + 1]);
+        }
+      }
+    }
+  }
+  const spanLon = Math.max(.0001, bounds.maxLon - bounds.minLon);
+  const spanLat = Math.max(.0001, bounds.maxLat - bounds.minLat);
   const scale = Math.min((width - 14) / spanLon, (height - 14) / spanLat);
-  const centreLon = (island.bounds.minLon + island.bounds.maxLon) / 2;
-  const centreLat = (island.bounds.minLat + island.bounds.maxLat) / 2;
+  const centreLon = (bounds.minLon + bounds.maxLon) / 2;
+  const centreLat = (bounds.minLat + bounds.maxLat) / 2;
   const fills = palette.islandFills;
-  for (const shape of island.shapes) {
+  for (const shape of shapes) {
     preview.beginPath();
     for (const ring of shape.rings) {
       for (let index = 0; index < ring.length; index += 2) {
@@ -165,9 +180,9 @@ function drawIslandPreview(canvasElement, island) {
       }
       preview.closePath();
     }
-    preview.fillStyle = fills[shape.kind] ?? fills[0];
+    preview.fillStyle = shape.kind === 3 ? "rgba(218, 236, 248, 0.78)" : (fills[shape.kind] ?? fills[0]);
     preview.fill("evenodd");
-    preview.strokeStyle = palette.previewLine;
+    preview.strokeStyle = shape.kind === 3 ? "#698aa0" : palette.previewLine;
     preview.lineWidth = 1;
     preview.stroke();
   }

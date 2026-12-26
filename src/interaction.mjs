@@ -217,7 +217,7 @@ export function drawPlacementDraft(palette) {
   if (!island && !boats.length) return;
   context.save();
   context.globalAlpha = .72;
-  if (island) drawIslandSilhouette(hoverTarget, island, true, palette);
+  if (island) drawIslandSilhouette(hoverTarget, island, true, palette, 1, viewLayers());
   for (const { boat, bounds } of boatRowAt(hoverTarget, island, 1, boats)) drawBoatSilhouette(context, boat, bounds, {
     ...boatColours(palette, true),
     lineWidth: 1.7,

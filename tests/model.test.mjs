@@ -407,8 +407,8 @@ test("formats passage times", () => {
 });
 
 test("bundles the licensed island catalog and matches location names exactly", () => {
-  assert.equal(ISLAND_CATALOG.length, 94);
-  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 94);
+  assert.equal(ISLAND_CATALOG.length, 95);
+  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 95);
   assert.equal(islandByName("Chronos").region, "Aestrin");
   assert.equal(islandByName("  dead COVE ").id, "emerald/dead_cove");
   const tamarack = islandByName("Tamarack");
@@ -422,6 +422,16 @@ test("bundles the licensed island catalog and matches location names exactly", (
   assert.deepEqual(huelva.sourceCenter, { lon: -9.83, lat: 37.29 });
   assert.deepEqual(huelva.shapes.map((shape) => shape.kind), [0, 1]);
   assert.equal(VANILLA_ISLANDS.includes(huelva), false);
+  const capeMercy = islandByName("Cape Mercy");
+  assert.equal(capeMercy.id, "cape-mercy/cape-mercy");
+  assert.equal(capeMercy.provider, "Cape Mercy");
+  assert.equal(capeMercy.port, true);
+  assert.equal(capeMercy.rootName, "Cape Mercy");
+  assert.deepEqual(capeMercy.sourceCenter, { lon: -3, lat: 51 });
+  assert.deepEqual(capeMercy.shapes.map((shape) => shape.kind), [3, 0]);
+  assert.equal(capeMercy.shapes[0].layerKey, "modCapeMercyIce");
+  assert.equal(capeMercy.bounds.minLon > -0.06 && capeMercy.bounds.maxLon < 0.06, true, "ice sheet does not inflate island bounds");
+  assert.equal(VANILLA_ISLANDS.includes(capeMercy), false);
   assert.equal(normalizeIslandName("Al’Nilem"), normalizeIslandName("Al'Nilem"));
   assert.equal(islandByName("Dead Cove harbor"), null, "partial names do not create surprising silhouettes");
   const feature = { name: "Dead Cove", showIsland: true };
@@ -449,8 +459,15 @@ test("preserves deliberately blank location and rough-area names", () => {
 });
 
 test("bundles distinct stock and mod boat markers without Leopard's companion cutter", () => {
-  assert.equal(BOAT_CATALOG.length, 25);
+  assert.equal(BOAT_CATALOG.length, 27);
+  assert.equal(boatById("the-starling/starling").name, "The Starling");
+  assert.equal(boatById("the-starling/starling").provider, "The Starling");
+  assert.equal(boatById("the-starling/starling").lengthM, 20.0);
   assert.equal(boatById("coastal-craft/lemsteraak").name, "Lemsteraak");
+  assert.equal(boatById("coastal-craft/lemsteraak").provider, "Lowland Craft");
+  assert.equal(boatById("lowland-craft/statenjacht").name, "Statenjacht");
+  assert.equal(boatById("lowland-craft/statenjacht").provider, "Lowland Craft");
+  assert.equal(boatById("lowland-craft/statenjacht").lengthM, 14.4);
   assert.equal(boatById("harun/harun-al-rashid").name, "Harun al-Rashid");
   assert.equal(new Set(BOAT_CATALOG.map((boat) => boat.id)).size, BOAT_CATALOG.length);
   assert.equal(BOAT_CATALOG.filter((boat) => boat.provider === "Vanilla").length, 8);
@@ -1329,16 +1346,25 @@ test("Show map draws a mod island only while its own switch is on, even when Voy
   const { mapIslands, readVoyageRecorder } = await import("../src/model.mjs");
   const plain = createChart();
   plain.layers.vanillaMap = true;
-  assert.equal(mapIslands(plain).some(({ island }) => island.id === "tamarack-island/tamarack" || island.id === "age-of-exploration/huelva" || island.id === "better-ports/bottleneck"), false);
+  assert.equal(mapIslands(plain).some(({ island }) => island.id === "tamarack-island/tamarack" || island.id === "age-of-exploration/huelva" || island.id === "better-ports/bottleneck" || island.id === "cape-mercy/cape-mercy"), false);
 
   plain.layers.modBottleneck = true;
+  plain.layers.modCapeMercy = true;
   plain.layers.modHuelva = true;
   plain.layers.modTamarack = true;
   assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "better-ports/bottleneck")?.centre, { lon: 3.27618, lat: 31.1206 });
+  assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "cape-mercy/cape-mercy")?.centre, { lon: -3, lat: 51 });
   assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "age-of-exploration/huelva")?.centre, { lon: -9.83, lat: 37.29 });
   assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "tamarack-island/tamarack")?.centre, { lon: 5, lat: 42 });
   plain.layers.vanillaMap = false;
-  assert.equal(mapIslands(plain).length, 0, "turning off Show map hides manual mod islands too");
+  assert.deepEqual(mapIslands(plain).map(({ island }) => island.id).sort(),
+    ["age-of-exploration/huelva", "better-ports/bottleneck", "cape-mercy/cape-mercy", "tamarack-island/tamarack"],
+    "mod islands show independently of Show map");
+  plain.layers.modBottleneck = false;
+  plain.layers.modCapeMercy = false;
+  plain.layers.modHuelva = false;
+  plain.layers.modTamarack = false;
+  assert.equal(mapIslands(plain).length, 0);
 
   const vanilla = createChart();
   vanilla.layers.vanillaMap = true;
@@ -1387,6 +1413,11 @@ test("Show map draws a mod island only while its own switch is on, even when Voy
   imported.layers.modHuelva = true;
   assert.deepEqual(mapIslands(imported).map(({ island }) => island.id), ["age-of-exploration/huelva"]);
   assert.deepEqual(shownItems(imported, "map-island").map((item) => item.id), ["age-of-exploration/huelva"]);
+  imported.layers.vanillaMap = false;
+  assert.deepEqual(mapIslands(imported).map(({ island }) => island.id), ["age-of-exploration/huelva"],
+    "an imported mod island stays visible while Show map is off");
+  assert.deepEqual(shownItems(imported, "map-island").map((item) => item.id), ["age-of-exploration/huelva"],
+    "and stays pickable while Show map is off");
 });
 
 test("route legs read their heading as Measure does, compass point included", async () => {

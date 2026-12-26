@@ -98,6 +98,7 @@ export function islandContains(island, feature, point) {
   const y = Number(point.lat) - Number(feature.lat);
   let inside = false;
   for (const shape of island.shapes) {
+    if (shape.layerKey) continue;
     let shapeInside = false;
     for (const ring of shape.rings) {
       if (pointInRing(ring, x, y)) shapeInside = !shapeInside;
@@ -114,6 +115,7 @@ export function islandShoreDistance(island, feature, point) {
   const y = Number(point.lat) - Number(feature.lat);
   let nearest = Infinity;
   for (const shape of island.shapes) {
+    if (shape.layerKey) continue;
     for (const ring of shape.rings) {
       for (let current = 0, previous = ring.length - 2; current < ring.length; previous = current, current += 2) {
         const x1 = ring[previous], y1 = ring[previous + 1], dx = ring[current] - x1, dy = ring[current + 1] - y1;

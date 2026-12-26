@@ -943,7 +943,7 @@ export function drawSearchWedge(search, selected, palette, evidenceOpacity = .12
     previewHeight = (previewIsland.bounds.maxLat - previewIsland.bounds.minLat) * activeChart().view.zoom * previewScale;
     context.save();
     context.globalAlpha = .62;
-    drawIslandSilhouette(iconAt ?? centre, previewIsland, false, palette, previewScale);
+    drawIslandSilhouette(iconAt ?? centre, previewIsland, false, palette, previewScale, layers);
     context.restore();
   }
   let labelOffset = Math.max(14, previewHeight / 2 + 11);
@@ -1122,7 +1122,7 @@ function drawRoute(palette, chart, layers) {
 
 // The map islands on show: the game's own map, the chart's Scrambled Seas world and Terra Incognita's islands.
 function vanillaIslands(chart, layers) {
-  const discoveryOutlines = layers.vanillaMap && layers.locations && layers.islands && layers.locationIslands ? new Set() : null;
+  const discoveryOutlines = layers.locations && layers.islands && layers.locationIslands ? new Set() : null;
   if (discoveryOutlines) {
     for (const feature of chart.features) {
       if (!feature.discovery || feature.rangeNm > 0) continue;
@@ -1145,7 +1145,7 @@ function drawVanillaMap(width, height, palette, chart, layers) {
     const screen = worldToScreen(centre);
     const selected = item ? isSelected("map-island", item.id) : false;
     if (selected) context.globalAlpha = 1;
-    drawIslandSilhouette(centre, island, selected, palette);
+    drawIslandSilhouette(centre, island, selected, palette, 1, layers);
     context.globalAlpha = 0.55;
     if (islandPixelSpan(island) < MIN_VISIBLE_ISLAND_PX) {
       context.fillStyle = palette.islandDot;
@@ -1209,7 +1209,7 @@ function drawFeatures(palette, chart, layers) {
     context.save();
     // The outline is the location's mark.
     if (island) {
-      drawIslandSilhouette(feature, island, selected, palette);
+      drawIslandSilhouette(feature, island, selected, palette, 1, layers);
     } else if (feature.icon && !feature.rangeNm) {
       drawLocationIcon(context, feature.icon, screen.x, screen.y, locationIconRadius() * iconScale(feature, workspace.settings.iconSize), palette, selected);
     } else {
@@ -1242,10 +1242,11 @@ function locationIconRadius() {
   return clamp(symbolSize("mark") * 1.6, 7, 11);
 }
 
-export function drawIslandSilhouette(feature, island, selected, palette, scale = 1) {
+export function drawIslandSilhouette(feature, island, selected, palette, scale = 1, layers = null) {
   const fills = palette.islandFills;
   context.save();
   for (const shape of island.shapes) {
+    if (shape.layerKey && layers?.[shape.layerKey] !== true) continue;
     context.beginPath();
     for (const ring of shape.rings) {
       for (let index = 0; index < ring.length; index += 2) {
@@ -1254,9 +1255,9 @@ export function drawIslandSilhouette(feature, island, selected, palette, scale =
       }
       context.closePath();
     }
-    context.fillStyle = fills[shape.kind] ?? fills[0];
+    context.fillStyle = shape.kind === 3 ? "rgba(218, 236, 248, 0.78)" : (fills[shape.kind] ?? fills[0]);
     context.fill("evenodd");
-    context.strokeStyle = selected ? palette.select : shape.kind === 1 ? palette.route : palette.faded;
+    context.strokeStyle = selected ? palette.select : shape.kind === 3 ? "#698aa0" : shape.kind === 1 ? palette.route : palette.faded;
     context.lineWidth = selected ? 2 : 1;
     context.stroke();
   }

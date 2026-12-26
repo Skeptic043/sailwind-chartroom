@@ -1326,12 +1326,20 @@ test("the Map menu holds the map layers, and mod islands are switched on by hand
   await page.locator('.app-menu[data-menu="map"] > summary').click();
   const tamarack = page.locator("#layer-mod-tamarack");
   await expect(tamarack).toBeVisible();
-  await expect(tamarack).toBeDisabled();
-  await page.locator("#layer-vanilla").check();
   await expect(tamarack).toBeEnabled();
   await expect(tamarack).not.toBeChecked();
   await tamarack.check();
   await expect.poll(async () => (await chartroom.chart()).layers.modTamarack).toBe(true);
+  const secrets = page.locator("#layer-secrets");
+  await expect(secrets).toBeDisabled();
+  await page.locator("#layer-vanilla").check();
+  await expect(secrets).toBeEnabled();
+  const capeMercy = page.locator("#layer-mod-cape-mercy");
+  const capeMercyIce = page.locator("#layer-mod-cape-mercy-ice");
+  await expect(capeMercyIce).toBeEnabled();
+  await capeMercy.check();
+  await capeMercyIce.check();
+  await expect.poll(async () => (await chartroom.chart()).layers.modCapeMercyIce).toBe(true);
 });
 
 test("the macOS app offers live following too", async ({ chartroom, page }) => {
