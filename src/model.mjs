@@ -1831,14 +1831,24 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
           if (!landfall) continue;
           const offset = landfall.source !== "terra-incognita" && Number.isFinite(identity.offsetLat) && Number.isFinite(identity.offsetLon)
             ? { offsetLat: identity.offsetLat, offsetLon: identity.offsetLon } : {};
-          landfalls.push({ ...landfall, ...when, ...offset, name: identity === record ? cleanText(record.name, 100) : "", lat: record.lat, lon: record.lon, vanilla });
+          const boats = Array.isArray(record.boats) ? record.boats.filter((b) => typeof b === "string" && b.trim()) : [];
+          landfalls.push({ ...landfall, ...when, ...offset, name: identity === record ? cleanText(record.name, 100) : "", lat: record.lat, lon: record.lon, vanilla, ...(boats.length && { boats }) });
         }
       }
       continue;
     }
     if (record?.type === "fix") {
-      const fix = sanitizeNavigatorFix({ ...record, t, ...when });
-      if (fix) fixes.push(fix);
+      const fix = sanitizeNavigatorFix({ ...record, t, ...when, ...(utc && { utc }) });
+      if (fix) {
+        const sameSession = fix.session ? fixes.findIndex((existing) => existing.session === fix.session) : -1;
+        if (sameSession >= 0) {
+          if (shouldReplaceSessionFix(fixes[sameSession], fix)) {
+            fixes[sameSession] = { ...fix, id: fixes[sameSession].id };
+          }
+        } else {
+          fixes.push(fix);
+        }
+      }
       continue;
     }
     if (record?.type === "reckoning") {
@@ -1866,6 +1876,7 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
       continue;
     }
     if (record?.type === "port" && isFiniteCoordinate(record.lat, record.lon) && cleanText(record.port, 100)) {
+      const boats = Array.isArray(record.boats) ? record.boats.filter((b) => typeof b === "string" && b.trim()) : [];
       ports.push({
         ...when,
         port: cleanText(record.port, 100),
@@ -1873,7 +1884,8 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
         lat: record.lat,
         lon: record.lon,
         vanilla,
-        ...(Number.isFinite(record.offsetLat) && Number.isFinite(record.offsetLon) && { offsetLat: record.offsetLat, offsetLon: record.offsetLon })
+        ...(Number.isFinite(record.offsetLat) && Number.isFinite(record.offsetLon) && { offsetLat: record.offsetLat, offsetLon: record.offsetLon }),
+        ...(boats.length && { boats })
       });
       // A port on a Fire Fish Lagoon island with islets charts its islets as well.
       const group = lagoonGroup({ source: "native", islandId: String(record.island), islandLat: record.lat, islandLon: record.lon,
@@ -1979,6 +1991,14 @@ export const NAVIGATOR_TOOLS = Object.freeze({
   quadrant: "Quadrant", "sun-compass": "Sun compass", chronometer: "Chronometer", chronocompass: "Chronocompass"
 });
 
+export function navigatorToolLabel(tool) {
+  const slug = cleanText(tool, 40).toLowerCase();
+  if (!slug) return "Navigator";
+  if (NAVIGATOR_TOOLS[slug]) return NAVIGATOR_TOOLS[slug];
+  const words = slug.replace(/[-_]+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : "Navigator";
+}
+
 // A Virtual Crew navigator fix: the tool, the latitude and/or longitude it gave, and how far off either could be.
 function sanitizeNavigatorFix(value) {
   if (!value || !Number.isFinite(value.t)) return null;
@@ -1986,12 +2006,15 @@ function sanitizeNavigatorFix(value) {
   const lon = Number.isFinite(value.lon) && Math.abs(value.lon) <= 360 ? Number(value.lon) : null;
   if (lat === null && lon === null) return null;
   const tool = cleanText(value.tool, 40).toLowerCase();
+  const session = cleanText(value.session, 40);
   return {
-    id: cleanText(value.id, 120) || `fix-${String(value.tool ?? "").slice(0, 20)}-${Number(value.t).toFixed(4)}`,
+    id: cleanText(value.id, 120) || (session ? `fix-session-${session}` : `fix-${String(value.tool ?? "").slice(0, 20)}-${Number(value.t).toFixed(4)}`),
     t: Number(value.t),
+    ...(Number.isFinite(value.utc) && value.utc > 0 && { utc: Number(value.utc) }),
     day: cleanText(value.day, 12),
     time: cleanText(value.time, 12),
     tool,
+    ...(session && { session }),
     ...(lat !== null && { lat }),
     ...(lon !== null && { lon }),
     error: Number.isFinite(value.error) ? clampNumber(value.error, 0, 30, 0) : 0,
@@ -2011,12 +2034,72 @@ function sanitizeNavigatorFix(value) {
 }
 
 // Fixes have no id; one tool's reading at one game time is the same fix wherever it came from.
-export const navigatorFixKey = (fix) => `${fix.tool}|${fix.t.toFixed(4)}|${fix.lat ?? ""}|${fix.lon ?? ""}`;
+// Virtual Crew 0.4.2+ session fixes share one key per sight session so later readings refine the same fix.
+export const navigatorFixKey = (fix) => fix.session
+  ? `session|${fix.session}`
+  : `${fix.tool}|${fix.t.toFixed(4)}|${fix.lat ?? ""}|${fix.lon ?? ""}`;
 
-// Recorded fixes not already on the chart.
+// Recorded fixes not already on the chart (delegates to mergeNavigatorFixes so deduplication lives in one place).
 export function newNavigatorFixes(chart, fixes) {
+  return mergeNavigatorFixes(chart, fixes).added;
+}
+
+function shouldReplaceSessionFix(existing, incoming) {
+  if (!existing) return true;
+  if (!incoming) return false;
+  const existingUtc = Number.isFinite(existing.utc) && existing.utc > 0 ? existing.utc : null;
+  const incomingUtc = Number.isFinite(incoming.utc) && incoming.utc > 0 ? incoming.utc : null;
+  if (incoming.t !== existing.t) {
+    // The later recording wins: reloading an older save turns the game's clock back, and the sight is taken again.
+    if (existingUtc !== null && incomingUtc !== null && incomingUtc !== existingUtc) return incomingUtc > existingUtc;
+    return incoming.t > existing.t;
+  }
+  // Equal game time: protect a complete fix from being replaced by a partial one.
+  const existingComplete = Number.isFinite(existing.lat) && Number.isFinite(existing.lon);
+  const incomingComplete = Number.isFinite(incoming.lat) && Number.isFinite(incoming.lon);
+  if (existingComplete && !incomingComplete) return false;
+  if (incomingComplete && !existingComplete) return true;
+  // Same game time and completeness: prefer the later recording timestamp where available.
+  if (existingUtc !== null && incomingUtc !== null) return incomingUtc > existingUtc;
+  if (incomingUtc !== null && existingUtc === null) return true;
+  return false;
+}
+
+// Splits incoming fixes into new additions and in-place refinements of existing sight sessions.
+export function mergeNavigatorFixes(chart, fixes) {
+  const dismissed = new Set(chart.dismissedFixes);
+  const bySession = new Map(chart.navigatorFixes.filter((fix) => fix.session).map((fix) => [fix.session, fix]));
   const known = new Set([...chart.navigatorFixes.map(navigatorFixKey), ...chart.dismissedFixes]);
-  return fixes.map(sanitizeNavigatorFix).filter((fix) => fix && !known.has(navigatorFixKey(fix)) && known.add(navigatorFixKey(fix)));
+  const added = [];
+  const updated = [];
+  for (const raw of fixes) {
+    const fix = sanitizeNavigatorFix(raw);
+    if (!fix) continue;
+    const key = navigatorFixKey(fix);
+    if (dismissed.has(key)) continue;
+    const existing = fix.session ? bySession.get(fix.session) : null;
+    if (existing) {
+      if (!shouldReplaceSessionFix(existing, fix)) continue;
+      const merged = {
+        ...fix,
+        id: existing.id,
+        ...(existing.showLabel === false && { showLabel: false }),
+        ...(existing.hidden === true && { hidden: true }),
+        ...(existing.unlisted === true && { unlisted: true })
+      };
+      bySession.set(fix.session, merged);
+      const prev = updated.findIndex((item) => item.id === existing.id);
+      if (prev >= 0) updated[prev] = merged;
+      else updated.push(merged);
+      continue;
+    }
+    if (!known.has(key)) {
+      known.add(key);
+      if (fix.session) bySession.set(fix.session, fix);
+      added.push(fix);
+    }
+  }
+  return { added, updated };
 }
 
 // One leg of the Virtual Crew navigator's dead reckoning, from where they reckoned it began to where it ended.

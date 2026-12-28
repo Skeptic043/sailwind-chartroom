@@ -1,6 +1,6 @@
 // Draws the chart canvas and moves its view. Tool previews are drawn by interaction.mjs through setOverlay().
 import { isDark, mapPalette, paperTile } from "./theme.mjs";
-import { chartItemFocusPoint, MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
+import { chartItemFocusPoint, MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, navigatorToolLabel, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatBearing, formatDirection, formatNm, isNightTime, nearlyMultiple, routeLegLabel, shortCoordinate } from "./format.mjs";
@@ -607,8 +607,12 @@ function fixLabelAt(shape) {
 
 // The day/time, tool and what it read, as the navigator reported it.
 export function fixLabel(fix, chart = null) {
+  if (fix.session) {
+    const reading = fixReading(fix);
+    return reading ? `${fix.session} · ${reading}` : fix.session;
+  }
   const when = fixDateTime(chart, fix);
-  const reading = `${NAVIGATOR_TOOLS[fix.tool] ?? "Navigator"} ${fixReading(fix)}`.trim();
+  const reading = `${navigatorToolLabel(fix.tool)} ${fixReading(fix)}`.trim();
   return when ? `${when} · ${reading}` : reading;
 }
 

@@ -459,15 +459,21 @@ test("preserves deliberately blank location and rough-area names", () => {
 });
 
 test("bundles distinct stock and mod boat markers without Leopard's companion cutter", () => {
-  assert.equal(BOAT_CATALOG.length, 27);
+  assert.equal(BOAT_CATALOG.length, 30);
   assert.equal(boatById("the-starling/starling").name, "The Starling");
   assert.equal(boatById("the-starling/starling").provider, "The Starling");
   assert.equal(boatById("the-starling/starling").lengthM, 20.0);
   assert.equal(boatById("coastal-craft/lemsteraak").name, "Lemsteraak");
   assert.equal(boatById("coastal-craft/lemsteraak").provider, "Lowland Craft");
-  assert.equal(boatById("lowland-craft/statenjacht").name, "Statenjacht");
-  assert.equal(boatById("lowland-craft/statenjacht").provider, "Lowland Craft");
-  assert.equal(boatById("lowland-craft/statenjacht").lengthM, 14.4);
+  assert.equal(boatById("lowland-craft/heerenjacht").name, "Heerenjacht");
+  assert.equal(boatById("lowland-craft/heerenjacht").provider, "Lowland Craft");
+  assert.equal(boatById("lowland-craft/heerenjacht").lengthM, 14.4);
+  assert.equal(boatById("swan/cutter").name, "Swan Cutter");
+  assert.equal(boatById("swan/cutter").provider, "Swan");
+  assert.equal(boatById("swan/ships-cutter").name, "Ship's Cutter");
+  assert.equal(boatById("swan/ships-cutter").lengthM, 7.7);
+  assert.equal(boatById("swan/cygnet").name, "Cygnet");
+  assert.equal(boatById("swan/cygnet").lengthM, 20.2);
   assert.equal(boatById("harun/harun-al-rashid").name, "Harun al-Rashid");
   assert.equal(new Set(BOAT_CATALOG.map((boat) => boat.id)).size, BOAT_CATALOG.length);
   assert.equal(BOAT_CATALOG.filter((boat) => boat.provider === "Vanilla").length, 8);
@@ -1437,4 +1443,129 @@ test("every listed kind keeps its place in the hidden group through a save", () 
   });
   for (const list of ["features", "route", "savedRoutes", "measures", "segments", "winds", "searches", "notes", "drPositions", "strokes", "navigatorFixes"])
     assert.equal(chart[list][0]?.unlisted, true, list);
+});
+
+test("Virtual Crew 0.4.2 session fixes refine in place, keep custom instrument names, and respect dismissals", async () => {
+  const { mergeNavigatorFixes, navigatorFixKey, navigatorToolLabel, readVoyageRecorder } = await import("../src/model.mjs");
+  const { addRecordingExtras } = await import("../src/discoveries.mjs");
+  assert.equal(navigatorToolLabel("star-finder"), "Star finder");
+  assert.equal(navigatorToolLabel("sun-compass"), "Sun compass");
+
+  const chart = createChart();
+  const header = '{"type":"header","format":"sailwind-voyage-recorder","version":1,"mod":"0.5.4","slot":0}\n';
+  const first = readVoyageRecorder(
+    header + '{"type":"fix","day":5,"hour":10.0,"source":"virtualcrew","tool":"quadrant","session":"D5-Day-1","navigator":"Tobias","lat":31.25,"error":0.75}\n'
+  );
+  addRecordingExtras(chart, first, { add: (k, items) => chart[k].push(...items), setRecording: (r) => { chart.recording = r; } });
+  assert.equal(chart.navigatorFixes.length, 1);
+  assert.equal(chart.navigatorFixes[0].session, "D5-Day-1");
+  assert.equal(navigatorFixKey(chart.navigatorFixes[0]), "session|D5-Day-1");
+
+  const second = readVoyageRecorder(
+    header + '{"type":"fix","day":5,"hour":11.5,"source":"virtualcrew","tool":"star-finder","session":"D5-Day-1","navigator":"Tobias","lat":31.32,"lon":-4.61,"error":0.35}\n'
+  );
+  const merged = mergeNavigatorFixes(chart, second.fixes);
+  assert.equal(merged.added.length, 0);
+  assert.equal(merged.updated.length, 1);
+  addRecordingExtras(chart, second, { add: (k, items) => chart[k].push(...items), setRecording: (r) => { chart.recording = r; } });
+  assert.equal(chart.navigatorFixes.length, 1);
+  assert.equal(chart.navigatorFixes[0].tool, "star-finder");
+  assert.equal(chart.navigatorFixes[0].lat, 31.32);
+  assert.equal(chart.navigatorFixes[0].lon, -4.61);
+  assert.equal(chart.navigatorFixes[0].error, 0.35);
+
+  chart.dismissedFixes.push("session|D5-Day-1");
+  chart.navigatorFixes = [];
+  const third = parseOrRead(header);
+  function parseOrRead(h) {
+    return readVoyageRecorder(
+      h + '{"type":"fix","day":5,"hour":12.0,"source":"virtualcrew","tool":"chronometer","session":"D5-Day-1","navigator":"Tobias","lat":31.30,"lon":-4.60,"error":0.25}\n'
+    );
+  }
+  addRecordingExtras(chart, third, { add: (k, items) => chart[k].push(...items), setRecording: (r) => { chart.recording = r; } });
+  assert.equal(chart.navigatorFixes.length, 0);
+});
+
+test("navigator fixes deduplicate legacy readings, guard session ordering, and preserve flags", async () => {
+  const { mergeNavigatorFixes, newNavigatorFixes, readVoyageRecorder } = await import("../src/model.mjs");
+  const { addRecordingExtras } = await import("../src/discoveries.mjs");
+  const header = '{"type":"header","format":"voyage-recorder","version":1,"mod":"0.5.5","slot":0}\n';
+
+  // Legacy (non-session) readings must not duplicate on reimport or live reconnect.
+  const legacyChart = createChart();
+  const legacyRun = readVoyageRecorder(
+    header +
+    '{"type":"fix","utc":1700000100,"day":2,"hour":12.0,"source":"virtualcrew","tool":"quadrant","navigator":"Tobias","lat":31.25,"error":0.75}\n' +
+    '{"type":"fix","utc":1700000100,"day":2,"hour":12.0,"source":"virtualcrew","tool":"quadrant","navigator":"Tobias","lat":31.25,"error":0.75}\n'
+  );
+  addRecordingExtras(legacyChart, legacyRun, { add: (k, items) => legacyChart[k].push(...items), setRecording: (r) => { legacyChart.recording = r; } });
+  assert.equal(legacyChart.navigatorFixes.length, 1, "duplicate legacy lines in one run add once");
+  addRecordingExtras(legacyChart, legacyRun, { add: (k, items) => legacyChart[k].push(...items), setRecording: (r) => { legacyChart.recording = r; } });
+  assert.equal(legacyChart.navigatorFixes.length, 1, "reimporting legacy fix produces no duplicates");
+  assert.equal(newNavigatorFixes(legacyChart, legacyRun.fixes).length, 0, "newNavigatorFixes agrees with mergeNavigatorFixes");
+
+  // File parsing rejects older readings and protects complete fixes at identical game times.
+  const parsed = readVoyageRecorder(
+    header +
+    '{"type":"fix","utc":1700000200,"day":5,"hour":12.0,"source":"virtualcrew","tool":"chronocompass","session":"D5-Day-1","navigator":"Tobias","lat":31.30,"lon":-4.60,"error":0.25}\n' +
+    '{"type":"fix","utc":1700000150,"day":5,"hour":10.0,"source":"virtualcrew","tool":"quadrant","session":"D5-Day-1","navigator":"Tobias","lat":31.25,"error":0.75}\n' +
+    '{"type":"fix","utc":1700000400,"day":5,"hour":12.0,"source":"virtualcrew","tool":"quadrant","session":"D5-Day-1","navigator":"Tobias","lat":31.99,"error":0.90}\n'
+  );
+  assert.equal(parsed.fixes.length, 1);
+  assert.equal(parsed.fixes[0].lat, 31.30, "older reading must not overwrite newer fix while parsing");
+  assert.equal(parsed.fixes[0].lon, -4.60, "partial reading at same time must not overwrite complete fix while parsing");
+
+  // Merging preserves ID and manual visibility flags, prefers later utc on tie, and refuses older/partial downgrades.
+  const chart = createChart();
+  addRecordingExtras(chart, readVoyageRecorder(
+    header + '{"type":"fix","utc":1700000100,"day":5,"hour":10.0,"source":"virtualcrew","tool":"quadrant","session":"D5-Day-1","navigator":"Tobias","lat":31.25,"error":0.75}\n'
+  ), { add: (k, items) => chart[k].push(...items), setRecording: (r) => { chart.recording = r; } });
+  const originalId = chart.navigatorFixes[0].id;
+  chart.navigatorFixes[0].showLabel = false;
+  chart.navigatorFixes[0].hidden = true;
+  chart.navigatorFixes[0].unlisted = true;
+
+  // Equal time partial -> complete upgrades.
+  const upgraded = mergeNavigatorFixes(chart, readVoyageRecorder(
+    header + '{"type":"fix","utc":1700000100,"day":5,"hour":10.0,"source":"virtualcrew","tool":"star-finder","session":"D5-Day-1","navigator":"Tobias","lat":31.32,"lon":-4.61,"error":0.35}\n'
+  ).fixes);
+  assert.equal(upgraded.updated.length, 1);
+  assert.equal(upgraded.updated[0].id, originalId);
+  assert.equal(upgraded.updated[0].showLabel, false);
+  assert.equal(upgraded.updated[0].hidden, true);
+  assert.equal(upgraded.updated[0].unlisted, true);
+  chart.navigatorFixes[0] = upgraded.updated[0];
+
+  // Equal time later utc (both complete) updates.
+  const tiedLater = mergeNavigatorFixes(chart, readVoyageRecorder(
+    header + '{"type":"fix","utc":1700000250,"day":5,"hour":10.0,"source":"virtualcrew","tool":"chronocompass","session":"D5-Day-1","navigator":"Tobias","lat":31.35,"lon":-4.65,"error":0.20}\n'
+  ).fixes);
+  assert.equal(tiedLater.updated.length, 1);
+  chart.navigatorFixes[0] = tiedLater.updated[0];
+  assert.equal(chart.navigatorFixes[0].lat, 31.35);
+
+  // Equal time earlier utc (both complete) is rejected.
+  const tiedEarlier = mergeNavigatorFixes(chart, readVoyageRecorder(
+    header + '{"type":"fix","utc":1700000150,"day":5,"hour":10.0,"source":"virtualcrew","tool":"chronocompass","session":"D5-Day-1","navigator":"Tobias","lat":31.01,"lon":-4.01,"error":0.99}\n'
+  ).fixes);
+  assert.equal(tiedEarlier.updated.length, 0);
+
+  // Older game time is rejected.
+  const olderGame = mergeNavigatorFixes(chart, readVoyageRecorder(
+    header + '{"type":"fix","utc":1700000050,"day":5,"hour":9.0,"source":"virtualcrew","tool":"chronocompass","session":"D5-Day-1","navigator":"Tobias","lat":30.00,"lon":-3.00,"error":1.00}\n'
+  ).fixes);
+  assert.equal(olderGame.updated.length, 0);
+
+  // Reloading an older save turns the game's clock back: the sight taken again replaces the abandoned one.
+  const early = '{"type":"fix","utc":1700000100,"day":6,"hour":11.0,"source":"virtualcrew","tool":"chronocompass","session":"D6-Day-1","lat":31,"lon":-4,"error":0.25}\n';
+  const retaken = '{"type":"fix","utc":1700009000,"day":6,"hour":10.5,"source":"virtualcrew","tool":"quadrant","session":"D6-Day-1","lat":33,"error":0.5}\n';
+  const reloaded = readVoyageRecorder(header + early + retaken).fixes;
+  assert.equal(reloaded.length, 1);
+  assert.equal(reloaded[0].lat, 33, "a sight retaken after a reload wins while parsing");
+  const live = createChart();
+  live.navigatorFixes = readVoyageRecorder(header + early).fixes;
+  const relived = mergeNavigatorFixes(live, readVoyageRecorder(header + retaken).fixes);
+  assert.equal(relived.updated[0]?.lat, 33, "a sight retaken after a reload wins on the chart");
+  live.navigatorFixes = relived.updated;
+  assert.equal(mergeNavigatorFixes(live, readVoyageRecorder(header + early).fixes).updated.length, 0, "the abandoned sight does not come back");
 });

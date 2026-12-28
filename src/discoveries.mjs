@@ -1,5 +1,6 @@
 // Voyage Recorder port visits and landfalls share an island location. Missions become search or rough areas.
-import { NM_PER_DEGREE, createFeature, createSearch, distanceNm, insideSearch, isEncounter, isFiniteCoordinate, newNavigatorFixes, newNavigatorLegs, newRecorderNotes, newVisits, revealLayer } from "./model.mjs";
+import { NM_PER_DEGREE, createFeature, createSearch, distanceNm, insideSearch, isEncounter, isFiniteCoordinate, mergeNavigatorFixes, newNavigatorLegs, newRecorderNotes, newVisits, revealLayer } from "./model.mjs";
+import { mapGameBoats } from "./boats.mjs";
 import { assignedIsland, islandById, islandWorldBounds } from "./islands.mjs";
 import { islandIdForNumber } from "./scrambled-seas.mjs";
 
@@ -98,7 +99,8 @@ function discoveryLocation(visit, name, islandId, identity, outline) {
     const { source, islandId, islandLat, islandLon, prefab, yaw } = identity;
     discovery = { source, islandId, islandLat, islandLon, ...(prefab && { prefab, yaw }), ...(!outline && { pin: { lat, lon } }) };
   }
-  return { lat, lon, name, day: visit.day, time: visit.time, islandId, showIsland: Boolean(outline), discovery };
+  const boatIds = mapGameBoats(visit.boats);
+  return { lat, lon, name, day: visit.day, time: visit.time, islandId, showIsland: Boolean(outline), discovery, ...(boatIds.length && { boatIds }) };
 }
 
 function canPlaceOutline(feature, islandId, pin = feature.discovery?.pin) {
@@ -154,16 +156,23 @@ export function answeredByLocation(chart, location, points) {
 // What else a recording adds to a chart beside its track and marks: notes not seen before, new port visits,
 // and the latest session's game, world and mods. add(key, items) and setRecording(recording) apply them,
 // inside or outside undo as the caller needs. Returns the notes added.
-export function addRecordingExtras(chart, { notes = [], visits = [], fixes = [], legs = [], session = null, climate = null }, { add, setRecording }) {
+export function addRecordingExtras(chart, { notes = [], visits = [], fixes = [], legs = [], session = null, climate = null }, { add, setRecording, updateFix = null }) {
   const freshNotes = newRecorderNotes(chart, notes);
   const freshVisits = newVisits(chart, visits);
-  const freshFixes = newNavigatorFixes(chart, fixes);
+  const { added: freshFixes, updated: updatedFixes } = mergeNavigatorFixes(chart, fixes);
   if (freshNotes.length) {
     add("notes", freshNotes);
     revealLayer(chart, "note", freshNotes[0]);
   }
   if (freshVisits.length) add("visits", freshVisits);
   if (freshFixes.length) add("navigatorFixes", freshFixes);
+  for (const fix of updatedFixes) {
+    if (updateFix) updateFix(fix);
+    else {
+      const index = chart.navigatorFixes.findIndex((item) => item.id === fix.id);
+      if (index >= 0) chart.navigatorFixes[index] = fix;
+    }
+  }
   const freshLegs = newNavigatorLegs(chart, legs);
   if (freshLegs.length) add("navigatorTrack", freshLegs);
   if (session) setRecording(session);

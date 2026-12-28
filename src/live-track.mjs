@@ -116,6 +116,10 @@ function addPositions(text) {
   if (found.keys) workspace.settings.recorderKeys = found.keys;
   const notes = addRecordingExtras(chart, found, {
     add: (key, items) => appendOutsideHistory(chart, key, items),
+    updateFix: (fix) => changeOutsideHistory(chart, (target) => {
+      const index = target.navigatorFixes.findIndex((item) => item.id === fix.id);
+      if (index >= 0) target.navigatorFixes[index] = { ...fix };
+    }),
     setRecording: (recording) => changeOutsideHistory(chart, (target) => { target.recording = recording; })
   });
   if (notes.length) showToast(`From Voyage Recorder: ${notes.length} note${notes.length === 1 ? "" : "s"}.`);

@@ -1,6 +1,6 @@
 import { renderArtPanel } from "./art.mjs";
 // Renders the side panels: chart header, layers, route summary, inspectors and the chart item list.
-import { NAVIGATOR_TOOLS, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, itemForRef, listedRefs, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
+import { NAVIGATOR_TOOLS, navigatorToolLabel, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, itemForRef, listedRefs, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
 import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
 import { formatBearing, formatDegreesMinutes, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
@@ -455,7 +455,7 @@ export function renderFeatureList() {
     ...drawings
       .map((item, index) => ({ kind: "stroke", item, name: item.name || "Stroke " + (index + 1), detail: item.color, marker: "✎" })),
     ...chart.notes.map((item) => ({ kind: "note", item, name: item.name || firstLine(item.text) || "Note", detail: withDayTime("Note", item), search: item.text, marker: "✎" })),
-    ...chart.navigatorFixes.map((item) => ({ kind: "fix", item, name: `${NAVIGATOR_TOOLS[item.tool] ?? "Navigator"} fix`, detail: [formatGameTime(item.t), fixReading(item)].filter(Boolean).join(" · "), search: item.navigator, marker: "⌖" })),
+    ...chart.navigatorFixes.map((item) => ({ kind: "fix", item, name: item.session ? `Fix · ${item.session}` : `${navigatorToolLabel(item.tool)} fix`, detail: [formatGameTime(item.t), fixReading(item)].filter(Boolean).join(" · "), search: [item.session, item.navigator, navigatorToolLabel(item.tool)].filter(Boolean).join(" "), marker: "⌖" })),
     ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" })),
     ...chart.navigatorTrack.map((item) => ({ kind: "leg", item, name: item.name || "Dead reckoning leg", detail: [formatGameTime(item.t), `${formatBearing(item.heading)}, ${Number(item.knots.toFixed(1))} kn`].join(" · "), search: item.navigator, marker: "╌" }))
   ];
@@ -580,7 +580,9 @@ function renderTrackReading(item, knowledge) {
 function renderFixInspector(fix) {
   const chart = activeChart();
   elements["fix-navigator"].textContent = fix.navigator ? `Navigator fix · ${fix.navigator}` : "Navigator fix";
-  elements["fix-title"].textContent = `${NAVIGATOR_TOOLS[fix.tool] ?? "Navigator"} · ${formatGameTime(fix.t)}`;
+  elements["fix-title"].textContent = fix.session
+    ? `${fix.session} · ${navigatorToolLabel(fix.tool)} · ${formatGameTime(fix.t)}`
+    : `${navigatorToolLabel(fix.tool)} · ${formatGameTime(fix.t)}`;
   elements["fix-reading"].textContent = fixReading(fix);
   const spread = fix.error + FIX_ROUNDING_DEG;
   const who = fix.navigator ?? "The navigator";

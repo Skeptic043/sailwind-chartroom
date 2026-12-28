@@ -8,11 +8,14 @@ const HULLS = Object.freeze({
   junk: { deckY: 29, points: [[5, 24], [18, 28], [83, 29], [94, 23], [91, 36], [82, 44], [29, 45], [10, 39]] },
   kakam: { deckY: 34, points: [[8, 33], [28, 35], [92, 32], [83, 40], [30, 42], [13, 39]] },
   lemsteraak: { deckY: 34, points: [[6, 29], [18, 32], [49, 34], [78, 31], [93, 26], [92, 35], [85, 41], [71, 44], [26, 44], [13, 40], [8, 35]] },
-  statenjacht: { deckY: 33, points: [[9, 27], [15, 29], [36, 30], [39, 33], [72, 33], [84, 31], [91, 25], [89, 36], [81, 42], [54, 43], [24, 42], [13, 38], [10, 33]] },
+  heerenjacht: { deckY: 33, points: [[9, 27], [15, 29], [36, 30], [39, 33], [72, 33], [84, 31], [91, 25], [89, 36], [81, 42], [54, 43], [24, 42], [13, 38], [10, 33]] },
   harun: { deckY: 28, points: [[2, 17], [16, 19], [26, 27], [68, 28], [89, 24], [98, 20], [87, 36], [78, 41], [24, 43], [9, 36]] },
   happyBay: { deckY: 30, points: [[4, 25], [18, 29], [86, 29], [96, 24], [91, 37], [81, 44], [28, 45], [9, 39]] },
   clipper: { deckY: 31, points: [[2, 27], [17, 31], [98, 25], [89, 39], [22, 43], [7, 37]] },
   swan: { deckY: 30, points: [[3, 24], [15, 24], [20, 30], [97, 26], [88, 40], [25, 43], [8, 37]] },
+  cygnet: { deckY: 31, points: [[6, 25], [22, 25], [27, 31], [94, 27], [86, 41], [26, 43], [9, 38]] },
+  swanCutter: { deckY: 34, points: [[8, 33], [26, 35], [92, 31], [84, 39], [30, 42], [13, 39]] },
+  shipsCutter: { deckY: 34, points: [[8, 33], [26, 36], [92, 31], [83, 40], [31, 42], [14, 39]] },
   starling: { deckY: 34, points: [[6, 30], [18, 32], [38, 34], [68, 34], [83, 32], [86, 32], [82, 37], [75, 41], [64, 43], [20, 43], [11, 40], [7, 35]] },
   shba: { deckY: 31, points: [[5, 29], [17, 32], [94, 27], [86, 40], [28, 43], [10, 38]] },
   gloriana: { deckY: 27, points: [[3, 17], [18, 18], [27, 27], [95, 24], [88, 42], [28, 45], [8, 37]] },
@@ -57,7 +60,7 @@ export const BOAT_CATALOG = Object.freeze([
   boat("happy-bay/boat", "Happy Bay Boat", "Happy Bay Boat", "Medium", 18.6, { hull: "happyBay", rigs: [rig(47, 5, "junk", 24, -1), rig(71, 9, "junk", 19, -1), rig(72, 11, "staysail", 22, 1, { mast: false })], structures: [[[5, 18], [24, 18], [30, 23], [28, 29], [6, 29]]], bowsprit: true }),
   boat("harun/harun-al-rashid", "Harun al-Rashid", "Harun al-Rashid", "Medium", 27.0, { hull: "harun", rigs: [rig(22, 9, "lateen", 19, -1), rig(49, 2, "lateen", 29, -1), rig(79, 5, "lateen", 25, -1)], gunports: 5, bowsprit: true }),
   boat("hms-leopard/leopard", "HMS Leopard", "HMS Leopard", "Large", 53.0, { hull: "leopard", rigs: [rig(30, 2, "square", 21, 1, { tiers: 2 }), rig(52, 1, "square", 24, 1, { tiers: 2 }), rig(74, 4, "square", 20, 1, { tiers: 2 })], structures: [[[3, 12], [20, 12], [28, 24], [5, 24]]], bowsprit: true, gunports: 8, sternFlag: true }),
-  boat("lowland-craft/statenjacht", "Statenjacht", "Lowland Craft", "Small", 14.4, { hull: "statenjacht", rigs: [rig(61, 3, "gaff", 33, -1), rig(63, 7, "staysail", 31, 1, { mast: false })], bowsprit: true }),
+  boat("lowland-craft/heerenjacht", "Heerenjacht", "Lowland Craft", "Small", 14.4, { hull: "heerenjacht", rigs: [rig(61, 3, "gaff", 33, -1), rig(63, 7, "staysail", 31, 1, { mast: false })], bowsprit: true }),
   boat("coastal-craft/lemsteraak", "Lemsteraak", "Lowland Craft", "Small", 16.0, { hull: "lemsteraak", rigs: [rig(58, 3, "gaff", 37, -1), rig(60, 7, "staysail", 33, 1, { mast: false })], structures: [[[24, 33], [29, 27], [52, 27], [56, 34]]], bowsprit: true }),
   boat("old-chronian/gallus", "Gallus", "Old Chronian", "Small", 13.6, { hull: "gallus", rigs: [rig(56, 6, "gaff", 26, -1)], structures: [[[11, 25], [25, 25], [30, 33], [13, 33]]], bowsprit: true }),
   boat("old-chronian/caelanor", "Caelanor", "Old Chronian", "Medium", 21.6, { hull: "caelanor", rigs: [rig(42, 7, "gaff", 22, -1), rig(69, 5, "square", 22)], structures: [[[8, 20], [24, 20], [30, 29], [10, 29]]], bowsprit: true }),
@@ -67,6 +70,9 @@ export const BOAT_CATALOG = Object.freeze([
   boat("san-juan/san-juan", "San Juan", "San Juan", "Medium", 22.0, { hull: "sanJuan", rigs: [rig(33, 6, "lateen", 24, -1), rig(61, 8, "lateen", 22, -1), rig(62, 11, "staysail", 29, 1, { mast: false })], structures: [[[6, 19], [23, 19], [28, 28], [8, 28]]], bowsprit: true }),
   boat("shattered-seas/shba", "Sh'ba", "Shattered Seas", "Medium", 19.2, { hull: "shba", rigs: [rig(44, 6, "gaff", 23, -1), rig(72, 9, "lateen", 22, -1)], structures: [[[8, 24], [23, 24], [29, 31], [10, 31]]], bowsprit: true }),
   boat("shattered-seas/clipper", "Clipper", "Shattered Seas", "Large", 39.5, { hull: "clipper", rigs: [rig(30, 3, "square", 22, 1, { tiers: 2 }), rig(52, 2, "square", 24, 1, { tiers: 2 }), rig(74, 5, "square", 20, 1, { tiers: 2 })], structures: [[[4, 21], [21, 21], [27, 30], [6, 30]]], bowsprit: true, sternFlag: true }),
+  boat("swan/cutter", "Swan Cutter", "Swan", "Small", 7.5, { hull: "swanCutter", rigs: [rig(58, 5, "lug", 31, -1)] }),
+  boat("swan/ships-cutter", "Ship's Cutter", "Swan", "Small", 7.7, { hull: "shipsCutter", rigs: [rig(54, 8, "gaff", 23, -1), rig(56, 12, "staysail", 29, 1, { mast: false })], bowsprit: true }),
+  boat("swan/cygnet", "Cygnet", "Swan", "Medium", 20.2, { hull: "cygnet", rigs: [rig(54, 3, "gaff", 34, -1), rig(56, 6, "staysail", 33, 1, { mast: false })], bowsprit: true, sternFlag: true }),
   boat("swan/swan", "Swan", "Swan", "Large", 34, { hull: "swan", rigs: [rig(62, 2, "square", 26, 1, { tiers: 2 }), rig(41, 8, "gaff", 18, -1)], bowsprit: true, sternFlag: true }),
   boat("the-starling/starling", "The Starling", "The Starling", "Medium", 20.0, { hull: "starling", rigs: [rig(52, 3, "gaff", 43, -1), rig(54, 6, "staysail", 40, 1, { mast: false }), rig(54, 14, "staysail", 27, 1, { mast: false })], bowsprit: true })
 ]);
@@ -75,6 +81,78 @@ const BY_ID = new Map(BOAT_CATALOG.map((entry) => [entry.id, entry]));
 
 export function boatById(id) {
   return BY_ID.get(String(id ?? "")) ?? null;
+}
+
+const GAME_BOAT_IDS = Object.freeze({
+  "dhow small": "vanilla/dhow",
+  "dhow medium": "vanilla/sanbuq",
+  "dhow large": "vanilla/baghlah",
+  "junk small singleroof": "vanilla/kakam",
+  "junk medium": "vanilla/junk",
+  "junk large": "vanilla/jong",
+  "medi small": "vanilla/cog",
+  "medi medium": "vanilla/brig",
+  "santa maria": "age-of-exploration/santa-maria",
+  "asturias": "age-of-exploration/asturias",
+  "cagafuego": "age-of-exploration/cagafuego",
+  "dng cutter": "dinghies/cutter",
+  "happybayboat": "happy-bay/boat",
+  "harun al-rashid": "harun/harun-al-rashid",
+  "harun": "harun/harun-al-rashid",
+  "leopard": "hms-leopard/leopard",
+  "yacht": "lowland-craft/heerenjacht",
+  "heerenjacht": "lowland-craft/heerenjacht",
+  "lemsteraak": "coastal-craft/lemsteraak",
+  "gallus": "old-chronian/gallus",
+  "caelanor": "old-chronian/caelanor",
+  "gloriana": "old-chronian/gloriana",
+  "aelasyl": "old-chronian/aelasyl",
+  "paraw": "paraw/paraw",
+  "san juan": "san-juan/san-juan",
+  "shroud small": "shattered-seas/shba",
+  "shba": "shattered-seas/shba",
+  "clipper": "shattered-seas/clipper",
+  "swan": "swan/swan",
+  "cygnet": "swan/cygnet",
+  "cygnet_class": "swan/cygnet",
+  "swan cutter": "swan/cutter",
+  "cutterboat": "swan/ships-cutter",
+  "ship's cutter": "swan/ships-cutter",
+  "the starling": "the-starling/starling",
+  "starling": "the-starling/starling"
+});
+
+export function isExcludedCompanionBoat(rawName) {
+  const s = String(rawName ?? "").trim().toLowerCase();
+  return s.includes("boat cutter (212)") ||
+    (s.includes("jolly") && s.includes("swan")) ||
+    s.includes("jollyboat") || s.includes("jolly boat") ||
+    (s.includes("starling") && s.includes("rowboat"));
+}
+
+export function boatIdForGameName(name) {
+  if (!name || isExcludedCompanionBoat(name)) return null;
+  let cleaned = String(name).trim();
+  while (cleaned.toLowerCase().endsWith("(clone)")) cleaned = cleaned.slice(0, -7).trimEnd();
+  cleaned = cleaned.replace(/\s*\(\d+\)$/, "").replace(/^boat\s+/i, "").trim().toLowerCase();
+  if (!cleaned) return null;
+  if (Object.hasOwn(GAME_BOAT_IDS, cleaned)) return GAME_BOAT_IDS[cleaned];
+  if (BY_ID.has(cleaned)) return cleaned;
+  const byName = BOAT_CATALOG.find((entry) => entry.name.toLowerCase() === cleaned);
+  return byName?.id ?? null;
+}
+
+export function mapGameBoats(names, limit = 12) {
+  if (!Array.isArray(names)) return [];
+  const found = [];
+  for (const name of names) {
+    const id = boatIdForGameName(name);
+    if (id && !found.includes(id)) {
+      found.push(id);
+      if (found.length >= limit) break;
+    }
+  }
+  return found;
 }
 
 // The boats at a location or search area, in the order they were added.
@@ -109,6 +187,7 @@ function sailPolygon(mast, deckY) {
   const { x, top, type, size, direction } = mast;
   if (type === "lateen") return [[x + direction * size * .65, top], [x - direction * size * .5, deckY - 3], [x + direction * size * .45, deckY - 5]];
   if (type === "gaff") return [[x, top + 5], [x, deckY - 2], [x + direction * size, deckY - 4], [x + direction * size * .85, top + 1]];
+  if (type === "lug") return [[x - direction * size * .25, top + 7], [x - direction * size * .22, deckY - 2], [x + direction * size * .85, deckY - 4], [x + direction * size * .65, top]];
   if (type === "crab") return [[x, top + 2], [x - size * .8, deckY - 3], [x + size, deckY - 5]];
   if (type === "junk") return [[x, top + 2], [x, deckY - 2], [x + direction * size, deckY - 5], [x + direction * size * .85, top + 5]];
   if (type === "staysail") return [[x, top + 3], [x + direction * size, deckY - 2], [x, deckY - 4]];
