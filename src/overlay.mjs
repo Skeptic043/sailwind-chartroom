@@ -22,6 +22,23 @@ export function keyLabel(text) {
   return [...modifiers, ...keys].join(" + ");
 }
 
+function horizontalToolbarBounds(stage) {
+  const rail = elements["tool-rail"];
+  if (!rail || document.body.classList.contains("phone") || document.body.classList.contains("tablet")) return null;
+  if (document.body.classList.contains("toolbar-hidden")) return null;
+  const edge = document.body.classList.contains("toolbar-top") ? "top"
+    : document.body.classList.contains("toolbar-bottom") ? "bottom" : null;
+  if (!edge) return null;
+  const rect = rail.getBoundingClientRect();
+  if (rect.height <= 0 || rect.width <= 0) return null;
+  return {
+    edge,
+    left: Math.max(0, rect.left - stage.left),
+    right: Math.max(0, rect.right - stage.left),
+    height: Math.ceil(rect.height)
+  };
+}
+
 // A panel over the chart that its heading drags around. Where it sits is kept in settings as fractions of the
 // chart's free width and height, so it stays in the same corner when the window changes size.
 export function makeFloating(box, handle, position) {
@@ -49,6 +66,70 @@ export function makeFloating(box, handle, position) {
   };
   handle.addEventListener("pointerup", finish);
   handle.addEventListener("pointercancel", finish);
+  if (!box.querySelector(":scope > .floating-edge")) {
+    const dirs = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+    let resize = null;
+    const onMove = (event) => {
+      if (resize?.pointerId !== event.pointerId) return;
+      const stage = canvas.getBoundingClientRect();
+      const dx = event.clientX - resize.startX;
+      const dy = event.clientY - resize.startY;
+      const minW = 190;
+      const maxW = Math.max(minW, Math.min(560, stage.width - 16));
+      const minH = resize.minHeight;
+      const maxH = Math.max(minH, Math.min(720, stage.height - 16));
+      let left = resize.left;
+      let top = resize.top;
+      let width = resize.width;
+      let height = resize.height;
+      const { dir } = resize;
+      if (dir.includes("e")) width = Math.max(minW, Math.min(maxW, resize.width + dx));
+      if (dir.includes("w")) {
+        const nextW = Math.max(minW, Math.min(maxW, resize.width - dx));
+        left = resize.left + (resize.width - nextW);
+        width = nextW;
+      }
+      if (dir.includes("s")) height = Math.max(minH, Math.min(maxH, resize.height + dy));
+      if (dir.includes("n")) {
+        const nextH = Math.max(minH, Math.min(maxH, resize.height - dy));
+        top = resize.top + (resize.height - nextH);
+        height = nextH;
+      }
+      const where = position();
+      if (dir.includes("e") || dir.includes("w")) where.width = Math.round(width);
+      if (dir.includes("n") || dir.includes("s")) where.height = Math.round(height);
+      const effW = where.width ?? resize.width;
+      const effH = where.height ?? resize.height;
+      where.x = clamp01((left - stage.left) / Math.max(1, stage.width - effW));
+      where.y = clamp01((top - stage.top) / Math.max(1, stage.height - effH));
+      placeFloating(box, where);
+    };
+    const onEnd = (event) => {
+      if (resize?.pointerId !== event.pointerId) return;
+      resize = null;
+      persist();
+    };
+    for (const dir of dirs) {
+      const edge = document.createElement("div");
+      edge.className = `floating-edge floating-edge-${dir}`;
+      edge.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = box.getBoundingClientRect();
+        const prevMinH = box.style.minHeight;
+        box.style.minHeight = "";
+        const naturalH = Math.ceil(box.scrollHeight);
+        box.style.minHeight = prevMinH;
+        resize = { pointerId: event.pointerId, dir, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top, width: rect.width, height: rect.height, minHeight: Math.max(110, naturalH) };
+        edge.setPointerCapture(event.pointerId);
+      });
+      edge.addEventListener("pointermove", onMove);
+      edge.addEventListener("pointerup", onEnd);
+      edge.addEventListener("pointercancel", onEnd);
+      box.append(edge);
+    }
+  }
   window.addEventListener("resize", () => placeFloating(box, position()));
 }
 
@@ -84,11 +165,21 @@ export function placeFloatingPanels() {
   for (const { box, position } of floatingPanels) placeFloating(box, position());
 }
 
-export function placeFloating(box, { x, y }) {
+export function placeFloating(box, { x, y, width, height }) {
   if (box.hidden) return;
+  box.style.width = Number.isFinite(width) && width >= 190 ? `${width}px` : "";
+  box.style.minHeight = Number.isFinite(height) && height >= 110 ? `${height}px` : "";
+  box.style.height = "";
   const stage = canvas.getBoundingClientRect();
-  box.style.left = `${Math.round(x * Math.max(0, stage.width - box.offsetWidth))}px`;
-  box.style.top = `${Math.round(y * Math.max(0, stage.height - box.offsetHeight))}px`;
+  const leftPx = Math.round(x * Math.max(0, stage.width - box.offsetWidth));
+  let topPx = Math.round(y * Math.max(0, stage.height - box.offsetHeight));
+  const bar = horizontalToolbarBounds(stage);
+  if (bar && leftPx < bar.right + 6 && leftPx + box.offsetWidth > bar.left - 6) {
+    if (bar.edge === "top") topPx = Math.max(topPx, bar.height + 6);
+    else topPx = Math.min(topPx, Math.max(0, Math.round(stage.height - bar.height - 6 - box.offsetHeight)));
+  }
+  box.style.left = `${leftPx}px`;
+  box.style.top = `${topPx}px`;
 }
 
 // renderRoute redraws the route panel, which the panels module fills in; this module only moves it.

@@ -130,6 +130,8 @@ async function connectDesktop({ post, listen }) {
     stopTrack: () => post({ type: "stop-track" }),
     togglePin: () => post({ type: "pin" }),
     openFolder: () => post({ type: "open-folder" }),
+    logs: init.logs === true,
+    openLogs: () => post({ type: "open-logs" }),
     copyText: (text) => post({ type: "copy-text", text }),
     // Windows answers with "updates", then "update-progress" and "update-failed" while installing.
     // macOS shows its own update windows; background checks stay silent unless an update is found.

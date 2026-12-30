@@ -402,9 +402,29 @@ export function sanitizeCustomColors(value) {
   return result;
 }
 
+export const RIGHT_CLICK_TOOLS = Object.freeze([
+  { id: "", label: "Off (right-click cancels tool)" },
+  { id: "measure", label: "Measure" },
+  { id: "location", label: "Add location" },
+  { id: "route", label: "Plot route" },
+  { id: "area", label: "Rough area" },
+  { id: "search", label: "Search area" },
+  { id: "encounter", label: "Add encounter" },
+  { id: "note", label: "Add note" },
+  { id: "wind", label: "Add wind" },
+  { id: "dr", label: "Dead reckoning" }
+]);
+export const RIGHT_CLICK_TOOL_IDS = Object.freeze(RIGHT_CLICK_TOOLS.map((t) => t.id));
+export const TOOLBAR_POSITIONS = Object.freeze([
+  { id: "left", label: "Left" },
+  { id: "top", label: "Top" },
+  { id: "bottom", label: "Bottom" }
+]);
+export const TOOLBAR_POSITION_IDS = Object.freeze(TOOLBAR_POSITIONS.map((p) => p.id));
+
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false };
+  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false, rightClickTool: "", toolbarPosition: "left", routeShowSailMaster: true, routeShowGameClock: true, routeShowCircumnavigation: true };
 }
 
 function sanitizeSettings(value) {
@@ -446,7 +466,12 @@ function sanitizeSettings(value) {
     trackKeyPanel: sanitizeTrackKeyPanel(value?.trackKeyPanel),
     climateWindsPanel: sanitizeClimateWindsPanel(value?.climateWindsPanel),
     // Climate winds in ink shades instead of the usual wind-map colours.
-    climateWindsColourblind: value?.climateWindsColourblind === true
+    climateWindsColourblind: value?.climateWindsColourblind === true,
+    rightClickTool: RIGHT_CLICK_TOOL_IDS.includes(value?.rightClickTool) ? value.rightClickTool : "",
+    toolbarPosition: TOOLBAR_POSITION_IDS.includes(value?.toolbarPosition) ? value.toolbarPosition : "left",
+    routeShowSailMaster: value?.routeShowSailMaster !== false,
+    routeShowGameClock: value?.routeShowGameClock !== false,
+    routeShowCircumnavigation: value?.routeShowCircumnavigation !== false
   };
 }
 
@@ -598,7 +623,7 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
 }
 
 function defaultLayout() {
-  return { leftWidth: 270, rightWidth: 320, leftOpen: true, rightOpen: true };
+  return { leftWidth: 270, rightWidth: 320, leftOpen: true, rightOpen: true, toolsExpanded: false, toolbarHidden: false };
 }
 
 function sanitizeLayout(value) {
@@ -607,7 +632,9 @@ function sanitizeLayout(value) {
     leftWidth: clampNumber(value?.leftWidth, 190, 480, fallback.leftWidth),
     rightWidth: clampNumber(value?.rightWidth, 190, 480, fallback.rightWidth),
     leftOpen: value?.leftOpen !== false,
-    rightOpen: value?.rightOpen !== false
+    rightOpen: value?.rightOpen !== false,
+    toolsExpanded: value?.toolsExpanded === true,
+    toolbarHidden: value?.toolbarHidden === true
   };
 }
 
@@ -2185,10 +2212,27 @@ export function defaultOverlay() {
   return { shown: false, x: 0.02, y: 0.08 };
 }
 
+function sanitizePanelSize(value, min, max) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : undefined;
+}
+
+function sanitizeFloatingRect(value, fallback, includeShown) {
+  const width = sanitizePanelSize(value?.width, 190, 560);
+  const height = sanitizePanelSize(value?.height, 110, 720);
+  return {
+    ...(includeShown ? { shown: includeShown(value) } : {}),
+    x: clampNumber(value?.x, 0, 1, fallback.x),
+    y: clampNumber(value?.y, 0, 1, fallback.y),
+    ...(width ? { width } : {}),
+    ...(height ? { height } : {})
+  };
+}
+
 function sanitizeOverlay(value) {
   const fallback = defaultOverlay();
   if (!value || typeof value !== "object") return fallback;
-  return { shown: value.shown === true, x: clampNumber(value.x, 0, 1, fallback.x), y: clampNumber(value.y, 0, 1, fallback.y) };
+  return sanitizeFloatingRect(value, fallback, (v) => v?.shown === true);
 }
 
 // The route panel: whether the Route button has it on, and where it sits over the chart, top right at first.
@@ -2200,7 +2244,7 @@ export function defaultRoutePanel() {
 function sanitizeRoutePanel(value) {
   const fallback = defaultRoutePanel();
   if (!value || typeof value !== "object") return fallback;
-  return { shown: value.shown !== false, x: clampNumber(value.x, 0, 1, fallback.x), y: clampNumber(value.y, 0, 1, fallback.y) };
+  return sanitizeFloatingRect(value, fallback, (v) => v?.shown !== false);
 }
 
 // Where the track key panel sits over the chart, bottom left at first. Whether it shows is settings.trackKey.
@@ -2214,13 +2258,11 @@ export function defaultClimateWindsPanel() {
 }
 
 function sanitizeClimateWindsPanel(value) {
-  const fallback = defaultClimateWindsPanel();
-  return { shown: value?.shown !== false, x: clampNumber(value?.x, 0, 1, fallback.x), y: clampNumber(value?.y, 0, 1, fallback.y) };
+  return sanitizeFloatingRect(value, defaultClimateWindsPanel(), (v) => v?.shown !== false);
 }
 
 function sanitizeTrackKeyPanel(value) {
-  const fallback = defaultTrackKeyPanel();
-  return { x: clampNumber(value?.x, 0, 1, fallback.x), y: clampNumber(value?.y, 0, 1, fallback.y) };
+  return sanitizeFloatingRect(value, defaultTrackKeyPanel(), null);
 }
 
 // Voyage Recorder's keys as its config sets them: { record, location, note }, each as BepInEx writes it.

@@ -146,7 +146,7 @@ test("sanitizes malformed workspace data into a usable chart", () => {
   assert.equal(workspace.activeChartId, chart.id);
   assert.deepEqual(workspace.charts[0].features, []);
   assert.deepEqual(workspace.charts[0].winds, [{ id: "wind", lat: 2, lon: 3, bearing: 90, label: "North sea", day: "", time: "" }]);
-  assert.deepEqual(workspace.layout, { leftWidth: 190, rightWidth: 480, leftOpen: false, rightOpen: true });
+  assert.deepEqual(workspace.layout, { leftWidth: 190, rightWidth: 480, leftOpen: false, rightOpen: true, toolsExpanded: false, toolbarHidden: false });
 });
 
 test("quotes CSV fields safely", () => {
@@ -743,7 +743,7 @@ test("tool shortcuts are single unique keys that leave Fit and Islands alone", a
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "f" }), /fit the chart/);
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "" }), /Add wind/);
   const restored = sanitizeWorkspace({ charts: [createChart()], settings: { shortcuts: { location: "r" }, checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 137, theme: "neon", appearance: "dusk", searchPoints: 12 } });
-  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: false, skippedUpdate: "0.6", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false });
+  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: false, skippedUpdate: "0.6", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false, rightClickTool: "", toolbarPosition: "left", routeShowSailMaster: true, routeShowGameClock: true, routeShowCircumnavigation: true });
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 8 } }).settings.searchPoints, 8);
   // 64 was a choice before 0.9.0.
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 64 } }).settings.searchPoints, 32);

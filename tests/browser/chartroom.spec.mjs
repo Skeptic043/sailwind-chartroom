@@ -325,7 +325,7 @@ test("chart item rows select one, a Shift range or by Ctrl, and hide together", 
 
 test("menus open from the keyboard and close with Escape", async ({ chartroom, page }) => {
   await chartroom.open();
-  await expect(page.locator(".app-menu > summary")).toHaveText(["File", "Edit", "View", "Map", "Voyage", "Help"]);
+  await expect(page.locator(".app-menu > summary")).toHaveText(["File", "Edit", "View", "Voyage", "Map", "Help"]);
   await expect(page.locator("#save-chart")).toHaveCount(0);
   const file = page.locator('.app-menu[data-menu="file"] summary');
   await file.focus();
@@ -339,7 +339,7 @@ test("menus open from the keyboard and close with Escape", async ({ chartroom, p
   const view = page.locator('.app-menu[data-menu="view"] > summary');
   await view.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator('.app-menu[data-menu="map"] summary')).toBeFocused();
+  await expect(page.locator('.app-menu[data-menu="voyage"] summary')).toBeFocused();
 });
 
 test("saving shows only a dot, so the top bar buttons stay put", async ({ chartroom, page }) => {
@@ -1205,7 +1205,7 @@ test("the navigator's track is drawn while following, hides with its layer and c
   await redraw();
   await expect.poll(drawn).toBeGreaterThan(0);
   expect((await chartroom.chart()).view.lat).toBeCloseTo(30.3, 1);
-  await menu("view").click();
+  await menu("voyage").click();
   await page.locator("#layer-navigator-track").uncheck();
   await page.keyboard.press("Escape");
   await redraw();
@@ -1558,7 +1558,7 @@ test("View hides only the lines between recorded positions", async ({ chartroom,
   await chartroom.open(seaWith({ view: { lat: 0, lon: 0.01, zoom: 2000 }, track }));
   const picture = () => page.locator("#chart-canvas").evaluate((canvas) => canvas.toDataURL());
   const withLines = await picture();
-  await page.locator('.app-menu[data-menu="view"] > summary').click();
+  await page.locator('.app-menu[data-menu="voyage"] > summary').click();
   await expect(page.locator("#layer-track-lines")).toBeChecked();
   await page.locator("#layer-track-lines").uncheck();
   await expect(page.locator("#layer-track")).toBeChecked();
@@ -1604,7 +1604,7 @@ test("View hides Voyage Recorder automatic and manual locations separately", asy
   const picture = () => page.locator("#chart-canvas").evaluate((canvas) => canvas.toDataURL());
   const allLocations = await picture();
 
-  await page.locator('.app-menu[data-menu="view"] > summary').click();
+  await page.locator('.app-menu[data-menu="voyage"] > summary').click();
   await expect(page.locator("label:has(#layer-track-winds) span")).toHaveText("Wind direction");
   await expect(page.locator("#layer-track-voyage-automatic")).toBeChecked();
   await expect(page.locator("#layer-track-voyage-manual")).toBeChecked();
@@ -1618,7 +1618,7 @@ test("View hides Voyage Recorder automatic and manual locations separately", asy
   await expect(page.locator("#track-inspector"), "a hidden automatic reading takes its arrow with it").toBeHidden();
   await chartroom.clickChart(canvas.width / 2 + 20, canvas.height / 2);
   await expect(page.locator("#track-inspector"), "the last shown position is still selectable").toBeVisible();
-  await page.locator('.app-menu[data-menu="view"] > summary').click();
+  await page.locator('.app-menu[data-menu="voyage"] > summary').click();
   await page.locator("#layer-track-voyage-manual").uncheck();
   const withoutVoyageLocations = await picture();
   expect(withoutVoyageLocations).not.toBe(withoutAutomatic);

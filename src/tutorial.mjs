@@ -13,7 +13,7 @@ const STEPS = [
   {
     title: "Chart tools",
     body: "Pick a tool here or press its shortcut. Add location (L), Measure (M), Plot route (R), Search area, Add DR, Draw and Add Art cover charting, navigation and custom artwork.",
-    target: () => document.querySelector(".left-panel .tool-grid"),
+    target: () => document.querySelector(".tool-grid"),
     placement: "right"
   },
   {

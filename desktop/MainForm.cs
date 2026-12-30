@@ -12,6 +12,7 @@ internal sealed partial class MainForm : Form
     // The chart page is served from the exe under this private origin and may never leave it.
     private const string AppOrigin = "https://chartroom.app";
 
+    private readonly SessionLog log;
     private readonly WebView2 web = new() { Dock = DockStyle.Fill };
     private readonly WorkspaceStore store = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sailwind Chartroom"));
     private readonly System.Windows.Forms.Timer saveTimer = new() { Interval = 400 };
@@ -29,9 +30,11 @@ internal sealed partial class MainForm : Form
     private List<string> offeredImports = [];
     // The chart the followed positions go to, kept here so a reloaded page sends them to the same one.
     private string followedChartId = "";
+    private bool processFailedPromptOpen;
 
-    public MainForm()
+    public MainForm(SessionLog? log = null)
     {
+        this.log = log ?? new SessionLog();
         Text = "Sailwind Chartroom";
         // Sizes are in 96-dpi pixels and scale with the monitor, as in other Windows apps.
         MinimumSize = LogicalToDeviceUnits(new Size(900, 560));
@@ -50,8 +53,20 @@ internal sealed partial class MainForm : Form
         RestoreWindow();
         Load += async (_, _) =>
         {
-            StartDevices();
-            await InitializeWebAsync();
+            string stage = "starting device services";
+            try
+            {
+                this.log.Info("Initializing device services");
+                StartDevices();
+                stage = "loading your workspace";
+                await InitializeWebAsync(s => stage = s);
+            }
+            catch (Exception error)
+            {
+                this.log.Error($"Startup failed while {stage}", error);
+                Program.ShowStartupFailure(this.log, stage, error, this);
+                Close();
+            }
         };
         FormClosing += (_, _) =>
         {
@@ -59,6 +74,7 @@ internal sealed partial class MainForm : Form
             follower?.Dispose();
             FlushSave();
             SaveWindow();
+            this.log.Info("Application closed normally");
         };
     }
 
@@ -86,7 +102,12 @@ internal sealed partial class MainForm : Form
                 sharpCorners = applied.SharpCorners,
                 customColors = applied.CustomColors,
                 iconSize = applied.IconSize,
-                seasonCalendar = applied.SeasonCalendar
+                seasonCalendar = applied.SeasonCalendar,
+                rightClickTool = applied.RightClickTool,
+                toolbarPosition = applied.ToolbarPosition,
+                routeShowSailMaster = applied.RouteShowSailMaster,
+                routeShowGameClock = applied.RouteShowGameClock,
+                routeShowCircumnavigation = applied.RouteShowCircumnavigation
             }
         }));
         openSettings = settings;
@@ -110,29 +131,37 @@ internal sealed partial class MainForm : Form
     private static string AppVersion =>
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
 
-    private async Task InitializeWebAsync()
+    private async Task InitializeWebAsync(Action<string>? setStage = null)
     {
+        setStage?.Invoke("loading your workspace");
+        log.Info("Loading workspace");
         var loaded = store.Load();
         currentWorkspace = loaded.Workspace;
         foreach (string warning in loaded.Warnings)
         {
+            log.Warn($"Workspace load warning: {warning}");
             MessageBox.Show(this, warning, "Sailwind Chartroom", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
+        setStage?.Invoke("initializing WebView2");
+        log.Info("Initializing WebView2");
         try
         {
             string userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sailwind Chartroom", "WebView2");
             var environment = await CoreWebView2Environment.CreateAsync(null, userData);
             await web.EnsureCoreWebView2Async(environment);
         }
-        catch (WebView2RuntimeNotFoundException)
+        catch (WebView2RuntimeNotFoundException error)
         {
+            log.Error("WebView2 runtime not found", error);
             MessageBox.Show(this, "Sailwind Chartroom needs the Microsoft Edge WebView2 Runtime, which is normally part of Windows 11.\n\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start the Chartroom again.",
                 "WebView2 Runtime missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
             return;
         }
 
+        log.Info("WebView2 initialized");
+        setStage?.Invoke("configuring the chart interface");
         var core = web.CoreWebView2;
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
@@ -144,8 +173,59 @@ internal sealed partial class MainForm : Form
         core.NavigationStarting += (_, e) => e.Cancel = !IsAppUri(e.Uri);
         core.FrameNavigationStarting += (_, e) => e.Cancel = true;
         core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.ProcessFailed += OnWebProcessFailed;
         core.WebMessageReceived += OnWebMessage;
         core.Navigate($"{AppOrigin}/index.html");
+    }
+
+    private void OnWebProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        log.Error($"WebView2 process failed ({e.ProcessFailedKind}, reason: {e.Reason})");
+        bool interruptsPage = e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
+            or CoreWebView2ProcessFailedKind.RenderProcessExited
+            or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive;
+        if (!interruptsPage || IsDisposed || processFailedPromptOpen) return;
+        processFailedPromptOpen = true;
+        BeginInvoke(() =>
+        {
+            try
+            {
+                if (IsDisposed) return;
+                var reload = new TaskDialogButton("Reload chart");
+                var openLogs = new TaskDialogButton("Open logs folder");
+                var close = new TaskDialogButton("Close");
+                bool canReload = e.ProcessFailedKind != CoreWebView2ProcessFailedKind.BrowserProcessExited && web.CoreWebView2 is not null;
+                var page = new TaskDialogPage
+                {
+                    Caption = "Sailwind Chartroom",
+                    Heading = "The chart view stopped responding",
+                    Text = canReload
+                        ? "The chart display process closed unexpectedly. Your saved charts are safe. You can reload the chart view or open the diagnostic logs."
+                        : "The WebView2 browser process closed unexpectedly. Your saved charts are safe. Close Chartroom and open it again.",
+                    Icon = TaskDialogIcon.Warning,
+                    Buttons = canReload ? new TaskDialogButtonCollection { reload, openLogs, close } : new TaskDialogButtonCollection { openLogs, close },
+                    DefaultButton = canReload ? reload : close
+                };
+                var clicked = TaskDialog.ShowDialog(this, page);
+                if (clicked == reload && web.CoreWebView2 is not null)
+                {
+                    log.Info("Reloading chart interface after WebView2 process failure");
+                    web.CoreWebView2.Reload();
+                }
+                else if (clicked == openLogs)
+                {
+                    Program.OpenLogsFolder(log);
+                }
+                else if (clicked == close)
+                {
+                    Close();
+                }
+            }
+            finally
+            {
+                processFailedPromptOpen = false;
+            }
+        });
     }
 
     private static bool IsAppUri(string uri) =>
@@ -174,10 +254,11 @@ internal sealed partial class MainForm : Form
         switch (message)
         {
             case HostMessage.Ready:
+                log.Info("Chart interface ready");
                 // Sent on every page load, so a reload always receives the latest charts.
                 using (var workspace = currentWorkspace is null ? null : JsonDocument.Parse(currentWorkspace))
                 {
-                    Post(new { type = "init", workspace = workspace?.RootElement, dataFolder = store.Folder, version = AppVersion, textScale = WindowsTextScale(), liveTrack = true, devices = true, exportWithLink = true, importFilePicker = true });
+                    Post(new { type = "init", workspace = workspace?.RootElement, dataFolder = store.Folder, version = AppVersion, textScale = WindowsTextScale(), liveTrack = true, devices = true, logs = true, exportWithLink = true, importFilePicker = true });
                 }
                 // A reloaded page learns that a file is still being followed.
                 if (follower is not null) Post(new { type = "track-following", name = follower.FileName, chartId = followedChartId, resumed = true });
@@ -195,6 +276,9 @@ internal sealed partial class MainForm : Form
                 break;
             case HostMessage.OpenFolder:
                 Process.Start(new ProcessStartInfo("explorer.exe", $"\"{store.Folder}\"") { UseShellExecute = true });
+                break;
+            case HostMessage.OpenLogs:
+                Program.OpenLogsFolder(log);
                 break;
             case HostMessage.CheckUpdates:
                 _ = CheckUpdatesAsync();
@@ -342,6 +426,7 @@ internal sealed partial class MainForm : Form
 
     private void UpdateFailed(string message, bool openReleasePage = false)
     {
+        log.Warn($"Update failed: {message}");
         Post(new { type = "update-failed", message });
         if (openReleasePage) OpenReleasePage();
     }
@@ -365,6 +450,7 @@ internal sealed partial class MainForm : Form
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            log.Error("Failed to save workspace", error);
             Post(new { type = "saved", ok = false, error = error.Message });
             return false;
         }

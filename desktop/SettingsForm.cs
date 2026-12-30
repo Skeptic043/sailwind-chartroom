@@ -31,6 +31,11 @@ internal sealed class SettingsForm : Form
     private readonly Panel tabBar = new() { Dock = DockStyle.Top, Height = 36 };
     private readonly Panel pageHost = new() { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
     private readonly ComboBox searchPoints = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90 };
+    private readonly ComboBox rightClickTool = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
+    private readonly ComboBox toolbarPosition = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
+    private readonly CheckBox routeShowGameClock = new() { Text = "Show Game clock % on Route panel", AutoSize = true };
+    private readonly CheckBox routeShowCircumnavigation = new() { Text = "Show Circumnavigation on Route panel", AutoSize = true };
+    private readonly CheckBox routeShowSailMaster = new() { Text = "Show Copy for SailMaster on Route panel", AutoSize = true };
     private readonly ComboBox theme = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox appearance = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox paperTexture = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
@@ -107,10 +112,30 @@ internal sealed class SettingsForm : Form
         display.Controls.Add(followDesktopChart);
         display.SetColumnSpan(followDesktopChart, 2);
 
-        var tools = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 6) };
+        var tools = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 6) };
         Fill(searchPoints, AppSettings.CompassPoints.Select(n => n.ToString()), Array.IndexOf(AppSettings.CompassPoints, current.SearchPoints));
-        tools.Controls.Add(new Label { Text = "Compass points", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 8, 3) });
+        tools.Controls.Add(new Label { Text = "Compass points", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 3) });
         tools.Controls.Add(searchPoints);
+        if (current.RightClickTools.Count > 0)
+        {
+            Fill(rightClickTool, current.RightClickTools.Select(choice => choice.Label), current.RightClickTools.ToList().FindIndex(choice => choice.Id == current.RightClickTool));
+            tools.Controls.Add(new Label { Text = "Right-click tool", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 3) });
+            tools.Controls.Add(rightClickTool);
+        }
+        if (current.ToolbarPositions.Count > 0)
+        {
+            Fill(toolbarPosition, current.ToolbarPositions.Select(choice => choice.Label), current.ToolbarPositions.ToList().FindIndex(choice => choice.Id == current.ToolbarPosition));
+            tools.Controls.Add(new Label { Text = "Tool bar", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 3) });
+            tools.Controls.Add(toolbarPosition);
+        }
+
+        routeShowGameClock.Checked = current.RouteShowGameClock;
+        routeShowCircumnavigation.Checked = current.RouteShowCircumnavigation;
+        routeShowSailMaster.Checked = current.RouteShowSailMaster;
+        var routePanelSection = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 6) };
+        routePanelSection.Controls.Add(routeShowGameClock);
+        routePanelSection.Controls.Add(routeShowCircumnavigation);
+        routePanelSection.Controls.Add(routeShowSailMaster);
 
         Fill(seasonCalendar, current.SeasonCalendars.Select(choice => choice.Label), current.SeasonCalendars.ToList().FindIndex(choice => choice.Id == current.SeasonCalendar));
         var mods = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 6) };
@@ -142,6 +167,7 @@ internal sealed class SettingsForm : Form
         var generalStack = Stack(
             Section("Display", display),
             Section("Tools", tools),
+            Section("Route panel", routePanelSection),
             Section("Voyage Recorder", recorder),
             Section("Updates", updates),
             Section("Mods", mods));
@@ -245,6 +271,11 @@ internal sealed class SettingsForm : Form
         iconSize.SelectedIndexChanged += (_, _) => ApplyNow();
         seasonCalendar.SelectedIndexChanged += (_, _) => ApplyNow();
         searchPoints.SelectedIndexChanged += (_, _) => ApplyNow();
+        rightClickTool.SelectedIndexChanged += (_, _) => ApplyNow();
+        toolbarPosition.SelectedIndexChanged += (_, _) => ApplyNow();
+        routeShowGameClock.CheckedChanged += (_, _) => ApplyNow();
+        routeShowCircumnavigation.CheckedChanged += (_, _) => ApplyNow();
+        routeShowSailMaster.CheckedChanged += (_, _) => ApplyNow();
         shareViewSettings.CheckedChanged += (_, _) => ApplyNow();
         followGameChart.CheckedChanged += (_, _) => ApplyNow();
         followDesktopChart.CheckedChanged += (_, _) => ApplyNow();
@@ -584,7 +615,12 @@ internal sealed class SettingsForm : Form
             FollowGameChart = followGameChart.Checked,
             FollowDesktopChart = followDesktopChart.Checked,
             IconSize = Pick(iconSize, current.IconSizes, current.IconSize),
-            SeasonCalendar = Pick(seasonCalendar, current.SeasonCalendars, current.SeasonCalendar)
+            SeasonCalendar = Pick(seasonCalendar, current.SeasonCalendars, current.SeasonCalendar),
+            RightClickTool = Pick(rightClickTool, current.RightClickTools, current.RightClickTool),
+            ToolbarPosition = Pick(toolbarPosition, current.ToolbarPositions, current.ToolbarPosition),
+            RouteShowGameClock = routeShowGameClock.Checked,
+            RouteShowCircumnavigation = routeShowCircumnavigation.Checked,
+            RouteShowSailMaster = routeShowSailMaster.Checked
         });
     }
 
@@ -643,8 +679,10 @@ internal sealed class SettingsForm : Form
     }
 
     [DllImport("dwmapi.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int SetWindowTheme(IntPtr hWnd, string? pszSubAppName, string? pszSubIdList);
 }

@@ -80,7 +80,18 @@
           <label class="menu-check" title="Show or hide text labels on the chart"><input id="layer-labels" type="checkbox" checked><span>Chart labels</span></label>
           <label class="menu-check" title="Show or hide boat silhouettes attached to locations"><input id="layer-boats" type="checkbox" checked><span>Boat markers</span></label>
           <label class="menu-check" title="Show or hide island outlines across the chart"><input id="layer-islands" type="checkbox" checked><span>Island outlines</span></label>
+          <label class="menu-check" title="Show or hide a floating reminder of your Voyage Recorder hotkeys"><input id="layer-key-overlay" type="checkbox"><span>Voyage Recorder hotkeys</span></label>
           <hr>
+          <p class="menu-heading">Layout</p>
+          <button id="fit-chart" type="button" title="Zoom and pan so all items on this chart fit in view">Fit chart data</button>
+          <button id="toggle-left-panel" type="button" aria-pressed="false" title="Show or hide the left Inspector panel">Hide inspector</button>
+          <button id="toggle-right-panel" type="button" aria-pressed="false" title="Show or hide the right Items panel">Hide chart items</button>
+          <button id="pin-window" type="button" title="Keep the Chartroom window pinned at the front" hidden>Keep Chartroom on top</button>
+        </div>
+      </details>
+      <details class="app-menu" data-menu="voyage">
+        <summary role="menuitem" aria-haspopup="true" aria-expanded="false">Voyage</summary>
+        <div class="menu-popover" role="menu">
           <p class="menu-heading">Recorded track</p>
           <label class="menu-check" title="Show or hide all recorded and plotted track positions"><input id="layer-track" type="checkbox" checked><span>Recorded track</span></label>
           <label class="menu-check menu-check-sub" title="Show or hide the lines connecting consecutive track positions"><input id="layer-track-lines" type="checkbox" checked><span>Track lines</span></label>
@@ -92,13 +103,22 @@
           <label class="menu-check menu-check-sub" title="Show or hide Virtual Crew navigator position fixes and error areas"><input id="layer-navigator-fixes" type="checkbox" checked><span>Navigator fixes</span></label>
           <label class="menu-check menu-check-sub" title="Show or hide the track your Virtual Crew navigator reckoned from chip log readings"><input id="layer-navigator-track" type="checkbox" checked><span>Navigator's track</span></label>
           <label class="menu-check menu-check-sub" title="Show or hide the floating legend explaining track line styles and colours"><input id="layer-track-key" type="checkbox"><span>Track key</span></label>
-          <label class="menu-check" title="Show or hide a floating reminder of your Voyage Recorder hotkeys"><input id="layer-key-overlay" type="checkbox"><span>Voyage Recorder hotkeys</span></label>
           <hr>
-          <p class="menu-heading">Layout</p>
-          <button id="fit-chart" type="button" title="Zoom and pan so all items on this chart fit in view">Fit chart data</button>
-          <button id="toggle-left-panel" type="button" aria-pressed="false" title="Show or hide the left Tools panel">Hide chart tools</button>
-          <button id="toggle-right-panel" type="button" aria-pressed="false" title="Show or hide the right Items panel">Hide chart items</button>
-          <button id="pin-window" type="button" title="Keep the Chartroom window pinned at the front" hidden>Keep Chartroom on top</button>
+          <button id="follow-track" type="button" title="Watch a Voyage Recorder log live as you sail" hidden>Follow live (Voyage Recorder)</button>
+          <button id="follow-track-cv" type="button" title="Watch a Coordinate Viewer log live as you sail" hidden>Follow live (Coordinate Viewer)</button>
+          <button id="import-track" type="button" title="Load positions from a Voyage Recorder or Coordinate Viewer log file">Import file</button>
+          <button id="paste-track" type="button" title="Paste copied coordinates or log lines directly onto your track">Paste positions</button>
+          <button id="plot-track-position" type="button" title="Click a landmark or known spot on the chart to add a manual position to your track (useful with Navigator fixes)">Mark position on track</button>
+          <button id="clear-track" type="button" title="Remove the recorded track and navigator fixes from this chart (can be undone)">Clear track</button>
+          <hr>
+          <p class="menu-heading">Voyage files</p>
+          <button id="export-voyage" type="button" title="Save a selected stretch of your recorded track as a shareable .voyage.json file">Save voyage to file</button>
+          <button id="compare-voyage" type="button" title="Overlay another .voyage.json file on this chart to compare routes and times">Compare a voyage</button>
+          <hr>
+          <p class="menu-heading">Chartroom Voyages</p>
+          <button id="browse-voyages" type="button" title="Browse shared worlds, heatmaps, voyages and races from Chartroom Voyages">Browse voyages &amp; races</button>
+          <button id="share-voyage" type="button" title="Export a stretch of your track and open the Chartroom Voyages share form">Share voyage</button>
+          <button id="enter-race" type="button" title="Check a stretch of your track against a race course and open the race entry form">Enter a race</button>
         </div>
       </details>
       <details class="app-menu" data-menu="map">
@@ -120,27 +140,6 @@
           <label class="menu-check" title="Show seasonal wind patterns from the Climate mod"><input id="layer-climate-winds" type="checkbox"><span>Climate winds</span></label>
         </div>
       </details>
-      <details class="app-menu" data-menu="voyage">
-        <summary role="menuitem" aria-haspopup="true" aria-expanded="false">Voyage</summary>
-        <div class="menu-popover" role="menu">
-          <p class="menu-heading">Recorded track</p>
-          <button id="follow-track" type="button" title="Watch a Voyage Recorder log live as you sail" hidden>Follow live (Voyage Recorder)</button>
-          <button id="follow-track-cv" type="button" title="Watch a Coordinate Viewer log live as you sail" hidden>Follow live (Coordinate Viewer)</button>
-          <button id="import-track" type="button" title="Load positions from a Voyage Recorder or Coordinate Viewer log file">Import file</button>
-          <button id="paste-track" type="button" title="Paste copied coordinates or log lines directly onto your track">Paste positions</button>
-          <button id="plot-track-position" type="button" title="Click a landmark or known spot on the chart to add a manual position to your track (useful with Navigator fixes)">Mark position on track</button>
-          <button id="clear-track" type="button" title="Remove the recorded track and navigator fixes from this chart (can be undone)">Clear track</button>
-          <hr>
-          <p class="menu-heading">Voyage files</p>
-          <button id="export-voyage" type="button" title="Save a selected stretch of your recorded track as a shareable .voyage.json file">Save voyage to file</button>
-          <button id="compare-voyage" type="button" title="Overlay another .voyage.json file on this chart to compare routes and times">Compare a voyage</button>
-          <hr>
-          <p class="menu-heading">Chartroom Voyages</p>
-          <button id="browse-voyages" type="button" title="Browse shared worlds, heatmaps, voyages and races from Chartroom Voyages">Browse voyages &amp; races</button>
-          <button id="share-voyage" type="button" title="Export a stretch of your track and open the Chartroom Voyages share form">Share voyage</button>
-          <button id="enter-race" type="button" title="Check a stretch of your track against a race course and open the race entry form">Enter a race</button>
-        </div>
-      </details>
       <details class="app-menu" data-menu="help">
         <summary role="menuitem" aria-haspopup="true" aria-expanded="false">Help</summary>
         <div class="menu-popover" role="menu">
@@ -156,6 +155,7 @@
           </details>
           <button id="check-updates" type="button" hidden>Check for updates</button>
           <button id="release-notes" type="button" hidden>Release notes</button>
+          <button id="open-logs" type="button" title="Open the folder containing Chartroom's diagnostic logs" hidden>Open logs folder</button>
           <button id="about" type="button">About Chartroom</button>
         </div>
       </details>
@@ -165,7 +165,8 @@
       <button id="touch-redo" class="touch-only icon-button" type="button" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M15 7l4.5 4.5L15 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 11.5h-9a5 5 0 0 0 0 10h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       <button id="touch-items" class="touch-only panel-toggle" type="button" aria-pressed="false" title="Show or hide the Items panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14.5" y="5" width="6" height="14" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Items</span></button>
       <div class="panel-toggles" role="group" aria-label="Side panels">
-        <button id="show-left-panel" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the Tools panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="5" width="6" height="14" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Tools</span></button>
+        <button id="show-tool-rail" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the horizontal tool bar" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="5" width="17" height="5" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Tools</span></button>
+        <button id="show-left-panel" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the Inspector panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="5" width="6" height="14" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Inspector</span></button>
         <button id="show-right-panel" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the Items panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14.5" y="5" width="6" height="14" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Items</span></button>
         <button id="show-route-panel" class="panel-toggle" type="button" aria-pressed="true" title="Show or hide the route panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4.5 18 11.5 7.5 19.5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.5" cy="18" r="2.2" fill="currentColor"/><circle cx="11.5" cy="7.5" r="2.2" fill="currentColor"/><circle cx="19.5" cy="15" r="2.2" fill="currentColor"/></svg><span>Route</span></button>
         <button id="show-track-key" class="panel-toggle" type="button" aria-pressed="false" title="Show or hide the track key"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3.5 8h4M3.5 16h4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.6 1.8" stroke-linecap="round"/><path d="M10.5 8h10M10.5 16h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Key</span></button>
@@ -199,23 +200,29 @@
   </dialog>
 
   <main class="app-shell">
+    <nav id="tool-rail" class="tool-rail" aria-label="Chart tools">
+      <button id="toggle-tool-rail" class="tool-rail-toggle" type="button" title="Expand tool bar" aria-label="Expand tool bar" aria-expanded="false">»</button>
+      <div class="tool-grid" role="toolbar" aria-label="Chart tools" aria-orientation="vertical">
+        <button class="tool active" type="button" data-mode="select" aria-label="Select &amp; pan (V)"><b>V</b><span>Select &amp; pan</span><svg class="tool-icon icon-select" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5v15.2l4.1-3.9 2.6 5.7 2.6-1.2-2.6-5.6 5.6-.4z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+        <button class="tool" type="button" data-mode="location" aria-label="Add location (L)"><b>L</b><span>Add location</span><svg class="tool-icon icon-location" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21.5s-6.2-6.4-6.2-11.2a6.2 6.2 0 0 1 12.4 0c0 4.8-6.2 11.2-6.2 11.2z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="10.2" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+        <button class="tool" type="button" data-mode="measure" aria-label="Measure (M)"><b>M</b><span>Measure</span><svg class="tool-icon icon-measure" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(-35 12 12)"><rect x="2" y="8.5" width="20" height="7" rx="1.2" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 8.5v3M9 8.5v2M12.5 8.5v3M16 8.5v2M19.5 8.5v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
+        <button class="tool" type="button" data-mode="dr" aria-label="Dead reckoning (D)"><b>D</b><span>Dead reckoning</span><svg class="tool-icon icon-dr" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7.5 10.5 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2.2" stroke-linecap="round"/><path d="M8.5 16a6 6 0 0 1 12 0z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="14.5" cy="16" r="1.6" fill="currentColor"/><circle cx="4" cy="7.5" r="1.8" fill="currentColor"/></svg></button>
+        <button class="tool" type="button" data-mode="area" aria-label="Rough area (A)"><b>A</b><span>Rough area</span><svg class="tool-icon icon-area" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3.2 2.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg></button>
+        <button class="tool" type="button" data-mode="route" aria-label="Plot route (R)"><b>R</b><span>Plot route</span><svg class="tool-icon icon-route" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 18 11.5 7.5 19.5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.5" cy="18" r="2.4" fill="currentColor"/><circle cx="11.5" cy="7.5" r="2.4" fill="currentColor"/><circle cx="19.5" cy="15" r="2.4" fill="currentColor"/></svg></button>
+        <button class="tool" type="button" data-mode="search" aria-label="Search area (S)"><b>S</b><span>Search area</span><svg class="tool-icon icon-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.5 4.6 7.7a13 13 0 0 1 14.8 0z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 20.5V5" stroke="currentColor" stroke-width="1.1" stroke-dasharray="1.6 2" stroke-linecap="round"/><circle cx="12" cy="20.5" r="1.7" fill="currentColor"/></svg></button>
+        <button class="tool" type="button" data-mode="encounter" aria-label="Add encounter (E)"><b>E</b><span>Add encounter</span><svg class="tool-icon icon-encounter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16.5c.2-2.6.1-4.6 0-5.6-2.4-.2-5.6-1.6-7.6-4.4 1 3.6 3.6 5.7 7.6 5.7s6.6-2.1 7.6-5.7c-2 2.8-5.2 4.2-7.6 4.4" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 19c1.3-1 2.7-1 4 0s2.7 1 4 0 2.7-1 4 0 2.7 1 4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+        <button class="tool" type="button" data-mode="note" aria-label="Add note (N)"><b>N</b><span>Add note</span><svg class="tool-icon icon-note" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h9.5l3 3v14H6z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 9.5h6.5M9 13h6.5M9 16.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button>
+        <button class="tool" type="button" data-mode="wind" aria-label="Add wind (W)"><b>W</b><span>Add wind</span><svg class="tool-icon icon-wind" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h10.5a2.6 2.6 0 1 0-2.6-2.6M3 13h15a2.8 2.8 0 1 1-2.8 2.8M3 17h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="tool" type="button" data-mode="draw" aria-label="Draw (P)"><b>P</b><span>Draw</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button class="tool" type="button" data-mode="art" aria-label="Add Art"><span>Add Art</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 5-7 4 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      </div>
+    </nav>
     <aside class="left-panel panel-scroll" aria-label="Chart controls">
       <div id="left-panel-resizer" class="panel-resizer" role="separator" aria-orientation="vertical" aria-label="Resize chart controls" tabindex="0"></div>
-      <section class="panel-section">
-        <h2>Chart tools</h2>
-        <div class="tool-grid" role="toolbar" aria-label="Chart tools">
-          <button class="tool active" type="button" data-mode="select"><b>V</b><span>Select & pan</span><svg class="tool-icon icon-select" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5v15.2l4.1-3.9 2.6 5.7 2.6-1.2-2.6-5.6 5.6-.4z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
-          <button class="tool" type="button" data-mode="location"><b>L</b><span>Add location</span><svg class="tool-icon icon-location" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21.5s-6.2-6.4-6.2-11.2a6.2 6.2 0 0 1 12.4 0c0 4.8-6.2 11.2-6.2 11.2z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="10.2" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
-          <button class="tool" type="button" data-mode="measure"><b>M</b><span>Measure</span><svg class="tool-icon icon-measure" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(-35 12 12)"><rect x="2" y="8.5" width="20" height="7" rx="1.2" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 8.5v3M9 8.5v2M12.5 8.5v3M16 8.5v2M19.5 8.5v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
-          <button class="tool" type="button" data-mode="dr"><b>D</b><span>Dead reckoning</span><svg class="tool-icon icon-dr" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7.5 10.5 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2.2" stroke-linecap="round"/><path d="M8.5 16a6 6 0 0 1 12 0z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="14.5" cy="16" r="1.6" fill="currentColor"/><circle cx="4" cy="7.5" r="1.8" fill="currentColor"/></svg></button>
-          <button class="tool" type="button" data-mode="area"><b>A</b><span>Rough area</span><svg class="tool-icon icon-area" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3.2 2.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg></button>
-          <button class="tool" type="button" data-mode="route"><b>R</b><span>Plot route</span><svg class="tool-icon icon-route" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 18 11.5 7.5 19.5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.5" cy="18" r="2.4" fill="currentColor"/><circle cx="11.5" cy="7.5" r="2.4" fill="currentColor"/><circle cx="19.5" cy="15" r="2.4" fill="currentColor"/></svg></button>
-          <button class="tool" type="button" data-mode="search"><b>S</b><span>Search area</span><svg class="tool-icon icon-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.5 4.6 7.7a13 13 0 0 1 14.8 0z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 20.5V5" stroke="currentColor" stroke-width="1.1" stroke-dasharray="1.6 2" stroke-linecap="round"/><circle cx="12" cy="20.5" r="1.7" fill="currentColor"/></svg></button>
-          <button class="tool" type="button" data-mode="encounter"><b>E</b><span>Add encounter</span><svg class="tool-icon icon-encounter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16.5c.2-2.6.1-4.6 0-5.6-2.4-.2-5.6-1.6-7.6-4.4 1 3.6 3.6 5.7 7.6 5.7s6.6-2.1 7.6-5.7c-2 2.8-5.2 4.2-7.6 4.4" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 19c1.3-1 2.7-1 4 0s2.7 1 4 0 2.7-1 4 0 2.7 1 4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
-          <button class="tool" type="button" data-mode="note"><b>N</b><span>Add note</span><svg class="tool-icon icon-note" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h9.5l3 3v14H6z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 9.5h6.5M9 13h6.5M9 16.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button>
-          <button class="tool" type="button" data-mode="wind"><b>W</b><span>Add wind</span><svg class="tool-icon icon-wind" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h10.5a2.6 2.6 0 1 0-2.6-2.6M3 13h15a2.8 2.8 0 1 1-2.8 2.8M3 17h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <button class="tool" type="button" data-mode="draw"><b>P</b><span>Draw</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-          <button class="tool" type="button" data-mode="art"><span>Add Art</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l5-5 4 4 5-7 4 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <section class="panel-section active-tool-section">
+        <div class="active-tool-head">
+          <div class="eyebrow">Active tool</div>
+          <h2 id="active-tool-name">Select &amp; pan</h2>
         </div>
         <div id="art-import" class="stack-form" hidden>
           <label>Maximum image size<select id="art-quality"><option value="512">512 px</option><option value="1024">1024 px</option></select></label>
@@ -297,9 +304,10 @@
       <div id="route-summary" class="route-summary" aria-live="polite" hidden>
         <div id="route-summary-heading" class="floating-handle" title="Drag to move"><span id="route-summary-title">Route</span><strong id="route-distance">0 nm</strong></div>
         <div><label for="route-speed">Speed kn</label><input id="route-speed" type="number" max="30" step="0.5"></div>
-        <div title="For users of the timescale mod. Leave at 100% without the mod."><label for="route-clock">Game clock %</label><input id="route-clock" type="number" min="1" max="1000" step="any"></div>
+        <div id="route-clock-row" title="For users of the timescale mod. Leave at 100% without the mod."><label for="route-clock">Game clock %</label><input id="route-clock" type="number" min="1" max="1000" step="any"></div>
         <div><span>Passage</span><strong id="route-eta">—</strong></div>
-        <div title="Routes on this chart take the short way around the world, across its east and west edges."><label for="route-circumnavigation">Circumnavigation</label><input id="route-circumnavigation" type="checkbox"></div>
+        <div id="route-wind" class="route-wind" hidden></div>
+        <div id="route-circumnavigation-row" title="Routes on this chart take the short way around the world, across its east and west edges."><label for="route-circumnavigation">Circumnavigation</label><input id="route-circumnavigation" type="checkbox"></div>
         <div id="route-actions" class="route-actions">
           <button id="save-route" type="button">Save route</button>
           <button id="clear-route" type="button">Clear route</button>
@@ -430,6 +438,7 @@
           </div>
           <label>Notes <textarea id="route-notes" rows="3" maxlength="1000" placeholder="Landmarks, timing, hazards…"></textarea></label>
           <div id="route-leg-detail" class="leg-detail"></div>
+          <div id="route-leg-wind" class="wind-breakdown" hidden></div>
           <button id="select-saved-route" type="button" hidden>Select the whole route</button>
         </form>
       </section>
@@ -443,6 +452,7 @@
           <label>Name <input id="saved-route-name" maxlength="100"></label>
           <label class="switch-row"><span>Show on chart</span><input id="saved-route-visible" type="checkbox"></label>
           <div id="saved-route-detail" class="leg-detail"></div>
+          <div id="saved-route-wind" class="wind-breakdown" hidden></div>
           <button id="extend-saved-route" type="button">Add waypoints</button>
           <p class="fineprint">Drag the route to move it, or click one of its waypoints to edit that point. Add waypoints continues the route from its last one.</p>
         </form>
@@ -454,6 +464,7 @@
           <div class="heading-actions"><button class="icon-button lock-button" type="button" data-lock title="Lock in place" aria-label="Lock in place" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button id="delete-measure" class="danger icon-button" type="button" title="Delete line" aria-label="Delete line">×</button></div>
         </div>
         <div id="measure-detail" class="leg-detail"></div>
+        <div id="measure-wind" class="wind-breakdown" hidden></div>
         <form id="line-form" class="stack-form">
           <label id="line-colour-row">Colour <select id="line-colour"><option value="red">Red</option><option value="blue">Blue</option><option value="green">Green</option></select></label>
           <label>Speed (kn) <input id="measure-speed" type="number" max="30" step="0.5"></label>

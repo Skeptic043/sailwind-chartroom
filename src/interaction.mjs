@@ -133,7 +133,15 @@ export function setMode(nextMode) {
   if (nextMode !== "resolve") resolutionDraft = null;
   if (nextMode !== "plot-track") plotTrackFixIds = null;
   stopEdgePan();
-  document.querySelectorAll(".tool").forEach((button) => button.classList.toggle("active", button.dataset.mode === mode));
+  let activeLabel = "";
+  document.querySelectorAll(".tool").forEach((button) => {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle("active", active);
+    if (active) activeLabel = button.querySelector("span")?.textContent ?? "";
+  });
+  if (elements["active-tool-name"]) {
+    elements["active-tool-name"].textContent = activeLabel || (mode === "resolve" ? "Resolve location" : mode === "plot-track" ? "Mark position" : "Select & pan");
+  }
   canvas.className = mode === "select" ? "" : `mode-${mode}`;
   elements["mode-hint"].textContent = MODE_HINTS[mode] ?? "Click the resolved position. Press Escape to cancel.";
   // Dead reckoning fills in a form in its own panel.
@@ -341,11 +349,31 @@ export function stopEdgePan() {
 }
 
 export function startPointer(event) {
-  if (event.button !== 0 && event.button !== 1) return;
+  const rightTool = event.button === 2 && !input.touch ? workspace.settings.rightClickTool : "";
+  if (event.button !== 0 && event.button !== 1 && !rightTool) return;
+  if (rightTool) {
+    if (isReadOnly(activeChart()) && rightTool !== "measure") return;
+    if (rightTool === "dr") {
+      if (mode !== "dr") setMode("dr");
+      startPointerInner(event, false);
+      return;
+    }
+    const prevMode = mode;
+    mode = rightTool;
+    try {
+      startPointerInner(event, false);
+    } finally {
+      if (mode === rightTool) mode = prevMode;
+    }
+    return;
+  }
+  startPointerInner(event, event.button === 1 || spacePressed);
+}
+
+function startPointerInner(event, forcePan) {
   // A tap is passed on after the finger has lifted, when its pointer can no longer be captured.
   try { canvas.setPointerCapture(event.pointerId); } catch { /* already released */ }
   const screen = eventPoint(event);
-  const forcePan = event.button === 1 || spacePressed;
   if (forcePan) return startPan(event, screen);
   if (pickExportPoint(screen)) return;
   if (mode === "draw" || mode === "art") {

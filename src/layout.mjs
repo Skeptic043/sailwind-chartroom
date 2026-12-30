@@ -9,12 +9,22 @@ let resizeFrame = null;
 
 let panelResize = null;
 
+function toolbarPosition() {
+  const pos = workspace.settings?.toolbarPosition;
+  return pos === "top" || pos === "bottom" ? pos : "left";
+}
+
+function railWidth() {
+  if (toolbarPosition() !== "left") return 0;
+  return workspace.layout.toolsExpanded ? 196 : 62;
+}
+
 function panelWidths() {
   const layout = workspace.layout;
   let left = layout.leftWidth;
   let right = layout.rightWidth;
   if (layout.leftOpen && layout.rightOpen && window.innerWidth > 860) {
-    const available = Math.max(380, window.innerWidth - 420);
+    const available = Math.max(380, window.innerWidth - 420 - railWidth());
     if (left + right > available) {
       left = clamp(available * left / (left + right), 190, available - 190);
       right = available - left;
@@ -25,15 +35,38 @@ function panelWidths() {
 
 export function applyLayout() {
   const layout = workspace.layout;
+  const pos = toolbarPosition();
+  const horizontal = pos !== "left";
   const widths = panelWidths();
+  const expanded = !horizontal && layout.toolsExpanded === true;
+  const toolbarHidden = horizontal && layout.toolbarHidden === true;
+  document.body.style.setProperty("--tool-rail-width", `${railWidth()}px`);
   document.body.style.setProperty("--left-panel-width", `${widths.left}px`);
   document.body.style.setProperty("--right-panel-width", `${widths.right}px`);
+  document.body.classList.toggle("toolbar-top", pos === "top");
+  document.body.classList.toggle("toolbar-bottom", pos === "bottom");
+  document.body.classList.toggle("toolbar-hidden", toolbarHidden);
+  document.body.classList.toggle("tools-expanded", expanded);
   document.body.classList.toggle("left-panel-hidden", !layout.leftOpen);
   document.body.classList.toggle("right-panel-hidden", !layout.rightOpen);
+  if (elements["show-tool-rail"]) {
+    elements["show-tool-rail"].hidden = !horizontal;
+    elements["show-tool-rail"].setAttribute("aria-pressed", String(!toolbarHidden));
+  }
+  if (elements["toggle-tool-rail"]) {
+    const label = expanded ? "Collapse tool bar" : "Expand tool bar";
+    elements["toggle-tool-rail"].textContent = expanded ? "«" : "»";
+    elements["toggle-tool-rail"].title = label;
+    elements["toggle-tool-rail"].setAttribute("aria-label", label);
+    elements["toggle-tool-rail"].setAttribute("aria-expanded", String(expanded));
+  }
+  if ((expanded || horizontal) && elements["tool-rail"]) elements["tool-rail"].classList.remove("hover-expanded");
   for (const side of ["left", "right"]) {
     const open = layout[`${side}Open`];
     const button = elements[`toggle-${side}-panel`];
-    const label = `${open ? "Hide" : "Show"} chart ${side === "left" ? "tools" : "items"}`;
+    const label = side === "left"
+      ? `${open ? "Hide" : "Show"} inspector`
+      : `${open ? "Hide" : "Show"} chart items`;
     button.classList.toggle("active", !open);
     button.setAttribute("aria-pressed", String(!open));
     button.title = label;
@@ -50,6 +83,20 @@ export function applyLayout() {
   resizeFrame = requestAnimationFrame(resizeCanvas);
 }
 
+export function toggleToolRail() {
+  workspace.layout.toolsExpanded = !workspace.layout.toolsExpanded;
+  applyLayout();
+  placeFloatingPanels();
+  persist();
+}
+
+export function toggleHorizontalToolbar() {
+  workspace.layout.toolbarHidden = !workspace.layout.toolbarHidden;
+  applyLayout();
+  placeFloatingPanels();
+  persist();
+}
+
 export function togglePanel(side) {
   workspace.layout[`${side}Open`] = !workspace.layout[`${side}Open`];
   applyLayout();
@@ -60,7 +107,7 @@ export function togglePanel(side) {
 function panelMaxWidth(side) {
   const other = side === "left" ? "right" : "left";
   const otherWidth = workspace.layout[`${other}Open`] ? panelWidths()[other] : 0;
-  return Math.max(190, Math.min(480, window.innerWidth - otherWidth - 420));
+  return Math.max(190, Math.min(480, window.innerWidth - otherWidth - 420 - railWidth()));
 }
 
 function setPanelWidth(side, width, save = false) {

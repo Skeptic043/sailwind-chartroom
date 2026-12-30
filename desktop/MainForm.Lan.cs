@@ -46,9 +46,10 @@ internal sealed partial class MainForm : ILanEvents
             server.Start();
             lan = server;
         }
-        catch (SocketException)
+        catch (SocketException error)
         {
             server.Dispose();
+            log.Warn($"Device sync server could not start on port {LanServer.DefaultPort}: {error.SocketErrorCode}");
             lanError = $"Another program is using port {LanServer.DefaultPort}, so devices and Chartroom at Sea can't connect. Close that program, then turn the setting off and on again.";
         }
     }

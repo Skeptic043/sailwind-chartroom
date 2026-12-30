@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.19.0
+
+### New
+- With `Trade winds` or `Climate winds` enabled, you can now see a breakdown of how much of your route / measure line is upwind, downwind or crosswind. `Climate winds` breaks down the average wind strength in knots expected, and accounts for the passage of time based on entered speed and [TimeScale](https://github.com/NANDbrew/TimeScale) (if installed) settings (thanks Trepnick on Discord for the suggestion)
+- Moved the tools to a separate toolbar that stays available when the `Inspector` panel is closed, with an expand toggle and delayed hover drawer
+- Added a `Tool bar` setting under `Settings` -> `General` -> `Tools`, plus a `Tools` toggle button in the top bar for horizontal positions
+- Added a `Right-click tool` setting under `Settings` -> `General` -> `Tools`
+- Added settings to toggle visibility of `Game clock %`, `Circumnavigation`, and `Copy for SailMaster` on the `Route` panel. Found under `Settings` -> `General` -> `Route panel`
+- Floating panels can now be resized
+- Added lightweight per-session diagnostic logs on Windows, improved startup error reporting, and added a reload prompt if the WebView2 chart renderer crashes
+
+### Changed
+- Moved `Recorded track` display toggles from `View` to `Voyage` and placed `Voyage` before `Map` to match [Chartroom at Sea](https://github.com/Skeptic043/Chartroom-at-Sea) (thanks Dixit on Discord for the suggestion)
+- Windows system DLLs used by the Settings window now load strictly from System32 to avoid conflicts with DLLs in the same folder
+
 ## 0.18.2
 
 ### New

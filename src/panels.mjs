@@ -1,12 +1,13 @@
 import { renderArtPanel } from "./art.mjs";
 // Renders the side panels: chart header, layers, route summary, inspectors and the chart item list.
 import { NAVIGATOR_TOOLS, navigatorToolLabel, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, itemForRef, listedRefs, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
+import { activeWindOptions, analyzeLegWind, analyzeRouteWind } from "./wind-analysis.mjs";
 import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
 import { formatBearing, formatDegreesMinutes, formatDirection, formatLeg, formatNm, plainDegrees } from "./format.mjs";
 import { elements } from "./dom.mjs";
 import { expandDrawingSelection, activeChart, host, isReadOnly, isSelected, live, liveGame, persist, selectItem, selectItems, selectedItem, selectedKeys, selectedRefs, selection, updateUndoButtons, viewLayers, workspace } from "./state.mjs";
-import { centerOn, drawChart, trackWindColour } from "./render.mjs";
+import { centerOn, climateWindsDay, drawChart, trackWindColour } from "./render.mjs";
 import { mapPalette } from "./theme.mjs";
 import { SEASON_LABELS, seasonAt } from "./seasons.mjs";
 import { renderDeadReckoning } from "./dead-reckoning-panel.mjs";
@@ -66,7 +67,8 @@ function renderShortcuts() {
     const key = shortcuts[button.dataset.mode]?.toUpperCase() ?? "";
     if (!key) continue;
     button.querySelector("b").textContent = key;
-    button.title = `${button.querySelector("span").textContent} (${key})`;
+    button.setAttribute("aria-label", `${button.querySelector("span").textContent} (${key})`);
+    button.removeAttribute("title");
   }
   for (const kbd of document.querySelectorAll("kbd[data-shortcut]")) kbd.textContent = shortcuts[kbd.dataset.shortcut]?.toUpperCase() ?? "";
 }
@@ -165,8 +167,108 @@ export function renderRouteSummary() {
   elements["route-distance"].textContent = `${formatNm(summary.totalNm)} nm`;
   if (document.activeElement !== elements["route-speed"]) elements["route-speed"].value = chart.speedKn;
   if (document.activeElement !== elements["route-clock"]) elements["route-clock"].value = chart.clockPercent;
+  if (elements["route-clock-row"]) elements["route-clock-row"].hidden = workspace.settings.routeShowGameClock === false;
+  if (elements["route-circumnavigation-row"]) elements["route-circumnavigation-row"].hidden = workspace.settings.routeShowCircumnavigation === false;
+  if (elements["copy-sailmaster"]) elements["copy-sailmaster"].hidden = workspace.settings.routeShowSailMaster === false;
   elements["route-eta"].textContent = formatDuration(summary.totalNm / chart.speedKn);
+  renderRouteSummaryWind(points, chart);
   placeFloating(elements["route-summary"], workspace.settings.routePanel);
+}
+
+function currentWindOptions(chart, speedKn = 0) {
+  return activeWindOptions(chart, viewLayers(chart), workspace.settings, climateWindsDay(chart), { speedKn });
+}
+
+function buildWindBlock(analysis, { heading } = {}) {
+  const block = document.createElement("div");
+  block.className = "wind-block";
+
+  const head = document.createElement("div");
+  head.className = "wind-block-head";
+  const title = document.createElement("span");
+  title.className = "wind-block-title";
+  title.textContent = heading || (analysis.mode === "climate" ? "Climate winds" : "Trade winds");
+  head.append(title);
+  const subtitleText = heading
+    ? (analysis.mode === "climate" ? `Climate winds${analysis.seasonLabel ? ` - ${analysis.seasonLabel}` : ""}` : "Trade winds")
+    : (analysis.mode === "climate" ? analysis.seasonLabel : "");
+  if (subtitleText) {
+    const sub = document.createElement("span");
+    sub.className = "wind-block-subtitle";
+    sub.textContent = subtitleText;
+    head.append(sub);
+  }
+  block.append(head);
+
+  const lines = document.createElement("div");
+  lines.className = "wind-block-lines";
+  if (analysis.mode === "trade") {
+    if (!analysis.zones.length) {
+      lines.append(Object.assign(document.createElement("div"), { className: "wind-block-line muted", textContent: "No prevailing trade wind along this leg." }));
+    } else {
+      for (const z of analysis.zones) {
+        const row = document.createElement("div");
+        row.className = "wind-zone-row";
+        row.append(
+          Object.assign(document.createElement("span"), { textContent: `From ${z.fromCompass}` }),
+          Object.assign(document.createElement("span"), { className: "wind-zone-meta", textContent: `${formatNm(z.nm)} nm (${z.pct}%)` })
+        );
+        lines.append(row);
+      }
+      if (analysis.noWindPct > 0) {
+        lines.append(Object.assign(document.createElement("div"), { className: "wind-block-line muted", textContent: `No prevailing wind (${analysis.noWindPct}%)` }));
+      }
+    }
+  } else if (analysis.coveredNm <= 1e-9) {
+    lines.append(Object.assign(document.createElement("div"), { className: "wind-block-line muted", textContent: "Outside Climate wind coverage." }));
+  } else {
+    const statsRow = document.createElement("div");
+    statsRow.className = "wind-zone-row";
+    if (analysis.avgFromCompass) {
+      statsRow.append(Object.assign(document.createElement("span"), { textContent: `Avg from ${analysis.avgFromCompass}` }));
+    }
+    if (Number.isFinite(analysis.avgSpeedKn)) {
+      statsRow.append(Object.assign(document.createElement("span"), { className: "wind-zone-meta", textContent: `Est. ${analysis.avgSpeedKn.toFixed(1)} kn` }));
+    }
+    if (statsRow.childElementCount > 0) lines.append(statsRow);
+    if (analysis.outsideCoveragePct > 0) {
+      lines.append(Object.assign(document.createElement("div"), { className: "wind-block-line muted", textContent: `${analysis.outsideCoveragePct}% outside coverage` }));
+    }
+  }
+  block.append(lines);
+
+  if (analysis.coveredNm > 1e-9) {
+    const sectors = document.createElement("div");
+    sectors.className = "wind-sectors";
+    for (const [label, pct, cls] of [
+      ["Downwind", analysis.downwindPct, "wind-downwind"],
+      ["Crosswind", analysis.crosswindPct, "wind-crosswind"],
+      ["Upwind", analysis.upwindPct, "wind-upwind"]
+    ]) {
+      const cell = document.createElement("div");
+      cell.className = `wind-sector ${cls}`;
+      cell.append(
+        Object.assign(document.createElement("span"), { className: "wind-sector-label", textContent: label }),
+        Object.assign(document.createElement("strong"), { textContent: `${pct}%` })
+      );
+      sectors.append(cell);
+    }
+    block.append(sectors);
+  }
+  return block;
+}
+
+function renderRouteSummaryWind(points, chart) {
+  const el = elements["route-wind"];
+  if (!el) return;
+  const options = currentWindOptions(chart, chart.speedKn);
+  const analysis = options && points.length >= 2 ? analyzeRouteWind(points, options, chart.circumnavigation) : null;
+  el.hidden = !analysis;
+  if (!analysis) {
+    el.replaceChildren();
+    return;
+  }
+  el.replaceChildren(buildWindBlock(analysis));
 }
 
 export function renderInspector() {
@@ -284,6 +386,22 @@ export function renderInspector() {
     if (previous) details.push(`From previous: ${formatLeg(previous, item, wrap)}`);
     if (next) details.push(`To next: ${formatLeg(item, next, wrap)}`);
     elements["route-leg-detail"].textContent = details.join("\n") || "Add another waypoint to calculate a leg.";
+    const windEl = elements["route-leg-wind"];
+    const windOptions = currentWindOptions(activeChart(), activeChart().speedKn);
+    const windBlocks = [];
+    let priorNm = 0;
+    for (let i = 1; i < index; i += 1) priorNm += distanceNm(points[i - 1], points[i], wrap);
+    if (windOptions && previous) {
+      const prevWind = analyzeLegWind(previous, item, { ...windOptions, startNm: priorNm }, wrap);
+      if (prevWind) windBlocks.push(buildWindBlock(prevWind, { heading: "From previous" }));
+    }
+    const toItemNm = previous ? priorNm + distanceNm(previous, item, wrap) : 0;
+    if (windOptions && next) {
+      const nextWind = analyzeLegWind(item, next, { ...windOptions, startNm: toItemNm }, wrap);
+      if (nextWind) windBlocks.push(buildWindBlock(nextWind, { heading: "To next" }));
+    }
+    windEl.hidden = windBlocks.length === 0;
+    windEl.replaceChildren(...windBlocks);
   }
   if (isSavedRoute) renderSavedRouteInspector(item);
   renderLockControls();
@@ -364,6 +482,11 @@ function renderSavedRouteInspector(route) {
     `${route.points.length} waypoint${route.points.length === 1 ? "" : "s"} · ${formatNm(summary.totalNm)} nm`,
     `${formatDuration(summary.totalNm / speed)} at ${speed} kn`
   ].join("\n");
+  const windEl = elements["saved-route-wind"];
+  const windOptions = currentWindOptions(chart, chart.speedKn);
+  const analysis = windOptions ? analyzeRouteWind(route.points, windOptions, chart.circumnavigation) : null;
+  windEl.hidden = !analysis;
+  windEl.replaceChildren(...(analysis ? [buildWindBlock(analysis)] : []));
 }
 
 function renderMeasureInspector(measure, kept) {
@@ -371,17 +494,24 @@ function renderMeasureInspector(measure, kept) {
   elements["line-colour-row"].hidden = !kept;
   elements["line-colour"].value = measure.color ?? "";
   elements["keep-measure"].hidden = kept;
-  const speed = activeChart().measureSpeedKn;
+  const chart = activeChart();
+  const speed = chart.measureSpeedKn;
   if (document.activeElement !== elements["measure-speed"]) elements["measure-speed"].value = speed;
-  const nm = distanceNm(measure, measure.end);
+  const end = measure.end;
+  const nm = distanceNm(measure, end);
   const at = (point) => `${formatCoordinate(point.lat, "lat", 3)} · ${formatCoordinate(point.lon, "lon", 3)}`;
   elements["measure-detail"].textContent = [
-    `${formatNm(nm)} nm · ${formatBearing(bearingDegrees(measure, measure.end))}`,
-    `Back: ${formatBearing(bearingDegrees(measure.end, measure))}`,
+    `${formatNm(nm)} nm · ${formatBearing(bearingDegrees(measure, end))}`,
+    `Back: ${formatBearing(bearingDegrees(end, measure))}`,
     `${formatDuration(nm / speed)} at ${speed} kn`,
     `From ${at(measure)}`,
     `To ${at(measure.end)}`
   ].join("\n");
+  const windEl = elements["measure-wind"];
+  const windOptions = currentWindOptions(chart, chart.measureSpeedKn);
+  const analysis = windOptions ? analyzeLegWind(measure, end, windOptions) : null;
+  windEl.hidden = !analysis;
+  windEl.replaceChildren(...(analysis ? [buildWindBlock(analysis)] : []));
 }
 
 function renderSearchInspector(search) {

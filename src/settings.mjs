@@ -1,11 +1,13 @@
 // App settings live in the workspace and are saved with the charts. The desktop host shows them in a
 // native Settings window and sends back what the player applies; this module checks and applies them.
-import { APPEARANCE_IDS, CHART_TOOLS, SEARCH_POINT_CHOICES, INTERFACE_SIZES, PAPER_TEXTURE_IDS, THEME_IDS, sanitizeCustomColors, setShareViewSettings, validateShortcuts, ICON_SIZES, ICON_SIZE_CHOICES } from "./model.mjs";
+import { APPEARANCE_IDS, CHART_TOOLS, RIGHT_CLICK_TOOLS, RIGHT_CLICK_TOOL_IDS, TOOLBAR_POSITIONS, TOOLBAR_POSITION_IDS, SEARCH_POINT_CHOICES, INTERFACE_SIZES, PAPER_TEXTURE_IDS, THEME_IDS, sanitizeCustomColors, setShareViewSettings, validateShortcuts, ICON_SIZES, ICON_SIZE_CHOICES } from "./model.mjs";
 import { APPEARANCES, COLOR_SLOTS, PAPER_TEXTURES, THEMES, applyTheme, isDark, onSheetLoaded, onSystemAppearanceChange, readThemeDefaults } from "./theme.mjs";
 import { drawChart } from "./render.mjs";
 import { elements, showToast } from "./dom.mjs";
 import { host, persist, workspace } from "./state.mjs";
 import { renderEverything } from "./panels.mjs";
+import { applyLayout } from "./layout.mjs";
+import { placeFloatingPanels } from "./overlay.mjs";
 import { renderBoatLibrary, renderIslandLibrary } from "./dialogs.mjs";
 import { SEASON_CALENDARS, SEASON_CALENDAR_IDS } from "./seasons.mjs";
 
@@ -41,9 +43,9 @@ export function initSettings() {
 }
 
 function openSettings() {
-  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar } = workspace.settings;
+  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, toolbarPosition, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation } = workspace.settings;
   const tools = CHART_TOOLS.map(({ mode, label }) => ({ mode, label, key: shortcuts[mode] }));
-  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), paperTextures: PAPER_TEXTURES, colorSlots: COLOR_SLOTS, themeDefaults: readThemeDefaults(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
+  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, rightClickTools: RIGHT_CLICK_TOOLS, toolbarPosition, toolbarPositions: TOOLBAR_POSITIONS, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), paperTextures: PAPER_TEXTURES, colorSlots: COLOR_SLOTS, themeDefaults: readThemeDefaults(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
     CHART_TOOLS.map(({ mode, label, key }) => ({ mode, label, key })));
 }
 
@@ -53,7 +55,7 @@ function appearanceChoices() {
   return systemLabel ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: systemLabel } : choice) : APPEARANCES;
 }
 
-function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar }) {
+function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, toolbarPosition, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation }) {
   try {
     workspace.settings.shortcuts = validateShortcuts(shortcuts);
   } catch (error) {
@@ -76,8 +78,15 @@ function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedA
   if (typeof shareViewSettings === "boolean") setShareViewSettings(workspace, shareViewSettings);
   if (typeof followGameChart === "boolean") workspace.settings.followGameChart = followGameChart;
   if (typeof followDesktopChart === "boolean") workspace.settings.followDesktopChart = followDesktopChart;
+  if (RIGHT_CLICK_TOOL_IDS.includes(rightClickTool)) workspace.settings.rightClickTool = rightClickTool;
+  if (TOOLBAR_POSITION_IDS.includes(toolbarPosition)) workspace.settings.toolbarPosition = toolbarPosition;
+  if (typeof routeShowSailMaster === "boolean") workspace.settings.routeShowSailMaster = routeShowSailMaster;
+  if (typeof routeShowGameClock === "boolean") workspace.settings.routeShowGameClock = routeShowGameClock;
+  if (typeof routeShowCircumnavigation === "boolean") workspace.settings.routeShowCircumnavigation = routeShowCircumnavigation;
   persist();
   applyAppearance();
+  applyLayout();
+  placeFloatingPanels();
   renderEverything();
   applyInterfaceSize();
 }

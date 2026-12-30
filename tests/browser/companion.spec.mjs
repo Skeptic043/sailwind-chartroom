@@ -34,16 +34,16 @@ test("a note's popout opens beside its icon, follows it, flips at the edge and s
 test("Escape closes a menu and the note popout when focus is outside them", async ({ chartroom, page }) => {
   await chartroom.open();
   const blur = () => page.evaluate(() => document.activeElement?.blur());
-  const view = page.locator('.app-menu[data-menu="view"]');
-  await view.locator("> summary").click();
+  const voyage = page.locator('.app-menu[data-menu="voyage"]');
+  await voyage.locator("> summary").click();
   await page.locator("#layer-track-key").check();
   await blur();
   await page.keyboard.press("Escape");
-  await expect(view).not.toHaveAttribute("open", "");
+  await expect(voyage).not.toHaveAttribute("open", "");
   await expect(page.locator("#layer-track-key")).toBeChecked();
   await expect(page.locator("#track-key")).toBeVisible();
   // A dialog that opens by itself over an open menu, like Follow live's, closes with one Escape.
-  await view.locator("> summary").click();
+  await voyage.locator("> summary").click();
   await page.evaluate(() => document.querySelector("#missing-dialog").showModal());
   await page.keyboard.press("Escape");
   await expect(page.locator("#missing-dialog")).toBeHidden();
@@ -701,7 +701,7 @@ test("Connect track joins two stretches into one, and the track key explains the
     ...Array.from({ length: 3 }, (_, i) => ({ id: `b${i}`, lat: 30.3 - i * 0.03, lon: -4.6 + i * 0.03, t: 7230 + i, source: "voyage", ...(i === 0 && { newSession: true }) }))
   ];
   await chartroom.open({ charts: [{ id: "c1", name: "Sea", view: { lat: 30.7, lon: -4.8, zoom: 900 }, track }], activeChartId: "c1" });
-  await page.locator('.app-menu[data-menu="view"] > summary').click();
+  await page.locator('.app-menu[data-menu="voyage"] > summary').click();
   await expect(page.locator("#layer-track-gaps")).toHaveCount(0);
   await page.locator("#layer-track-key").check();
   await page.keyboard.press("Escape");

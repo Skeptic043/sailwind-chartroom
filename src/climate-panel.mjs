@@ -10,7 +10,7 @@ import { CLIMATE_WIND_COLOURS, climateWindsDay, drawChart } from "./render.mjs";
 
 let panel = null;
 
-export function initClimatePanel() {
+export function initClimatePanel({ onDayChange } = {}) {
   // Its Winds button shows only while the Climate winds layer is on.
   panel = registerPanel({ box: elements["climate-winds-panel"], handle: elements["climate-winds-heading"], button: elements["show-climate-panel"],
     position: () => workspace.settings.climateWindsPanel, render: renderClimatePanel,
@@ -21,6 +21,7 @@ export function initClimatePanel() {
     activeChart().climateDay = day;
     persist();
     renderClimatePanel();
+    onDayChange?.();
     drawChart();
   });
   elements["climate-winds-colourblind"].addEventListener("change", (event) => {
@@ -33,6 +34,7 @@ export function initClimatePanel() {
     activeChart().climateDay = null;
     persist();
     renderClimatePanel();
+    onDayChange?.();
     drawChart();
   });
 }

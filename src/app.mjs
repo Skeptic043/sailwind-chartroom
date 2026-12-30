@@ -12,7 +12,7 @@ import { initArt, cancelPendingArt } from "./art.mjs";
 import { addLocation, deleteSelected, hideSelectedFromList, lockSelected, removeTrackJoin, updateSavedRouteFromForm, updateSelectedFromForm } from "./edits.mjs";
 import { beginResolution, drawToolPreview, extendSavedRoute, mode, pointerState, setMode, setSpacePressed, stopEdgePan, zoomAt } from "./interaction.mjs";
 import { LAYER_CONTROLS, renderEverything, renderFeatureList, renderInspector, renderRouteSummary } from "./panels.mjs";
-import { applyLayout, endPanelResize, movePanelResize, resizePanelFromKeyboard, startPanelResize, togglePanel } from "./layout.mjs";
+import { applyLayout, endPanelResize, movePanelResize, resizePanelFromKeyboard, startPanelResize, toggleHorizontalToolbar, togglePanel, toggleToolRail } from "./layout.mjs";
 import { deleteChart, openAbout, openBoatLibrary, openChartDialog, openIslandLibrary, renderBoatLibrary, renderIslandLibrary, saveChartDialog, selectedBoatOwner, selectedIslandOwner } from "./dialogs.mjs";
 import { exportActiveChart, exportLocationsCsv, exportWorkspace, importChartFile, importChartText, importTrackFile, importTrackText } from "./files.mjs";
 import { initUpdates } from "./updates.mjs";
@@ -361,6 +361,7 @@ canvas.addEventListener("contextmenu", (event) => {
   // Android sends this for a long press, which on a touch screen places without snapping instead.
   if (event.pointerType === "touch" || input.touch) return;
   if (cancelPendingArt()) return;
+  if (workspace.settings.rightClickTool) return;
   if (mode !== "select") setMode("select");
 });
 canvas.addEventListener("dblclick", (event) => {
@@ -429,6 +430,10 @@ if (host.desktop) {
   elements["storage-note"].textContent = `Charts save automatically to ${host.dataFolder}.`;
   elements["pin-window"].addEventListener("click", host.togglePin);
   elements["open-folder"].addEventListener("click", host.openFolder);
+  if (host.logs) {
+    elements["open-logs"].hidden = false;
+    elements["open-logs"].addEventListener("click", host.openLogs);
+  }
   host.on("pinned", ({ value }) => {
     elements["pin-window"].classList.toggle("active", value);
     showToast(value ? "Chartroom stays on top of other windows." : "Chartroom no longer stays on top.");
@@ -436,13 +441,53 @@ if (host.desktop) {
 }
 
 applyLayout();
+if (elements["toggle-tool-rail"] && elements["tool-rail"]) {
+  const rail = elements["tool-rail"];
+  let hoverTimer = null;
+  let hoveredTool = null;
+  const clearTimer = () => {
+    if (hoverTimer !== null) { clearTimeout(hoverTimer); hoverTimer = null; }
+  };
+  const clearHover = () => {
+    clearTimer();
+    hoveredTool = null;
+    rail.classList.remove("hover-expanded");
+  };
+  elements["toggle-tool-rail"].addEventListener("click", () => {
+    clearHover();
+    toggleToolRail();
+  });
+  elements["show-tool-rail"]?.addEventListener("click", () => {
+    clearHover();
+    toggleHorizontalToolbar();
+  });
+  rail.addEventListener("pointermove", (event) => {
+    const pos = workspace.settings?.toolbarPosition || "left";
+    if (event.pointerType === "touch" || workspace.layout.toolsExpanded || pos !== "left") return;
+    if (rail.classList.contains("hover-expanded")) return;
+    const tool = event.target.closest?.(".tool");
+    if (!tool) {
+      clearTimer();
+      hoveredTool = null;
+      return;
+    }
+    if (tool === hoveredTool) return;
+    hoveredTool = tool;
+    clearTimer();
+    hoverTimer = setTimeout(() => {
+      hoverTimer = null;
+      if (!workspace.layout.toolsExpanded && hoveredTool) rail.classList.add("hover-expanded");
+    }, 850);
+  });
+  rail.addEventListener("pointerleave", clearHover);
+}
 initEquipment();
 initOverlay({ renderRoute: renderRouteSummary });
 initManageCharts();
 initCompare({ draw: drawChart, renderAll: renderEverything });
 initShare({ draw: drawChart, renderAll: renderEverything });
 initTrackKey();
-initClimatePanel();
+initClimatePanel({ onDayChange: () => { renderInspector(); renderRouteSummary(); } });
 renderEverything();
 resizeCanvas();
 initSettings();

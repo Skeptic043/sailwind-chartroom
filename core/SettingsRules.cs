@@ -30,6 +30,13 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
     /// <summary>Whose calendar seasons follow, Climate's or Realistic Skies', and the calendars the page offers.</summary>
     internal string SeasonCalendar { get; init; } = "climate";
     internal IReadOnlyList<SettingChoice> SeasonCalendars { get; init; } = [];
+    internal string RightClickTool { get; init; } = "";
+    internal IReadOnlyList<SettingChoice> RightClickTools { get; init; } = [];
+    internal string ToolbarPosition { get; init; } = "left";
+    internal IReadOnlyList<SettingChoice> ToolbarPositions { get; init; } = [];
+    internal bool RouteShowSailMaster { get; init; } = true;
+    internal bool RouteShowGameClock { get; init; } = true;
+    internal bool RouteShowCircumnavigation { get; init; } = true;
     internal bool Dark { get; init; } = true;
     internal bool ShareViewSettings { get; init; }
     internal bool FollowGameChart { get; init; } = true;
@@ -76,6 +83,13 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
             IconSizes = Choices(value, "iconSizes"),
             SeasonCalendar = Text(value, "seasonCalendar") ?? "climate",
             SeasonCalendars = Choices(value, "seasonCalendars"),
+            RightClickTool = Text(value, "rightClickTool") ?? "",
+            RightClickTools = Choices(value, "rightClickTools"),
+            ToolbarPosition = Text(value, "toolbarPosition") ?? "left",
+            ToolbarPositions = Choices(value, "toolbarPositions"),
+            RouteShowSailMaster = !value.TryGetProperty("routeShowSailMaster", out var showSm) || showSm.ValueKind != JsonValueKind.False,
+            RouteShowGameClock = !value.TryGetProperty("routeShowGameClock", out var showClock) || showClock.ValueKind != JsonValueKind.False,
+            RouteShowCircumnavigation = !value.TryGetProperty("routeShowCircumnavigation", out var showCirc) || showCirc.ValueKind != JsonValueKind.False,
             Dark = !value.TryGetProperty("dark", out var dark) || dark.ValueKind != JsonValueKind.False,
             ShareViewSettings = value.TryGetProperty("shareViewSettings", out var shareView) && shareView.ValueKind == JsonValueKind.True,
             FollowGameChart = !value.TryGetProperty("followGameChart", out var followGame) || followGame.ValueKind != JsonValueKind.False,

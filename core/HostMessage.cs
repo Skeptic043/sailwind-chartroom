@@ -9,6 +9,7 @@ internal abstract record HostMessage
     public sealed record Save(string Workspace) : HostMessage;
     public sealed record Pin : HostMessage;
     public sealed record OpenFolder : HostMessage;
+    public sealed record OpenLogs : HostMessage;
     public sealed record CheckUpdates : HostMessage;
     public sealed record InstallUpdate : HostMessage;
     public sealed record CancelUpdate : HostMessage;
@@ -59,6 +60,7 @@ internal abstract record HostMessage
                 "ready" => new Ready(),
                 "pin" => new Pin(),
                 "open-folder" => new OpenFolder(),
+                "open-logs" => new OpenLogs(),
                 "pick-import-file" => new PickImportFile(
                     root.TryGetProperty("file", out var file) && file.ValueKind == JsonValueKind.Number && file.TryGetInt32(out int fileIndex) && fileIndex >= 0 ? fileIndex : null,
                     root.TryGetProperty("pick", out var pickImport) && pickImport.ValueKind == JsonValueKind.True),
