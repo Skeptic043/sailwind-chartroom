@@ -3,6 +3,15 @@
     <channel>
         <title>Sailwind Chartroom</title>
         <item>
+            <title>0.20.0</title>
+            <pubDate>Sat, 02 Jan 2027 20:55:52 +0000</pubDate>
+            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
+            <sparkle:version>0.20.999</sparkle:version>
+            <sparkle:shortVersionString>0.20.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.20.0/SailwindChartroom-macos-universal-0.20.0.zip" length="2358209" type="application/octet-stream" sparkle:edSignature="LnWkzTkbD4R9uglkp75RDz6xABIX97vFQaQfExt1jVzHENuWUEJG3A1CUguIt+GtmFqRvClIpskxPf+86qfxAg=="/>
+        </item>
+        <item>
             <title>0.19.0</title>
             <pubDate>Thu, 31 Dec 2026 00:41:45 +0000</pubDate>
             <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
@@ -19,15 +28,6 @@
             <sparkle:shortVersionString>0.18.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.18.2/SailwindChartroom-macos-universal-0.18.2.zip" length="2338740" type="application/octet-stream" sparkle:edSignature="sx/Uo1Iy5pCgPdnRMfnjKTYB8aa02dRmixoEZ0WIWUBTkTR0a/WktF9cRtgZHacxqEkzknwlKqWN7fnberuGCg=="/>
-        </item>
-        <item>
-            <title>0.17.20</title>
-            <pubDate>Sat, 26 Dec 2026 17:12:07 +0000</pubDate>
-            <link>https://github.com/Skeptic043/sailwind-chartroom/releases</link>
-            <sparkle:version>0.17.20999</sparkle:version>
-            <sparkle:shortVersionString>0.17.20</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/Skeptic043/sailwind-chartroom/releases/download/v0.17.20/SailwindChartroom-macos-universal-0.17.20.zip" length="2336472" type="application/octet-stream" sparkle:edSignature="L1TqK8px3AILbrtV5qSf6yUNlwof3aW+DwUyw5dQ+EeWzySYXdgVn44kSc/7kgsKIezM9xuuixT121D1Fi51Bg=="/>
         </item>
         <item>
             <title>0.6.0-rc.1</title>
