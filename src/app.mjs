@@ -9,7 +9,7 @@ import { eventPoint, screenToWorld } from "./viewport.mjs";
 import { drawChart, fitData, resizeCanvas, setOverlay } from "./render.mjs";
 import { findHit } from "./hits.mjs";
 import { initArt, cancelPendingArt } from "./art.mjs";
-import { addLocation, deleteSelected, hideSelectedFromList, lockSelected, removeTrackJoin, updateSavedRouteFromForm, updateSelectedFromForm } from "./edits.mjs";
+import { addLocation, deleteSelected, hideSelectedFromList, lockSelected, removeTrackJoin, showAllItemsOnChart, updateSavedRouteFromForm, updateSelectedFromForm } from "./edits.mjs";
 import { beginResolution, drawToolPreview, extendSavedRoute, mode, pointerState, setMode, setSpacePressed, stopEdgePan, zoomAt } from "./interaction.mjs";
 import { LAYER_CONTROLS, renderEverything, renderFeatureList, renderInspector, renderRouteSummary } from "./panels.mjs";
 import { applyLayout, endPanelResize, movePanelResize, resizePanelFromKeyboard, startPanelResize, toggleHorizontalToolbar, togglePanel, toggleToolRail } from "./layout.mjs";
@@ -206,6 +206,13 @@ elements["map-island-notes"].addEventListener("change", (event) => {
   const island = selection?.kind === "map-island" ? selectedItem() : null;
   if (island) commit(() => { island.notes = event.target.value.trim(); });
 });
+for (const id of ["line-name", "line-label"]) elements[id].addEventListener("change", () => {
+  const line = selection?.kind === "line" ? selectedItem() : null;
+  if (line) commit(() => {
+    line.name = elements["line-name"].value.trim();
+    line.showName = elements["line-label"].checked;
+  });
+});
 elements["line-colour"].addEventListener("change", (event) => {
   const line = selection?.kind === "line" ? selectedItem() : null;
   // A line moved to a hidden colour shows that colour again, so it does not vanish while selected.
@@ -275,6 +282,7 @@ elements["item-sort"].addEventListener("change", (event) => {
   renderFeatureList();
 });
 elements["hide-from-list"].addEventListener("click", hideSelectedFromList);
+elements["show-all-on-chart"].addEventListener("click", showAllItemsOnChart);
 
 // Files
 async function reportErrors(action, input) {

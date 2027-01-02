@@ -11,6 +11,9 @@ const SAME_ISLAND_DEGREES = 0.001;
 
 // What to change on the chart for these ports, landfalls and missions, including areas the player reached.
 export function discoveredMarks(chart, { ports = [], landfalls = [], missions = [] }, { clearReached = true } = {}) {
+  if (chart.layers?.plotPorts === false) ports = [];
+  if (chart.layers?.plotLandfalls === false) landfalls = [];
+  if (chart.layers?.plotMissions === false) missions = [];
   const features = [];
   const searches = [];
   const outlines = new Map();

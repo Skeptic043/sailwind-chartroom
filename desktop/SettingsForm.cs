@@ -36,6 +36,9 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox routeShowGameClock = new() { Text = "Show Game clock % on Route panel", AutoSize = true };
     private readonly CheckBox routeShowCircumnavigation = new() { Text = "Show Circumnavigation on Route panel", AutoSize = true };
     private readonly CheckBox routeShowSailMaster = new() { Text = "Show Copy for SailMaster on Route panel", AutoSize = true };
+    private readonly CheckBox dimUnselectedSameType = new() { Text = "Dim unselected items of the same type", AutoSize = true };
+    private readonly TrackBar dimUnselectedOpacity = new() { Minimum = 5, Maximum = 90, TickFrequency = 5, SmallChange = 5, LargeChange = 10, Width = 170, AutoSize = false, Height = 26 };
+    private readonly Label dimUnselectedOpacityValue = new() { AutoSize = true, Margin = new Padding(6, 5, 0, 0) };
     private readonly ComboBox theme = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox appearance = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox paperTexture = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
@@ -44,7 +47,7 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox iconSize = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly ComboBox seasonCalendar = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
     private readonly CheckBox checkUpdates = new() { Text = "Check for updates when Chartroom starts", AutoSize = true };
-    private readonly CheckBox shareViewSettings = new() { Text = "Share View settings across charts", AutoSize = true };
+    private readonly CheckBox shareViewSettings = new() { Text = "Share View settings across charts (except navigation and maps)", AutoSize = true };
     private readonly CheckBox followGameChart = new() { Text = "Automatically swap charts to follow Chartroom at Sea", AutoSize = true };
     private readonly CheckBox followDesktopChart = new() { Text = "Automatically swap mobile devices to follow desktop", AutoSize = true };
     private readonly CheckBox clearReachedAreas = new() { Text = "Clear search areas and rough areas for places you reach", AutoSize = true };
@@ -129,6 +132,18 @@ internal sealed class SettingsForm : Form
             tools.Controls.Add(toolbarPosition);
         }
 
+        dimUnselectedSameType.Checked = current.DimUnselectedSameType;
+        dimUnselectedOpacity.Value = Math.Clamp(current.DimUnselectedOpacity, 5, 90);
+        dimUnselectedOpacity.Enabled = dimUnselectedSameType.Checked;
+        dimUnselectedOpacityValue.Text = $"{dimUnselectedOpacity.Value}%";
+        var dimOpacityRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
+        dimOpacityRow.Controls.Add(new Label { Text = "Dimmed item opacity", AutoSize = true, Margin = new Padding(0, 5, 8, 0) });
+        dimOpacityRow.Controls.Add(dimUnselectedOpacity);
+        dimOpacityRow.Controls.Add(dimUnselectedOpacityValue);
+        var selectionSection = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 6) };
+        selectionSection.Controls.Add(dimUnselectedSameType);
+        selectionSection.Controls.Add(dimOpacityRow);
+
         routeShowGameClock.Checked = current.RouteShowGameClock;
         routeShowCircumnavigation.Checked = current.RouteShowCircumnavigation;
         routeShowSailMaster.Checked = current.RouteShowSailMaster;
@@ -166,11 +181,13 @@ internal sealed class SettingsForm : Form
 
         var generalStack = Stack(
             Section("Display", display),
+            Section("Updates", updates));
+        var navigationStack = Stack(
             Section("Tools", tools),
+            Section("Selection", selectionSection),
             Section("Route panel", routePanelSection),
             Section("Voyage Recorder", recorder),
-            Section("Updates", updates),
-            Section("Mods", mods));
+            Section("Integrations", mods));
 
         // --- Theme tab ---
         Fill(theme, current.Themes.Select(choice => choice.Label), current.Themes.ToList().FindIndex(choice => choice.Id == current.Theme));
@@ -251,6 +268,7 @@ internal sealed class SettingsForm : Form
         tabBar.Controls.Add(tabRow);
 
         AddTab(tabRow, "General", generalStack);
+        AddTab(tabRow, "Navigation", navigationStack);
         AddTab(tabRow, "Theme", themeStack);
         AddTab(tabRow, "Shortcuts", shortcutsStack);
         SelectTab(0);
@@ -276,6 +294,16 @@ internal sealed class SettingsForm : Form
         routeShowGameClock.CheckedChanged += (_, _) => ApplyNow();
         routeShowCircumnavigation.CheckedChanged += (_, _) => ApplyNow();
         routeShowSailMaster.CheckedChanged += (_, _) => ApplyNow();
+        dimUnselectedSameType.CheckedChanged += (_, _) =>
+        {
+            dimUnselectedOpacity.Enabled = dimUnselectedSameType.Checked;
+            ApplyNow();
+        };
+        dimUnselectedOpacity.ValueChanged += (_, _) =>
+        {
+            dimUnselectedOpacityValue.Text = $"{dimUnselectedOpacity.Value}%";
+            ApplyNow();
+        };
         shareViewSettings.CheckedChanged += (_, _) => ApplyNow();
         followGameChart.CheckedChanged += (_, _) => ApplyNow();
         followDesktopChart.CheckedChanged += (_, _) => ApplyNow();
@@ -620,7 +648,9 @@ internal sealed class SettingsForm : Form
             ToolbarPosition = Pick(toolbarPosition, current.ToolbarPositions, current.ToolbarPosition),
             RouteShowGameClock = routeShowGameClock.Checked,
             RouteShowCircumnavigation = routeShowCircumnavigation.Checked,
-            RouteShowSailMaster = routeShowSailMaster.Checked
+            RouteShowSailMaster = routeShowSailMaster.Checked,
+            DimUnselectedSameType = dimUnselectedSameType.Checked,
+            DimUnselectedOpacity = dimUnselectedOpacity.Value
         });
     }
 

@@ -3,7 +3,7 @@
 // loopback as a distinct "game" peer that owns only its opted-in parchments. Every change desktop saves goes
 // out to connected devices (whole workspace) and to the game (only live game-owned charts).
 import { CHART_FIELDS, ITEM_LISTS, SET_LISTS, applyOps, chartsDiffer, createChartShadow, createShadow, diffChart, diffWorkspace } from "./sync.mjs";
-import { matchUnlisted, sanitizeChart, sanitizeGameRef, setUnlisted } from "./model.mjs";
+import { matchChartHidden, matchUnlisted, sanitizeChart, sanitizeGameRef, setChartHidden, setUnlisted } from "./model.mjs";
 import { elements, showToast } from "./dom.mjs";
 import { historyCopies, host, isReadOnly, liveGame, onPersist, persist, resetHistory, settleAfterOutsideChange, workspace } from "./state.mjs";
 import { answerMissing, declineMissing, onMissingAsked } from "./live-track.mjs";
@@ -224,17 +224,22 @@ function handleGameChart(message) {
   const legsAdded = !existing.navigatorTrack.length && incoming.navigatorTrack.length > 0;
   if (legsAdded) for (const copy of historyCopies(existing)) copy.navigatorTrack = structuredClone(incoming.navigatorTrack);
 
-  // What the list hides is never worth asking about: with nothing else different, the game's copy stands, then
-  // this one's waiting changes. A conflict leaves the chart alone until the player chooses.
+  // What the list or chart hides individually is never worth asking about: with nothing else different, the game's
+  // copy stands, then this one's waiting changes. A conflict leaves the chart alone until the player chooses.
   const compared = structuredClone(existing);
   const listChanged = matchUnlisted(compared, incoming);
+  const hiddenChanged = matchChartHidden(compared, incoming);
   if (!chartsDiffer(compared, incoming)) {
-    for (const copy of historyCopies(existing)) matchUnlisted(copy, incoming);
+    for (const copy of historyCopies(existing)) {
+      matchUnlisted(copy, incoming);
+      matchChartHidden(copy, incoming);
+    }
     liveGame.chartIds.add(chartId);
     gameShadows.set(chartId, createChartShadow(existing));
     sendGameLive();
     applyPendingUnlisted(existing);
-    if (layoutChanged || listChanged || legsAdded) persist();
+    applyPendingChartHidden(existing);
+    if (layoutChanged || listChanged || hiddenChanged || legsAdded) persist();
     renderAllFn();
     return;
   }
@@ -259,6 +264,17 @@ function applyPendingUnlisted(chart) {
   persist();
 }
 
+// Individual chart-visibility changes made while the game was closed, put over the game's copy.
+function applyPendingChartHidden(chart) {
+  if (!chart.pendingChartHidden) return;
+  for (const [key, hidden] of Object.entries(chart.pendingChartHidden)) {
+    const separator = key.indexOf(":");
+    for (const copy of historyCopies(chart)) setChartHidden(copy, [{ kind: key.slice(0, separator), id: key.slice(separator + 1) }], hidden);
+  }
+  delete chart.pendingChartHidden;
+  persist();
+}
+
 function askNextGameConflict() {
   const conflict = gameConflicts[0];
   if (!conflict || !elements["game-conflict-dialog"]) return;
@@ -277,7 +293,7 @@ function replaceChartContent(target, incoming) {
 }
 
 function serializeChartForGame(chart) {
-  const { view, layers, pendingUnlisted, ...rest } = chart;
+  const { view, layers, pendingUnlisted, pendingChartHidden, ...rest } = chart;
   return JSON.parse(JSON.stringify(rest));
 }
 
@@ -303,6 +319,7 @@ function resolveGameConflict(choice) {
     if (workspace.activeChartId === chartId) resetHistory();
     sendGameLive();
     applyPendingUnlisted(existing);
+    applyPendingChartHidden(existing);
     persist();
     renderAllFn();
   } else {
@@ -311,6 +328,7 @@ function resolveGameConflict(choice) {
     host.syncSend("game", { type: "game-replace", chartId, chart: serializeChartForGame(existing) });
     sendGameLive();
     delete existing.pendingUnlisted;
+    delete existing.pendingChartHidden;
     persist();
     renderAllFn();
   }

@@ -407,8 +407,8 @@ test("formats passage times", () => {
 });
 
 test("bundles the licensed island catalog and matches location names exactly", () => {
-  assert.equal(ISLAND_CATALOG.length, 95);
-  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 95);
+  assert.equal(ISLAND_CATALOG.length, 96);
+  assert.equal(new Set(ISLAND_CATALOG.map((island) => island.id)).size, 96);
   assert.equal(islandByName("Chronos").region, "Aestrin");
   assert.equal(islandByName("  dead COVE ").id, "emerald/dead_cove");
   const tamarack = islandByName("Tamarack");
@@ -432,6 +432,14 @@ test("bundles the licensed island catalog and matches location names exactly", (
   assert.equal(capeMercy.shapes[0].layerKey, "modCapeMercyIce");
   assert.equal(capeMercy.bounds.minLon > -0.06 && capeMercy.bounds.maxLon < 0.06, true, "ice sheet does not inflate island bounds");
   assert.equal(VANILLA_ISLANDS.includes(capeMercy), false);
+  const puertoMonteblanco = islandByName("Puerto Monteblanco");
+  assert.equal(puertoMonteblanco.id, "tartessian-isles/puerto-monteblanco");
+  assert.equal(puertoMonteblanco.provider, "The Tartessian Isles");
+  assert.equal(puertoMonteblanco.port, true);
+  assert.equal(puertoMonteblanco.rootName, "tartessian puerto_monteblanco");
+  assert.deepEqual(puertoMonteblanco.sourceCenter, { lon: -6.2, lat: 36.3 });
+  assert.deepEqual(puertoMonteblanco.shapes.map((shape) => shape.kind), [0, 1]);
+  assert.equal(VANILLA_ISLANDS.includes(puertoMonteblanco), false);
   assert.equal(normalizeIslandName("Al’Nilem"), normalizeIslandName("Al'Nilem"));
   assert.equal(islandByName("Dead Cove harbor"), null, "partial names do not create surprising silhouettes");
   const feature = { name: "Dead Cove", showIsland: true };
@@ -743,7 +751,7 @@ test("tool shortcuts are single unique keys that leave Fit and Islands alone", a
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "f" }), /fit the chart/);
   assert.throws(() => validateShortcuts({ ...defaultShortcuts(), wind: "" }), /Add wind/);
   const restored = sanitizeWorkspace({ charts: [createChart()], settings: { shortcuts: { location: "r" }, checkForUpdates: false, skippedUpdate: "0.6", interfaceSize: 137, theme: "neon", appearance: "dusk", searchPoints: 12 } });
-  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: false, skippedUpdate: "0.6", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false, rightClickTool: "", toolbarPosition: "left", routeShowSailMaster: true, routeShowGameClock: true, routeShowCircumnavigation: true });
+  assert.deepEqual(restored.settings, { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: false, skippedUpdate: "0.6", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: 16, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, seasonCalendar: "climate", iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), climateWindsColourblind: false, rightClickTool: "", toolbarPosition: "left", routeShowSailMaster: true, routeShowGameClock: true, routeShowCircumnavigation: true, dimUnselectedSameType: true, dimUnselectedOpacity: 35 });
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 8 } }).settings.searchPoints, 8);
   // 64 was a choice before 0.9.0.
   assert.equal(sanitizeWorkspace({ charts: [createChart()], settings: { searchPoints: 64 } }).settings.searchPoints, 32);
@@ -1352,23 +1360,26 @@ test("Show map draws a mod island only while its own switch is on, even when Voy
   const { mapIslands, readVoyageRecorder } = await import("../src/model.mjs");
   const plain = createChart();
   plain.layers.vanillaMap = true;
-  assert.equal(mapIslands(plain).some(({ island }) => island.id === "tamarack-island/tamarack" || island.id === "age-of-exploration/huelva" || island.id === "better-ports/bottleneck" || island.id === "cape-mercy/cape-mercy"), false);
+  assert.equal(mapIslands(plain).some(({ island }) => island.id === "tamarack-island/tamarack" || island.id === "age-of-exploration/huelva" || island.id === "better-ports/bottleneck" || island.id === "cape-mercy/cape-mercy" || island.id === "tartessian-isles/puerto-monteblanco"), false);
 
   plain.layers.modBottleneck = true;
   plain.layers.modCapeMercy = true;
   plain.layers.modHuelva = true;
+  plain.layers.modTartessianIsles = true;
   plain.layers.modTamarack = true;
   assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "better-ports/bottleneck")?.centre, { lon: 3.27618, lat: 31.1206 });
   assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "cape-mercy/cape-mercy")?.centre, { lon: -3, lat: 51 });
   assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "age-of-exploration/huelva")?.centre, { lon: -9.83, lat: 37.29 });
+  assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "tartessian-isles/puerto-monteblanco")?.centre, { lon: -6.2, lat: 36.3 });
   assert.deepEqual(mapIslands(plain).find(({ island }) => island.id === "tamarack-island/tamarack")?.centre, { lon: 5, lat: 42 });
   plain.layers.vanillaMap = false;
   assert.deepEqual(mapIslands(plain).map(({ island }) => island.id).sort(),
-    ["age-of-exploration/huelva", "better-ports/bottleneck", "cape-mercy/cape-mercy", "tamarack-island/tamarack"],
+    ["age-of-exploration/huelva", "better-ports/bottleneck", "cape-mercy/cape-mercy", "tamarack-island/tamarack", "tartessian-isles/puerto-monteblanco"],
     "mod islands show independently of Show map");
   plain.layers.modBottleneck = false;
   plain.layers.modCapeMercy = false;
   plain.layers.modHuelva = false;
+  plain.layers.modTartessianIsles = false;
   plain.layers.modTamarack = false;
   assert.equal(mapIslands(plain).length, 0);
 
@@ -1568,4 +1579,159 @@ test("navigator fixes deduplicate legacy readings, guard session ordering, and p
   assert.equal(relived.updated[0]?.lat, 33, "a sight retaken after a reload wins on the chart");
   live.navigatorFixes = relived.updated;
   assert.equal(mergeNavigatorFixes(live, readVoyageRecorder(header + early).fixes).updated.length, 0, "the abandoned sight does not come back");
+});
+
+test("Manual keeps race markers on replay and live follow without automatic positions", async () => {
+  const { readVoyageRecorder } = await import("../src/model.mjs");
+  const events = ["mark", "race-start", "race-checkpoint", "race-finish"];
+  const marks = events.map((event, i) => JSON.stringify({ type: "position", event, day: 2, hour: 6 + i, lat: 30, lon: i + 1 })).join("\n");
+  const manual = '{"type":"navigation","preset":"Manual","automatic":false,"manual":true}';
+  const prior = '{"type":"position","day":2,"hour":5,"lat":30,"lon":0}';
+  const carry = {};
+  readVoyageRecorder(manual, carry);
+  assert.deepEqual(readVoyageRecorder(marks, carry).points.map(p => p.event), events);
+  assert.deepEqual(readVoyageRecorder([prior, manual, marks].join("\n")).points.map(p => p.event), events);
+  assert.equal(readVoyageRecorder(marks + '\n{"type":"navigation","preset":"NavigatorOnly"}').points.length, 0);
+});
+
+test("blind follow excludes past positions and discoveries before plotting", async () => {
+  const { readVoyageRecorder } = await import("../src/model.mjs");
+  const found = readVoyageRecorder("{\"type\": \"position\", \"day\": 2, \"hour\": 6, \"lat\": 30, \"lon\": 1}\n{\"type\": \"port\", \"day\": 2, \"hour\": 6, \"port\": \"Port\", \"island\": 1, \"lat\": 30, \"lon\": 1}\n{\"type\": \"navigation\", \"preset\": \"NavigatorOnly\", \"recording\": true, \"navigator\": false, \"automatic\": false, \"manual\": false, \"ports\": false, \"landfalls\": false, \"missions\": false}", undefined, { latestGame: true });
+  assert.equal(found.points.length + found.ports.length + found.visits.length, 0);
+  assert.equal(found.navigation.preset, "NavigatorOnly");
+});
+
+
+test("individual item visibility, settings defaults, and emphasis categories", async () => {
+  const model = await import("../src/model.mjs");
+  const {
+    createChart, createFeature, createNote, createSearch, createWind, createDrPosition,
+    defaultSettings, itemShown, sanitizeChart, sanitizeWorkspace, summarizeRoute,
+    isChartHidden, setChartHidden, showAllOnChart, matchChartHidden, emphasisCategory, emphasisOpacity
+  } = model;
+
+  // Selection emphasis setting defaults to enabled with 35% dimmed opacity.
+  const defaults = defaultSettings();
+  assert.equal(defaults.dimUnselectedSameType, true);
+  assert.equal(defaults.dimUnselectedOpacity, 35);
+  const reloadedWs = sanitizeWorkspace({
+    version: 3,
+    settings: { dimUnselectedSameType: false, dimUnselectedOpacity: 50 },
+    charts: [createChart({ name: "Dixit" })]
+  });
+  assert.equal(reloadedWs.settings.dimUnselectedSameType, false);
+  assert.equal(reloadedWs.settings.dimUnselectedOpacity, 50);
+
+  // Dixit's chart fixture: locations, overlapping rough areas, encounter, waypoints, saved route, etc.
+  const chart = createChart({ name: "Dixit" });
+  const sage = createFeature({ name: "Sage Hills", lat: 36, lon: 15 });
+  const dead = createFeature({ name: "Dead Cove", lat: 37, lon: 16 });
+  const encounter = createFeature({ name: "Whales", lat: 35, lon: 14, icon: "whales" });
+  const np1 = createFeature({ name: "New Port", lat: 36, lon: 15, rangeNm: 69 });
+  const np2 = createFeature({ name: "New Port", lat: 37, lon: 16, rangeNm: 55 });
+  const sanc1 = createFeature({ name: "Sanctuary", lat: 36, lon: 15, rangeNm: 97 });
+  const sanc2 = createFeature({ name: "Sanctuary", lat: 37, lon: 16, rangeNm: 68 });
+  chart.features.push(sage, dead, encounter, np1, np2, sanc1, sanc2);
+
+  const wp1 = { id: "wp-1", lat: 36, lon: 15, name: "Start", notes: "", day: "", time: "" };
+  const wp2 = { id: "wp-2", lat: 36.5, lon: 15.5, name: "Mid", notes: "", day: "", time: "" };
+  const wp3 = { id: "wp-3", lat: 37, lon: 16, name: "End", notes: "", day: "", time: "" };
+  chart.route.push(wp1, wp2, wp3);
+  const savedRoute = { id: "sr-1", name: "Trade", createdAt: new Date().toISOString(), hidden: false, points: [{ id: "srp-1", lat: 35, lon: 14, name: "", notes: "", day: "", time: "" }] };
+  chart.savedRoutes.push(savedRoute);
+  const search = createSearch({ lat: 36, lon: 15, bearing: 90, distanceNm: 40, label: "Search" });
+  chart.searches.push(search);
+  const measure = { id: "m-1", lat: 36, lon: 15, end: { lat: 37, lon: 16 } };
+  chart.measures.push(measure);
+  const line = { id: "l-1", lat: 36, lon: 15, end: { lat: 36.5, lon: 16 }, color: "red", name: "Bearing" };
+  chart.segments.push(line);
+  const note = createNote({ lat: 36, lon: 15, text: "Check reefs" });
+  chart.notes.push(note);
+  const wind = createWind({ lat: 36, lon: 15, bearing: 180, label: "South" });
+  chart.winds.push(wind);
+  const dr = createDrPosition({ lat: 36.2, lon: 15.2, from: { lat: 36, lon: 15, label: "" }, course: 45, speedKn: 5, hours: 2, sigmaNm: 3, percent: 10, label: "Noon" });
+  chart.drPositions.push(dr);
+  const s1 = { id: "st-1", groupId: "grp-1", name: "Sketch", lat: 36, lon: 15, color: "#382718", width: 3, baseZoom: 30, opacity: 100, brush: "fountain", points: [0, 0, 1, 1] };
+  const s2 = { id: "st-2", groupId: "grp-1", name: "Sketch", lat: 36, lon: 15, color: "#382718", width: 3, baseZoom: 30, opacity: 100, brush: "fountain", points: [1, 1, 2, 2] };
+  chart.strokes.push(s1, s2);
+  const fixManual = { id: "fix-1", t: 10, day: "1", time: "10:00", tool: "quadrant", lat: 36, error: 0.5 };
+  const fixAutoHidden = { id: "fix-2", t: 12, day: "1", time: "12:00", tool: "quadrant", lat: 36.1, error: 0.5, hidden: true };
+  chart.navigatorFixes.push(fixManual, fixAutoHidden);
+  const leg = { id: "leg-1", t: 11, day: "1", time: "11:00", fromLat: 36, fromLon: 15, lat: 36.2, lon: 15.2, heading: 45, knots: 5, hours: 1, error: 0.2 };
+  chart.navigatorTrack.push(leg);
+
+  const fullDist = summarizeRoute(chart.route).totalNm;
+
+  // Hide individual items across supported kinds.
+  setChartHidden(chart, [
+    { kind: "feature", id: np2.id },
+    { kind: "route", id: wp2.id },
+    { kind: "saved-route", id: savedRoute.id },
+    { kind: "search", id: search.id },
+    { kind: "measure", id: measure.id },
+    { kind: "line", id: line.id },
+    { kind: "note", id: note.id },
+    { kind: "wind", id: wind.id },
+    { kind: "dr", id: dr.id },
+    { kind: "stroke", id: s1.id },
+    { kind: "fix", id: fixManual.id },
+    { kind: "leg", id: leg.id }
+  ], true);
+
+  assert.equal(itemShown(chart, "feature", np2), false);
+  assert.equal(itemShown(chart, "feature", np1), true);
+  assert.equal(itemShown(chart, "route", wp2), false);
+  assert.equal(summarizeRoute(chart.route).totalNm, fullDist, "hiding a waypoint keeps route distance");
+  assert.equal(savedRoute.hidden, true, "saved route reuses hidden");
+  assert.equal("chartHidden" in savedRoute, false, "saved route has no competing chartHidden");
+  assert.equal(isChartHidden("saved-route", savedRoute), true);
+  assert.equal(itemShown(chart, "stroke", s1), false);
+  assert.equal(itemShown(chart, "stroke", s2), false, "grouped drawing hides all parts together");
+  assert.equal(itemShown(chart, "fix", fixManual), false);
+  assert.equal(fixManual.hidden, undefined, "manual fix visibility does not touch automatic hidden");
+  assert.equal(itemShown(chart, "leg", leg), false);
+
+  // Layer toggle off and back on preserves individual hidden state.
+  chart.layers.areas = false;
+  assert.equal(itemShown(chart, "feature", np1), false);
+  chart.layers.areas = true;
+  assert.equal(itemShown(chart, "feature", np1), true);
+  assert.equal(itemShown(chart, "feature", np2), false);
+
+  // Save/reload via sanitizeChart preserves chartHidden and saved-route hidden.
+  const reloaded = sanitizeChart(JSON.parse(JSON.stringify(chart)));
+  assert.equal(itemShown(reloaded, "feature", reloaded.features.find((f) => f.id === np2.id)), false);
+  assert.equal(itemShown(reloaded, "route", reloaded.route.find((p) => p.id === wp2.id)), false);
+  assert.equal(reloaded.savedRoutes[0].hidden, true);
+  assert.equal(itemShown(reloaded, "fix", reloaded.navigatorFixes.find((f) => f.id === fixManual.id)), false);
+  assert.equal(itemShown(reloaded, "leg", reloaded.navigatorTrack[0]), false);
+
+  // Restore All restores manual visibility without touching auto-hidden fixes or unlisted items.
+  reloaded.features.find((f) => f.id === sage.id).unlisted = true;
+  showAllOnChart(reloaded);
+  assert.equal(itemShown(reloaded, "feature", reloaded.features.find((f) => f.id === np2.id)), true);
+  assert.equal(reloaded.savedRoutes[0].hidden, false);
+  assert.equal(itemShown(reloaded, "fix", reloaded.navigatorFixes.find((f) => f.id === fixManual.id)), true);
+  assert.equal(reloaded.navigatorFixes.find((f) => f.id === fixAutoHidden.id).hidden, true, "auto-hidden fix stays auto-hidden");
+  assert.equal(reloaded.features.find((f) => f.id === sage.id).unlisted, true, "unlisted stays untouched");
+
+  // matchChartHidden reconciles visibility-only differences cleanly.
+  const other = sanitizeChart(JSON.parse(JSON.stringify(reloaded)));
+  setChartHidden(other, [{ kind: "feature", id: np2.id }], true);
+  assert.equal(matchChartHidden(reloaded, other), true);
+  assert.equal(itemShown(reloaded, "feature", reloaded.features.find((f) => f.id === np2.id)), false);
+
+  // Emphasis categories keep rough areas, locations, and encounters separate.
+  assert.equal(emphasisCategory("feature", sage), "location");
+  assert.equal(emphasisCategory("feature", encounter), "encounter");
+  assert.equal(emphasisCategory("feature", sanc1), "area");
+  const selectedRefs = [{ kind: "feature", id: sanc1.id }, { kind: "feature", id: sanc2.id }];
+  assert.equal(emphasisOpacity(chart, "feature", sanc1, selectedRefs, true), 1);
+  assert.equal(emphasisOpacity(chart, "feature", np1, selectedRefs, true), 0.35);
+  assert.equal(emphasisOpacity(chart, "feature", np1, selectedRefs, true, 0.5), 0.5);
+  assert.equal(emphasisOpacity(chart, "feature", sage, selectedRefs, true), 1);
+  assert.equal(emphasisOpacity(chart, "feature", encounter, selectedRefs, true), 1);
+  assert.equal(emphasisOpacity(chart, "line", line, selectedRefs, true), 1);
+  assert.equal(emphasisOpacity(chart, "feature", np1, selectedRefs, false), 1);
+  assert.equal(emphasisOpacity(chart, "feature", np1, [], true), 1);
 });

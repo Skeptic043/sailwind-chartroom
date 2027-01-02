@@ -117,12 +117,13 @@ const LAYER_DEFAULTS = Object.freeze({
   notes: true,
   winds: true,
   grid: true, labels: true, boats: true, islands: true, track: true, trackLines: true, trackCoordinateViewer: true, trackVoyageRecorder: true,
+  plotPorts: true, plotLandfalls: true, plotMissions: true, trackRaceMarkers: true,
   trackVoyageAutomaticLocations: true, trackVoyageManualLocations: true, trackWinds: true,
   // Recorded wind by season, from the track key.
   windWinter: true, windSpring: true, windSummer: true, windAutumn: true,
   navigatorFixes: true, navigatorTrack: true,
   // vanillaMap is Show map: the game's own map, or the chart's Scrambled Seas world when it has one.
-  vanillaMap: false, secretIslands: false, modBottleneck: false, modCapeMercy: false, modCapeMercyIce: false, modHuelva: false, modTamarack: false, terraIncognita: false,
+  vanillaMap: false, secretIslands: false, modBottleneck: false, modCapeMercy: false, modCapeMercyIce: false, modHuelva: false, modTamarack: false, modTartessianIsles: false, terraIncognita: false,
   tradeWinds: false, expandedWinds: false, climateWinds: false
 });
 
@@ -131,7 +132,9 @@ function defaultLayers() {
 }
 
 // Layers each chart keeps for itself while View settings are shared: its maps belong to its own world.
-const CHART_ONLY_LAYERS = new Set(["vanillaMap", "modBottleneck", "modCapeMercy", "modCapeMercyIce", "modHuelva", "modTamarack", "terraIncognita", "notes", "drawings", "artwork"]);
+const NAVIGATION_LAYERS = ["track", "trackVoyageRecorder", "trackVoyageAutomaticLocations", "trackVoyageManualLocations",
+  "trackCoordinateViewer", "navigatorFixes", "navigatorTrack", "trackRaceMarkers", "plotPorts", "plotLandfalls", "plotMissions"];
+const CHART_ONLY_LAYERS = new Set([...NAVIGATION_LAYERS, "vanillaMap", "modBottleneck", "modCapeMercy", "modCapeMercyIce", "modHuelva", "modTamarack", "modTartessianIsles", "terraIncognita", "notes", "drawings", "artwork"]);
 
 export function isChartOnlyLayer(key) {
   return CHART_ONLY_LAYERS.has(key);
@@ -173,8 +176,16 @@ function upgradeMapLayers(layers, value, scrambled = false) {
   if (typeof value.scrambledSecrets === "boolean") layers.secretIslands = value.scrambledSecrets;
 }
 
+// Whether a chart item is individually hidden on the chart. Saved routes reuse their existing hidden field;
+// navigator fixes keep hidden for automatic plotted-position rules and use chartHidden for manual toggles.
+export function isChartHidden(kind, item) {
+  if (!item) return false;
+  return kind === "saved-route" ? item.hidden === true : item.chartHidden === true;
+}
+
 // Whether a chart item is drawn, clickable and a magnet. Hidden items stay listed under Chart items.
 export function itemShown(chart, kind, item, layers = chart.layers) {
+  if (item && kind !== "map-island" && kind !== "saved-point" && isChartHidden(kind, item)) return false;
   if (kind === "feature") return item.rangeNm ? layers.areas : layers.locations;
   if (kind === "route") return layers.routes;
   if (kind === "saved-point" || kind === "saved-route") return layers.routes && layers.savedRoutes;
@@ -189,8 +200,8 @@ export function itemShown(chart, kind, item, layers = chart.layers) {
   if (kind === "stroke") return layers.drawings;
   if (kind === "art") return layers.artwork;
   if (kind === "note") return layers.notes;
-  if (kind === "fix") return layers.track && layers.navigatorFixes && item?.hidden !== true;
-  if (kind === "leg") return layers.track && layers.navigatorTrack;
+  if (kind === "fix") return layers.navigatorFixes && item?.hidden !== true;
+  if (kind === "leg") return layers.navigatorTrack;
   if (kind === "map-island") {
     const island = islandById(item.id);
     return (island?.layerKey ? true : layers.vanillaMap) && (layers.secretIslands || !island?.secret) && modIslandSwitchedOn(island, layers);
@@ -302,8 +313,8 @@ export function revealLayer(chart, kind, item) {
   if (kind === "measure") layers.measure = true;
   if (kind === "line") layers.measure = layers[`${item.color}Lines`] = true;
   if (kind === "dr") layers.deadReckoning = true;
-  if (kind === "fix") layers.track = layers.navigatorFixes = true;
-  if (kind === "leg") layers.track = layers.navigatorTrack = true;
+  if (kind === "fix") layers.navigatorFixes = true;
+  if (kind === "leg") layers.navigatorTrack = true;
   if (kind === "stroke") layers.drawings = true;
   if (kind === "art") layers.artwork = true;
   if (kind === "note") layers.notes = true;
@@ -325,7 +336,8 @@ export function trackLayerShown(chart, point, layers = chart.layers) {
   if (!layers.track) return false;
   if (point?.source === "plotted") return true;
   if (!layers[trackSourceLayer(point)]) return false;
-  if (point?.source !== "voyage" || point.event?.startsWith("race-")) return true;
+  if (point?.source !== "voyage") return true;
+  if (point.event?.startsWith("race-")) return layers.trackRaceMarkers;
   return layers[point.event === "mark" ? "trackVoyageManualLocations" : "trackVoyageAutomaticLocations"];
 }
 
@@ -424,7 +436,7 @@ export const TOOLBAR_POSITION_IDS = Object.freeze(TOOLBAR_POSITIONS.map((p) => p
 
 // App settings live in the workspace so the host saves them with the charts.
 export function defaultSettings() {
-  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false, rightClickTool: "", toolbarPosition: "left", routeShowSailMaster: true, routeShowGameClock: true, routeShowCircumnavigation: true };
+  return { shortcuts: defaultShortcuts(), favouriteBrushes: [], collapsedItemGroups: ["hidden"], itemSort: "oldest", checkForUpdates: true, skippedUpdate: "", tutorialSeen: false, interfaceSize: 0, theme: "chartroom", appearance: "system", paperTexture: "theme", sharpCorners: false, customColors: {}, searchPoints: DEFAULT_SEARCH_POINTS, clearReachedAreas: true, navigatorFixLimitEnabled: false, navigatorFixLimit: 3, iconSize: "normal", shareViewSettings: false, followGameChart: true, followDesktopChart: true, sharedViewLayers: null, trackKey: false, recorderKeys: null, overlay: defaultOverlay(), routePanel: defaultRoutePanel(), trackKeyPanel: defaultTrackKeyPanel(), climateWindsPanel: defaultClimateWindsPanel(), seasonCalendar: "climate", climateWindsColourblind: false, rightClickTool: "", toolbarPosition: "left", routeShowSailMaster: true, routeShowGameClock: true, routeShowCircumnavigation: true, dimUnselectedSameType: true, dimUnselectedOpacity: 35 };
 }
 
 function sanitizeSettings(value) {
@@ -432,7 +444,8 @@ function sanitizeSettings(value) {
     shortcuts: sanitizeShortcuts(value?.shortcuts),
     favouriteBrushes: Array.isArray(value?.favouriteBrushes) ? [...new Set(value.favouriteBrushes.filter(isBrush))] : [],
     // The groups folded up in the chart items list, by item kind.
-    collapsedItemGroups: Array.isArray(value?.collapsedItemGroups) ? [...new Set(value.collapsedItemGroups.filter((group) => group === "hidden" || ITEM_KINDS.includes(group)))] : ["hidden"],
+    collapsedItemGroups: Array.isArray(value?.collapsedItemGroups) ? [...new Set(value.collapsedItemGroups.filter((group) => group === "hidden" || group === "area" || ITEM_KINDS.includes(group)))] : ["hidden"],
+    ...(value?.areaStyle ? { areaStyle: areaStyle(value.areaStyle) } : {}),
     itemSort: ["names", "newest"].includes(value?.itemSort) ? value.itemSort : "oldest",
     checkForUpdates: value?.checkForUpdates !== false,
     skippedUpdate: cleanText(value?.skippedUpdate, 40),
@@ -471,7 +484,9 @@ function sanitizeSettings(value) {
     toolbarPosition: TOOLBAR_POSITION_IDS.includes(value?.toolbarPosition) ? value.toolbarPosition : "left",
     routeShowSailMaster: value?.routeShowSailMaster !== false,
     routeShowGameClock: value?.routeShowGameClock !== false,
-    routeShowCircumnavigation: value?.routeShowCircumnavigation !== false
+    routeShowCircumnavigation: value?.routeShowCircumnavigation !== false,
+    dimUnselectedSameType: value?.dimUnselectedSameType !== false,
+    dimUnselectedOpacity: Math.round(clampNumber(value?.dimUnselectedOpacity, 5, 90, 35))
   };
 }
 
@@ -514,6 +529,13 @@ export function sanitizeWorkspace(value) {
     folders: sanitizeFolders(value.folders),
     charts
   };
+  // Preserve the previously effective settings once as navigation becomes per chart.
+  if (workspace.settings.shareViewSettings && value.settings?.sharedViewLayers) {
+    for (const chart of charts) for (const key of NAVIGATION_LAYERS) {
+      const previous = value.settings.sharedViewLayers[key];
+      if (typeof previous === "boolean") chart.layers[key] = previous;
+    }
+  }
   setShareViewSettings(workspace, workspace.settings.shareViewSettings);
   settleChartFolders(workspace);
   return workspace;
@@ -541,6 +563,7 @@ export function cloneChartAsStandalone(chart) {
   copy.id = makeId("chart");
   copy.gameRef = null;
   delete copy.pendingUnlisted;
+  delete copy.pendingChartHidden;
   if (chart.gameRef?.layout?.kind === "scrambled" && !copy.scramble && !copy.recording?.islandOffsets?.length) {
     copy.recording = {
       ...(copy.recording && typeof copy.recording === "object" ? copy.recording : { game: "" }),
@@ -589,6 +612,9 @@ export function sanitizeChart(value, { legacyWind = false } = {}) {
   // Items moved in or out of the list's hidden group while the game was closed, by "kind:id", for its next connection.
   const pending = base.gameRef && Object.entries(value.pendingUnlisted ?? {}).filter(([, unlisted]) => typeof unlisted === "boolean");
   if (pending?.length) base.pendingUnlisted = Object.fromEntries(pending);
+  // Items hidden or shown on the chart while the game was closed, by "kind:id", for its next connection.
+  const pendingHidden = base.gameRef && Object.entries(value.pendingChartHidden ?? {}).filter(([, hidden]) => typeof hidden === "boolean");
+  if (pendingHidden?.length) base.pendingChartHidden = Object.fromEntries(pendingHidden);
   base.recording = sanitizeRecording(value.recording);
   base.visits = arrayOf(value.visits, sanitizeVisit);
   base.navigatorFixes = arrayOf(value.navigatorFixes, sanitizeNavigatorFix);
@@ -838,6 +864,111 @@ export function matchUnlisted(chart, other) {
     }
   }
   return changed;
+}
+
+// Expands grouped drawings so hiding or showing any stroke in a group applies to all of its strokes.
+export function expandVisibilityRefs(chart, refs) {
+  const expanded = [];
+  const seen = new Set();
+  const add = (kind, id) => {
+    const key = `${kind}:${id}`;
+    if (!seen.has(key)) { seen.add(key); expanded.push({ kind, id }); }
+  };
+  for (const ref of refs ?? []) {
+    if (!ref) continue;
+    const item = itemForRef(chart, ref);
+    if (!item) continue;
+    if (ref.kind === "stroke" && item.groupId) {
+      for (const stroke of chart.strokes) if (stroke.groupId === item.groupId) add("stroke", stroke.id);
+    } else {
+      add(ref.kind, ref.id);
+    }
+  }
+  return expanded;
+}
+
+// Hides or shows individual items on the chart. Saved routes reuse their existing hidden flag.
+export function setChartHidden(chart, refs, hidden) {
+  for (const ref of expandVisibilityRefs(chart, refs)) {
+    const item = itemForRef(chart, ref);
+    if (!item) continue;
+    if (ref.kind === "saved-route") item.hidden = Boolean(hidden);
+    else if (hidden) item.chartHidden = true;
+    else delete item.chartHidden;
+  }
+}
+
+export function hasChartHiddenItems(chart) {
+  for (const kind of Object.keys(ITEM_LISTS)) {
+    if (chartItems(chart, kind).some((item) => item.chartHidden === true)) return true;
+  }
+  return chart.savedRoutes.some((route) => route.hidden === true);
+}
+
+// Restores all individually hidden items on the chart without changing layers, list hiding, or auto-hidden fixes.
+export function showAllOnChart(chart) {
+  for (const kind of Object.keys(ITEM_LISTS)) {
+    for (const item of chartItems(chart, kind)) delete item.chartHidden;
+  }
+  for (const route of chart.savedRoutes) route.hidden = false;
+}
+
+// Reconciles individual chart visibility flags from another copy without raising a conflict.
+export function matchChartHidden(chart, other) {
+  let changed = false;
+  for (const kind of Object.keys(ITEM_LISTS)) {
+    const hidden = new Set(chartItems(other, kind).filter((item) => item.chartHidden === true).map((item) => item.id));
+    for (const item of chartItems(chart, kind)) {
+      if (hidden.has(item.id) === (item.chartHidden === true)) continue;
+      changed = true;
+      if (hidden.has(item.id)) item.chartHidden = true;
+      else delete item.chartHidden;
+    }
+  }
+  const hiddenRoutes = new Set(other.savedRoutes.filter((route) => route.hidden === true).map((route) => route.id));
+  for (const route of chart.savedRoutes) {
+    if (hiddenRoutes.has(route.id) === (route.hidden === true)) continue;
+    changed = true;
+    route.hidden = hiddenRoutes.has(route.id);
+  }
+  return changed;
+}
+
+// Category for temporary selection emphasis: rough areas, locations, and encounters are separate categories.
+export function emphasisCategory(kind, item) {
+  if (kind === "feature") return item?.rangeNm ? "area" : item?.icon ? "encounter" : "location";
+  if (kind === "saved-point") return "saved-route";
+  return kind;
+}
+
+export const EMPHASIS_DIM_ALPHA = 0.35;
+
+// Returns dimAlpha for unselected items in a category that has a selected item when dimming is enabled; otherwise 1.
+export function emphasisOpacity(chart, kind, item, refs, enabled, dimAlpha = EMPHASIS_DIM_ALPHA) {
+  if (!enabled || !refs?.length || !item) return 1;
+  const categories = new Set();
+  const keys = new Set();
+  const groups = new Set();
+  const savedRoutes = new Set();
+  for (const ref of refs) {
+    const target = itemForRef(chart, ref);
+    if (!target) continue;
+    categories.add(emphasisCategory(ref.kind, target));
+    keys.add(`${ref.kind}:${ref.id}`);
+    if (ref.kind === "stroke" && target.groupId) groups.add(target.groupId);
+    if (ref.kind === "saved-route") savedRoutes.add(ref.id);
+    if (ref.kind === "saved-point") {
+      const owner = savedRouteForPoint(chart, ref.id);
+      if (owner) savedRoutes.add(owner.id);
+    }
+  }
+  const category = emphasisCategory(kind, item);
+  if (!categories.has(category)) return 1;
+  if (keys.has(`${kind}:${item.id}`)) return 1;
+  if (kind === "stroke" && item.groupId && groups.has(item.groupId)) return 1;
+  if (kind === "saved-route" && savedRoutes.has(item.id)) return 1;
+  if (kind === "saved-point" && savedRoutes.has(savedRouteForPoint(chart, item.id)?.id)) return 1;
+  return dimAlpha;
 }
 
 export function translateChartItems(chart, refs, delta, { strict = false } = {}) {
@@ -1226,6 +1357,13 @@ export function isEncounter(feature) {
   return Boolean(feature?.icon) && !(feature.rangeNm > 0);
 }
 
+function areaStyle(value) {
+  return {
+    ...(LINE_COLOURS.includes(value?.areaColor) ? { areaColor: value.areaColor } : {}),
+    ...(value?.areaFill === false ? { areaFill: false } : {})
+  };
+}
+
 function sanitizeFeature(value) {
   if (!value || !isFiniteCoordinate(value.lat, value.lon)) return null;
   const islandId = cleanText(value.islandId, 120);
@@ -1243,6 +1381,7 @@ function sanitizeFeature(value) {
     notes: cleanText(value.notes, MAX_ENCOUNTER_NOTES),
     day: cleanText(value.day, 30),
     time: cleanText(value.time, 30),
+    ...areaStyle(value),
     rangeNm: clampNumber(value.rangeNm, 0, MAX_RANGE_NM, 0),
     ...(islandId && { islandId }),
     showIsland: value.showIsland !== false,
@@ -1291,11 +1430,15 @@ function sanitizeBoatIds(value) {
 // A locked item stays where it is until it is unlocked. An unlisted one sits in the chart items list's
 // hidden group; the chart still shows it.
 function itemFlags(value) {
-  return { ...(value?.locked === true && { locked: true }), ...unlistedFlag(value) };
+  return { ...(value?.locked === true && { locked: true }), ...unlistedFlag(value), ...chartHiddenFlag(value) };
 }
 
 function unlistedFlag(value) {
   return value?.unlisted === true ? { unlisted: true } : {};
+}
+
+function chartHiddenFlag(value) {
+  return value?.chartHidden === true ? { chartHidden: true } : {};
 }
 
 function sanitizeBearing(value) {
@@ -1583,6 +1726,8 @@ function sanitizeSegment(value) {
     lat: Number(start.lat),
     lon: Number(start.lon),
     end: { lat: Number(end.lat), lon: Number(end.lon) },
+    ...(value.name ? { name: cleanText(value.name, 100) } : {}),
+    ...(value.showName === true ? { showName: true } : {}),
     color: LINE_COLOURS.find((name) => colour.includes(name)) ?? LINE_COLOURS[0],
     ...itemFlags(value)
   };
@@ -1764,6 +1909,7 @@ export function parseVoyageRecorder(text, carry = { newSession: false }) {
 // reading stops where a different game begins, and stoppedAtNewGame says so.
 export function readVoyageRecorder(text, carry = { newSession: false }, { latestGame = false, stopAtNewGame = false } = {}) {
   let points = [];
+  let navigation = null;
   let ports = [];
   let landfalls = [];
   let missions = [];
@@ -1799,6 +1945,10 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
     } catch {
       continue;
     }
+    if (record?.type === "navigation") {
+      navigation = record;
+      continue;
+    }
     if (record?.type === "session") {
       newSession = true;
       const named = typeof record.game === "string" ? record.game : "";
@@ -1820,6 +1970,7 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
           legs = [];
         }
       }
+      navigation = null;
       game = named;
       session = sanitizeRecording({ ...record, game: named });
       vanilla = session.world?.kind === "vanilla";
@@ -1971,7 +2122,23 @@ export function readVoyageRecorder(text, carry = { newSession: false }, { latest
   carry.newSession = newSession;
   carry.game = game;
   carry.vanilla = vanilla;
-  return { points, ports, landfalls, missions, notes, visits, fixes, legs, session, climate, keys, clock, newGames, undone, stoppedAtNewGame };
+  // A newly followed file can contain earlier, more permissive sessions in the same world.
+  if (navigation) {
+    const blind = navigation.preset === "NavigatorOnly";
+    const hideAutomatic = blind || navigation.automatic === false;
+    const hideManual = blind || navigation.manual === false;
+    if (hideAutomatic || hideManual) {
+      points = points.filter((p) => {
+        const manual = p.event === "mark" || p.event?.startsWith("race-");
+        return manual ? !hideManual : !hideAutomatic;
+      });
+    }
+    if (hideManual) notes = [];
+    if (blind || navigation.ports === false) { ports = []; visits = []; }
+    if (blind || navigation.landfalls === false) landfalls = [];
+    if (blind || navigation.missions === false) missions = [];
+  }
+  return { points, ports, landfalls, missions, notes, visits, fixes, legs, session, climate, keys, clock, newGames, undone, stoppedAtNewGame, ...(navigation && { navigation }) };
 }
 
 // East and north in metres, one pair per island in game order.
@@ -2050,6 +2217,7 @@ function sanitizeNavigatorFix(value) {
     ...(value.showLabel === false && { showLabel: false }),
     ...(value.hidden === true && { hidden: true }),
     ...unlistedFlag(value),
+    ...chartHiddenFlag(value),
     // The boat, course, speed and wind when it was taken, as on a recorded position.
     ...(cleanText(value.boat, 60) && { boat: recordedBoatName(value.boat) }),
     ...(Number.isFinite(value.course) && { course: normalizeDegrees(value.course) }),
@@ -2112,7 +2280,8 @@ export function mergeNavigatorFixes(chart, fixes) {
         id: existing.id,
         ...(existing.showLabel === false && { showLabel: false }),
         ...(existing.hidden === true && { hidden: true }),
-        ...(existing.unlisted === true && { unlisted: true })
+        ...(existing.unlisted === true && { unlisted: true }),
+        ...(existing.chartHidden === true && { chartHidden: true })
       };
       bySession.set(fix.session, merged);
       const prev = updated.findIndex((item) => item.id === existing.id);

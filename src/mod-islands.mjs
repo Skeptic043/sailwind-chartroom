@@ -7,6 +7,7 @@ import { TERRA_INCOGNITA_ISLANDS } from "./terra-incognita-islands.generated.mjs
 import { TAMARACK_SHAPES } from "./tamarack-island.generated.mjs";
 import { HUELVA_SHAPES } from "./huelva-island.generated.mjs";
 import { CAPE_MERCY_SHAPES } from "./cape-mercy-island.generated.mjs";
+import { PUERTO_MONTEBLANCO_SHAPES } from "./puerto-monteblanco-island.generated.mjs";
 
 function ringBounds(rings) {
   const bounds = { minLon: Infinity, maxLon: -Infinity, minLat: Infinity, maxLat: -Infinity };
@@ -64,6 +65,8 @@ export const MOD_ISLANDS = [
   modIsland("age-of-exploration/huelva", "Huelva", "Age of Exploration", true, { lon: -9.83, lat: 37.29 }, HUELVA_SHAPES, null, "modHuelva"),
   // Cape Mercy 0.8.3 (UnpaidNPC-SD/cape-mercy), port "Cape Mercy" at 51 N 3 W.
   modIsland("cape-mercy/cape-mercy", "Cape Mercy", "Cape Mercy", true, { lon: -3, lat: 51 }, CAPE_MERCY_SHAPES, "Cape Mercy", "modCapeMercy"),
+  // The Tartessian Isles 0.1.1 (FluffyJesus/The-Tartessian-Isles), island 74 "Puerto Monteblanco" at 36.3 N 6.2 W.
+  modIsland("tartessian-isles/puerto-monteblanco", "Puerto Monteblanco", "The Tartessian Isles", true, { lon: -6.2, lat: 36.3 }, PUERTO_MONTEBLANCO_SHAPES, "tartessian puerto_monteblanco", "modTartessianIsles"),
   ...TERRA_INCOGNITA_ISLANDS
 ];
 

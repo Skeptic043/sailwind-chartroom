@@ -43,9 +43,9 @@ export function initSettings() {
 }
 
 function openSettings() {
-  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, toolbarPosition, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation } = workspace.settings;
+  const { shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, toolbarPosition, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation, dimUnselectedSameType, dimUnselectedOpacity } = workspace.settings;
   const tools = CHART_TOOLS.map(({ mode, label }) => ({ mode, label, key: shortcuts[mode] }));
-  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, rightClickTools: RIGHT_CLICK_TOOLS, toolbarPosition, toolbarPositions: TOOLBAR_POSITIONS, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), paperTextures: PAPER_TEXTURES, colorSlots: COLOR_SLOTS, themeDefaults: readThemeDefaults(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
+  host.openSettings({ tools, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, rightClickTools: RIGHT_CLICK_TOOLS, toolbarPosition, toolbarPositions: TOOLBAR_POSITIONS, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation, dimUnselectedSameType, dimUnselectedOpacity, iconSizes: ICON_SIZE_CHOICES, themes: THEMES, appearances: appearanceChoices(), paperTextures: PAPER_TEXTURES, colorSlots: COLOR_SLOTS, themeDefaults: readThemeDefaults(), seasonCalendars: SEASON_CALENDARS, dark: isDark() },
     CHART_TOOLS.map(({ mode, label, key }) => ({ mode, label, key })));
 }
 
@@ -55,13 +55,17 @@ function appearanceChoices() {
   return systemLabel ? APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: systemLabel } : choice) : APPEARANCES;
 }
 
-function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, toolbarPosition, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation }) {
+function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedAreas, navigatorFixLimitEnabled, navigatorFixLimit, interfaceSize, theme, appearance, paperTexture, sharpCorners, customColors, iconSize, shareViewSettings, followGameChart, followDesktopChart, seasonCalendar, rightClickTool, toolbarPosition, routeShowSailMaster, routeShowGameClock, routeShowCircumnavigation, dimUnselectedSameType, dimUnselectedOpacity }) {
   try {
     workspace.settings.shortcuts = validateShortcuts(shortcuts);
   } catch (error) {
     showToast(error.message, true);
     return;
   }
+  const prev = workspace.settings;
+  const prevAppearance = JSON.stringify([prev.theme, prev.appearance, prev.paperTexture, prev.sharpCorners, prev.customColors]);
+  const prevLayout = JSON.stringify([prev.toolbarPosition, prev.interfaceSize]);
+  const prevZoom = prev.interfaceSize;
   workspace.settings.checkForUpdates = checkForUpdates !== false;
   if (SEARCH_POINT_CHOICES.includes(searchPoints)) workspace.settings.searchPoints = searchPoints;
   workspace.settings.clearReachedAreas = clearReachedAreas !== false;
@@ -83,12 +87,19 @@ function applySettings({ shortcuts, checkForUpdates, searchPoints, clearReachedA
   if (typeof routeShowSailMaster === "boolean") workspace.settings.routeShowSailMaster = routeShowSailMaster;
   if (typeof routeShowGameClock === "boolean") workspace.settings.routeShowGameClock = routeShowGameClock;
   if (typeof routeShowCircumnavigation === "boolean") workspace.settings.routeShowCircumnavigation = routeShowCircumnavigation;
+  if (typeof dimUnselectedSameType === "boolean") workspace.settings.dimUnselectedSameType = dimUnselectedSameType;
+  if (dimUnselectedOpacity != null && dimUnselectedOpacity !== "" && Number.isFinite(Number(dimUnselectedOpacity))) {
+    workspace.settings.dimUnselectedOpacity = Math.max(5, Math.min(90, Math.round(Number(dimUnselectedOpacity))));
+  }
   persist();
-  applyAppearance();
-  applyLayout();
-  placeFloatingPanels();
+  const next = workspace.settings;
+  if (JSON.stringify([next.theme, next.appearance, next.paperTexture, next.sharpCorners, next.customColors]) !== prevAppearance) applyAppearance();
+  if (JSON.stringify([next.toolbarPosition, next.interfaceSize]) !== prevLayout) {
+    applyLayout();
+    placeFloatingPanels();
+  }
   renderEverything();
-  applyInterfaceSize();
+  if (next.interfaceSize !== prevZoom) applyInterfaceSize();
 }
 
 // Ctrl + and Ctrl - step through the fixed sizes from the current one; 0 returns to the Windows text size.
@@ -121,8 +132,11 @@ function initDeviceSettings() {
   const fill = (select, choices, value) => select.replaceChildren(...choices.map(({ id, label }) => new Option(label, id, false, id === value)));
   elements["open-settings"].hidden = false;
   elements["open-settings"].addEventListener("click", () => {
-    const { theme, appearance, iconSize, shareViewSettings, seasonCalendar, navigatorFixLimitEnabled, navigatorFixLimit } = workspace.settings;
+    const { theme, appearance, iconSize, shareViewSettings, seasonCalendar, navigatorFixLimitEnabled, navigatorFixLimit, dimUnselectedSameType, dimUnselectedOpacity } = workspace.settings;
     fill(elements["device-search-points"], SEARCH_POINT_CHOICES.map(id => ({ id, label: String(id) })), workspace.settings.searchPoints);
+    elements["device-dim-unselected"].checked = dimUnselectedSameType === true;
+    elements["device-dim-opacity"].value = String(dimUnselectedOpacity ?? 35);
+    elements["device-dim-opacity"].disabled = dimUnselectedSameType !== true;
     fill(elements["device-theme"], THEMES, theme);
     fill(elements["device-appearance"], APPEARANCES.map((choice) => choice.id === "system" ? { ...choice, label: "Match this device" } : choice), appearance);
     fill(elements["device-icon-size"], ICON_SIZE_CHOICES, iconSize);
@@ -137,6 +151,8 @@ function initDeviceSettings() {
     const settings = workspace.settings;
     const limitEnabled = elements["device-fix-limit-enabled"].checked;
     elements["device-fix-limit"].disabled = !limitEnabled;
+    const dimEnabled = elements["device-dim-unselected"].checked;
+    elements["device-dim-opacity"].disabled = !dimEnabled;
     applySettings({
       shortcuts: settings.shortcuts, checkForUpdates: settings.checkForUpdates, clearReachedAreas: settings.clearReachedAreas,
       searchPoints: Number(elements["device-search-points"].value),
@@ -147,7 +163,9 @@ function initDeviceSettings() {
       appearance: elements["device-appearance"].value,
       iconSize: elements["device-icon-size"].value,
       seasonCalendar: elements["device-season-calendar"].value,
-      shareViewSettings: elements["device-share-view"].checked
+      shareViewSettings: elements["device-share-view"].checked,
+      dimUnselectedSameType: dimEnabled,
+      dimUnselectedOpacity: Number(elements["device-dim-opacity"].value) || settings.dimUnselectedOpacity
     });
   });
 }

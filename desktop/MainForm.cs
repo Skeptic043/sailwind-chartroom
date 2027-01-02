@@ -107,7 +107,9 @@ internal sealed partial class MainForm : Form
                 toolbarPosition = applied.ToolbarPosition,
                 routeShowSailMaster = applied.RouteShowSailMaster,
                 routeShowGameClock = applied.RouteShowGameClock,
-                routeShowCircumnavigation = applied.RouteShowCircumnavigation
+                routeShowCircumnavigation = applied.RouteShowCircumnavigation,
+                dimUnselectedSameType = applied.DimUnselectedSameType,
+                dimUnselectedOpacity = applied.DimUnselectedOpacity
             }
         }));
         openSettings = settings;

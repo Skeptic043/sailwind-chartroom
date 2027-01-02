@@ -305,7 +305,9 @@ internal sealed partial class ChartWindow
                 sharpCorners = applied.SharpCorners,
                 customColors = applied.CustomColors,
                 iconSize = applied.IconSize,
-                seasonCalendar = applied.SeasonCalendar
+                seasonCalendar = applied.SeasonCalendar,
+                dimUnselectedSameType = applied.DimUnselectedSameType,
+                dimUnselectedOpacity = applied.DimUnselectedOpacity
             }
         }));
         dialog.Present();

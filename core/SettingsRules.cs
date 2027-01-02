@@ -37,6 +37,8 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
     internal bool RouteShowSailMaster { get; init; } = true;
     internal bool RouteShowGameClock { get; init; } = true;
     internal bool RouteShowCircumnavigation { get; init; } = true;
+    internal bool DimUnselectedSameType { get; init; } = true;
+    internal int DimUnselectedOpacity { get; init; } = 35;
     internal bool Dark { get; init; } = true;
     internal bool ShareViewSettings { get; init; }
     internal bool FollowGameChart { get; init; } = true;
@@ -90,6 +92,8 @@ internal sealed record AppSettings(IReadOnlyList<ToolShortcut> Tools, bool Check
             RouteShowSailMaster = !value.TryGetProperty("routeShowSailMaster", out var showSm) || showSm.ValueKind != JsonValueKind.False,
             RouteShowGameClock = !value.TryGetProperty("routeShowGameClock", out var showClock) || showClock.ValueKind != JsonValueKind.False,
             RouteShowCircumnavigation = !value.TryGetProperty("routeShowCircumnavigation", out var showCirc) || showCirc.ValueKind != JsonValueKind.False,
+            DimUnselectedSameType = !value.TryGetProperty("dimUnselectedSameType", out var dimUnselected) || dimUnselected.ValueKind != JsonValueKind.False,
+            DimUnselectedOpacity = value.TryGetProperty("dimUnselectedOpacity", out var dimOpacity) && dimOpacity.TryGetInt32(out int parsedDim) ? Math.Clamp(parsedDim, 5, 90) : 35,
             Dark = !value.TryGetProperty("dark", out var dark) || dark.ValueKind != JsonValueKind.False,
             ShareViewSettings = value.TryGetProperty("shareViewSettings", out var shareView) && shareView.ValueKind == JsonValueKind.True,
             FollowGameChart = !value.TryGetProperty("followGameChart", out var followGame) || followGame.ValueKind != JsonValueKind.False,

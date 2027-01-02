@@ -614,13 +614,20 @@ body:not(.phone):not(.tablet):not(.touch).toolbar-bottom .tool:hover::after { bo
 .count { min-width: 25px; height: 22px; display: grid; place-items: center; border-radius: 99px; background: var(--panel-2); color: var(--muted); font-size: 12px; }
 .search { width: 100%; margin-bottom: 10px; background: var(--panel-2); font-size: 13px; }
 .feature-list { display: grid; gap: 6px; }
-.feature-row { display: grid; grid-template-columns: 25px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--panel-2); padding: 8px; }
+.feature-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; width: 100%; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); overflow: hidden; }
+.feature-row:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.feature-row-main { display: grid; grid-template-columns: 25px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; border: 0; border-radius: 0; background: transparent; padding: 8px 6px 8px 8px; text-align: left; }
+.feature-row-main:hover { background: transparent; }
+.feature-eye { display: grid; place-items: center; width: 30px; border: 0; border-left: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: 0; background: transparent; padding: 0; color: var(--muted); }
+.feature-eye:hover:not(:disabled) { color: var(--ink); background: var(--panel-3); }
+.feature-eye.is-hidden { color: var(--faint); }
+.feature-eye:disabled { opacity: .4; cursor: default; }
 .feature-row.selected { border-color: var(--accent); }
 .feature-row.is-primary { box-shadow: inset 3px 0 0 var(--accent); }
 .feature-row .marker { width: 22px; height: 22px; display: grid; place-items: center; color: var(--accent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 12.5px; }
 .feature-row.kind-route .marker { color: var(--route); background: color-mix(in srgb, var(--route) 12%, transparent); border-radius: 5px; }
 .feature-row.kind-saved-route .marker { color: var(--route); background: color-mix(in srgb, var(--route) 7%, transparent); border: 1px solid color-mix(in srgb, var(--route) 45%, transparent); border-radius: 5px; }
-.feature-row.hidden-item { opacity: .6; }
+.feature-row.hidden-item .feature-row-main { opacity: .55; }
 .feature-row.kind-search .marker { color: var(--search); background: color-mix(in srgb, var(--search) 12%, transparent); border: 1px dashed color-mix(in srgb, var(--search) 55%, transparent); }
 .feature-row.kind-measure .marker { color: var(--bearing); background: color-mix(in srgb, var(--bearing) 10%, transparent); border-radius: 5px; }
 .feature-row.kind-wind .marker { color: var(--wind); background: color-mix(in srgb, var(--wind) 11%, transparent); border-radius: 4px; }
@@ -633,7 +640,7 @@ body:not(.phone):not(.tablet):not(.touch).toolbar-bottom .tool:hover::after { bo
 .item-group:hover:not(:disabled) { background: var(--panel-3); }
 .item-group:disabled { opacity: 1; cursor: default; }
 .item-group .count { margin-left: auto; }
-.list-actions { display: grid; grid-template-columns: 1fr; gap: 7px; margin-bottom: 8px; }
+.list-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
 .list-actions button, .list-actions select { min-width: 0; padding: 7px 8px; background: var(--panel-2); font-size: 12px; }
 .list-actions button:disabled { opacity: .5; cursor: default; }
 .list-actions select { grid-column: 1 / -1; }
@@ -671,8 +678,8 @@ body:not(.phone):not(.tablet):not(.touch).toolbar-bottom .tool:hover::after { bo
 }
 @container (max-width: 270px) {
   .two-columns:not(.compact) { grid-template-columns: 1fr; }
-  .feature-row { grid-template-columns: 25px minmax(0, 1fr); }
-  .feature-row .coords { grid-column: 2; }
+  .feature-row-main { grid-template-columns: 25px minmax(0, 1fr); }
+  .feature-row-main .coords { grid-column: 2; }
 }
 
 dialog { width: min(480px, calc(100vw - 28px)); padding: 0; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }

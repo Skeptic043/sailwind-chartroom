@@ -1,10 +1,10 @@
 // Chart edits started from panels, dialogs and tools.
 import { LOCATION_ICONS } from "./icons.mjs";
-import { createFeature, createNote, createSearch, createWind, destinationPoint, itemForRef, listedRefs, locationRangeForType, parseBearing, parseCoordinate, removeChartItems, searchExtent, setLocked, setUnlisted, trackWindText, translateChartItems } from "./model.mjs";
+import { createFeature, createNote, createSearch, createWind, destinationPoint, expandVisibilityRefs, hasChartHiddenItems, isChartHidden, itemForRef, listedRefs, locationRangeForType, parseBearing, parseCoordinate, removeChartItems, searchExtent, setChartHidden, setLocked, setUnlisted, showAllOnChart, trackWindText, translateChartItems } from "./model.mjs";
 import { clamp, positiveNumber } from "./format.mjs";
 import { parseDayTime } from "./gametime.mjs";
 import { elements, showToast } from "./dom.mjs";
-import { activeChart, clearSelection, commit, historyCopies, isReadOnly, persist, refreshSelection, replaceSelectionState, revealLayer, selectedItem, selectedRefs, selection } from "./state.mjs";
+import { workspace, activeChart, clearSelection, commit, historyCopies, isReadOnly, isSelected, persist, refreshSelection, replaceSelectionState, revealLayer, selectedItem, selectedRefs, selection } from "./state.mjs";
 import { fitPoints } from "./render.mjs";
 import { answeredByLocation, removeAnswered } from "./discoveries.mjs";
 
@@ -12,6 +12,7 @@ export function addLocation(point, name = "New location", details = {}) {
   let answered = null;
   commit((chart) => {
     const feature = createFeature({ ...details, lat: point.lat, lon: point.lon, name });
+    if (feature.rangeNm) Object.assign(feature, workspace.settings.areaStyle);
     answered = answerSearches(chart, feature);
     chart.features.push(feature);
     revealLayer(chart, "feature", feature);
@@ -141,6 +142,12 @@ export function updateSelectedFromForm(kind) {
       rangeNm: locationRangeForType(elements["feature-type"].value, elements["feature-range"].value),
       notes: elements["feature-notes"].value.trim()
     });
+    if (updates.rangeNm && item.rangeNm) {
+      const areaColor = elements["area-color"].value;
+      const areaFill = elements["area-fill"].checked;
+      if (areaColor !== (item.areaColor || "") || areaFill !== (item.areaFill !== false))
+        Object.assign(updates, { areaColor, areaFill });
+    }
     // Only an encounter shows its picker; a plain location keeps having no icon.
     const icon = kind === "feature" && !elements["feature-icon-row"].hidden ? elements["feature-icon"].value : "";
     const size = kind === "feature" ? elements["feature-size"].value : "";
@@ -150,6 +157,7 @@ export function updateSelectedFromForm(kind) {
     commit((chart) => {
       translateChartItems(chart, selectedRefs(), { lat: target.lat - item.lat, lon: target.lon - item.lon }, { strict: true });
       Object.assign(item, updates);
+      if (updates.areaFill != null) workspace.settings.areaStyle = { areaColor: updates.areaColor, areaFill: updates.areaFill };
       if (kind === "feature") {
         if (elements["feature-show-name"].checked) delete item.showName;
         else item.showName = false;
@@ -205,6 +213,39 @@ export function hideSelectedFromList() {
   // change when it next connects.
   for (const copy of historyCopies(chart)) setUnlisted(copy, refs, unlisted);
   chart.pendingUnlisted = { ...chart.pendingUnlisted, ...Object.fromEntries(refs.map((ref) => [`${ref.kind}:${ref.id}`, unlisted])) };
+  persist();
+  refreshSelection();
+}
+
+// Toggles an item's individual visibility on the chart without changing selection or moving the chart.
+// Clicking the eye on a selected item applies the change to the whole selection.
+export function toggleItemChartHidden(kind, id) {
+  const chart = activeChart();
+  const clicked = itemForRef(chart, { kind, id });
+  if (!clicked) return;
+  const refs = isSelected(kind, id) ? listedRefs(chart, selectedRefs()) : [{ kind, id }];
+  if (!refs.length) return;
+  const hidden = !isChartHidden(kind, clicked);
+  if (!isReadOnly(chart)) return commit((edited) => setChartHidden(edited, refs, hidden));
+  const expanded = expandVisibilityRefs(chart, refs);
+  for (const copy of historyCopies(chart)) setChartHidden(copy, expanded, hidden);
+  chart.pendingChartHidden = { ...chart.pendingChartHidden, ...Object.fromEntries(expanded.map((ref) => [`${ref.kind}:${ref.id}`, hidden])) };
+  persist();
+  refreshSelection();
+}
+
+// Restores all individually hidden items on the chart without changing layers or Hide from list.
+export function showAllItemsOnChart() {
+  const chart = activeChart();
+  if (!hasChartHiddenItems(chart)) return;
+  if (!isReadOnly(chart)) return commit((edited) => showAllOnChart(edited));
+  const restored = {};
+  for (const [kind, key] of [["feature", "features"], ["route", "route"], ["measure", "measures"], ["line", "segments"], ["wind", "winds"], ["search", "searches"], ["dr", "drPositions"], ["stroke", "strokes"], ["art", "artwork"], ["note", "notes"], ["fix", "navigatorFixes"], ["leg", "navigatorTrack"]]) {
+    for (const item of chart[key] ?? []) if (item.chartHidden === true) restored[`${kind}:${item.id}`] = false;
+  }
+  for (const route of chart.savedRoutes) if (route.hidden === true) restored[`saved-route:${route.id}`] = false;
+  for (const copy of historyCopies(chart)) showAllOnChart(copy);
+  chart.pendingChartHidden = { ...chart.pendingChartHidden, ...restored };
   persist();
   refreshSelection();
 }

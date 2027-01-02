@@ -365,3 +365,38 @@ test("Chartroom at Sea gameRef, content diffing, and Make editable copy", () => 
   assert.notEqual(copy.id, chart.id);
   assert.equal(copy.features.length, 1);
 });
+
+
+test("individual item visibility syncs across apps and reconciles without conflict", async () => {
+  const { matchChartHidden, setChartHidden } = await import("../src/model.mjs");
+  const f1 = createFeature({ lat: 36, lon: 15, name: "New Port", rangeNm: 69 });
+  const f2 = createFeature({ lat: 37, lon: 16, name: "Sanctuary", rangeNm: 97 });
+  const chart = sanitizeChart({
+    id: "game:save-1:99",
+    name: "Sea chart #99",
+    gameRef: { gameId: "save-1", itemId: 99, saveSlot: 0 },
+    features: [f1, f2],
+    pendingChartHidden: { [`feature:${f1.id}`]: true }
+  });
+  assert.deepEqual(chart.pendingChartHidden, { [`feature:${f1.id}`]: true });
+
+  // Live diff produces a put op carrying chartHidden.
+  const shadow = createChartShadow(chart);
+  setChartHidden(chart, [{ kind: "feature", id: f1.id }], true);
+  const ops = [];
+  diffChart(shadow, chart, ops);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].op, "put");
+  assert.equal(ops[0].item.chartHidden, true);
+
+  // Reconciling visibility-only differences leaves chartsDiffer false.
+  const incoming = structuredClone(chart);
+  setChartHidden(incoming, [{ kind: "feature", id: f2.id }], true);
+  const compared = structuredClone(chart);
+  assert.equal(matchChartHidden(compared, incoming), true);
+  assert.equal(chartsDiffer(compared, incoming), false);
+
+  // Make editable copy drops pendingChartHidden.
+  const copy = cloneChartAsStandalone(chart);
+  assert.equal(copy.pendingChartHidden, undefined);
+});

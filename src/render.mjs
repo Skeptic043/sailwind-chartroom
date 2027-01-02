@@ -1,12 +1,12 @@
 // Draws the chart canvas and moves its view. Tool previews are drawn by interaction.mjs through setOverlay().
 import { isDark, mapPalette, paperTile } from "./theme.mjs";
-import { chartItemFocusPoint, MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, navigatorToolLabel, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, formatDuration, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
+import { chartItemFocusPoint, MAX_ZOOM, MIN_ZOOM, NAVIGATOR_TOOLS, navigatorToolLabel, mapIslands, NM_PER_DEGREE, WORLD_BOUNDS, bearingDegrees, clusteredLabelIds, destinationPoint, distanceNm, emphasisOpacity, formatDuration, itemShown, legPieces, milesPerDegree, searchChartLabel, searchEvidenceOpacity, searchExtent, searchOverlapLayout, shownItems, summarizeRoute, trackLayerShown, tradeWindAt, iconScale } from "./model.mjs";
 import { islandWorldBounds } from "./islands.mjs";
 import { assignedBoats, boatMarkerSize, drawBoatSilhouette } from "./boats.mjs";
 import { clamp, formatBearing, formatDirection, formatNm, isNightTime, nearlyMultiple, routeLegLabel, shortCoordinate } from "./format.mjs";
 import { canvas, context, elements } from "./dom.mjs";
 import { addArtBounds, drawArt, drawArtOverlay } from "./art.mjs";
-import { activeChart, isSelected, persist, viewLayers, workspace } from "./state.mjs";
+import { activeChart, isSelected, persist, selectedRefs, viewLayers, workspace } from "./state.mjs";
 import { trackBearing, trackSegments, unwrapNear, unwrapStretch } from "./track.mjs";
 import { formatGameTime } from "./gametime.mjs";
 import { drawLocationIcon } from "./icons.mjs";
@@ -61,7 +61,7 @@ function chartLabelCandidates(chart, layers) {
   // The player's own names come first; a vanilla name shows only where it has room.
   for (const entry of vanillaIslands(chart, layers)) if (!entry.island.partOf) add(entry.kind, entry.id ?? entry.island.id, entry.name ?? entry.island.name, entry.centre, false, 60);
   for (const feature of shownItems(chart, "feature", layers)) if (feature.showName !== false) add("feature", feature.id, feature.name, feature, isSelected("feature", feature.id), 0);
-  for (const search of searches) {
+  for (const search of selectedLast(searches, (item) => isSelected("search", item.id))) {
     const selected = isSelected("search", search.id);
     if (search.label && !namedSearchLabels.has(search.id) && !selected) continue;
     add("search", search.id, search.label || "Search area", searchAnchors.get(search.id) ?? searchExtent(search).centre, selected, 0, -24);
@@ -74,15 +74,15 @@ function chartLabelCandidates(chart, layers) {
       add("saved-leg", `${route.id}:${index}`, "Route distance", leg.mid, false, 40);
     });
   }
-  summarizeRoute(shownItems(chart, "route", layers), chart.circumnavigation).legs.forEach((leg, index) => {
+  if (layers.routes) summarizeRoute(chart.route, chart.circumnavigation).legs.forEach((leg, index) => {
     if (!layers.routeDistances) return;
     add("route-leg", index, "Route distance", leg.mid, false, 40);
   });
-  if (layers.winds) for (const wind of chart.winds) add("wind", wind.id, wind.label, wind, isSelected("wind", wind.id));
+  for (const wind of shownItems(chart, "wind", layers)) add("wind", wind.id, wind.label, wind, isSelected("wind", wind.id));
   const track = shownItems(chart, "track", layers);
   if (track.length) add("track", "last", "Last position", track.at(-1));
   // Navigator fixes give way to everything else; their labels sit to the right of the mark, not under it.
-  if (layers.track && layers.navigatorFixes && layers.labels) {
+  if (layers.navigatorFixes && layers.labels) {
     const { width, height } = canvas.getBoundingClientRect();
     for (const fix of shownItems(chart, "fix", layers, workspace.settings)) {
       if (fix.showLabel === false) continue;
@@ -169,8 +169,8 @@ export function drawChart(exporting = false) {
   // Recorded positions sit above route lines, which often run along them.
   drawComparisons(palette);
   if (exporting !== true) drawExportRange(palette);
-  if (layers.track && layers.navigatorTrack) drawNavigatorTrack(palette, chart, layers);
-  if (layers.track && layers.navigatorFixes) drawNavigatorFixes(palette, chart, layers);
+  if (layers.navigatorTrack) drawNavigatorTrack(palette, chart, layers);
+  if (layers.navigatorFixes) drawNavigatorFixes(palette, chart, layers);
   const lastPosition = layers.track ? drawTrack(palette, chart, layers) : null;
   if (layers.deadReckoning) drawDrPositions(palette, chart, layers);
   drawFeatures(palette, chart, layers);
@@ -248,12 +248,27 @@ function drawWorldBorder(palette) {
 // blue dashed, green dash-dot. A selected line also shows its distance and bearing.
 export const LINE_DASHES = Object.freeze({ red: null, blue: [12, 6], green: [12, 5, 1, 5] });
 
+function itemEmphasis(chart, kind, item, refs) {
+  return emphasisOpacity(chart, kind, item, refs, workspace.settings.dimUnselectedSameType, (workspace.settings.dimUnselectedOpacity ?? 35) / 100);
+}
+
+// Draws unselected items before selected items so dimmed items never cover the active selection.
+function selectedLast(items, predicate) {
+  const unselected = [];
+  const selected = [];
+  for (const item of items) (predicate(item) ? selected : unselected).push(item);
+  return [...unselected, ...selected];
+}
+
 function drawLines(palette, chart, layers) {
-  for (const line of shownItems(chart, "line", layers)) {
+  const refs = selectedRefs();
+  for (const line of selectedLast(shownItems(chart, "line", layers), (item) => isSelected("line", item.id))) {
     const selected = isSelected("line", line.id);
+    const alpha = itemEmphasis(chart, "line", line, refs);
     const a = worldToScreen(line);
     const b = worldToScreen(line.end);
     context.save();
+    context.globalAlpha *= alpha;
     context.strokeStyle = palette.lines[line.color];
     context.fillStyle = palette.lines[line.color];
     context.lineWidth = selected ? 3 : 2;
@@ -265,8 +280,9 @@ function drawLines(palette, chart, layers) {
       selectionHalo(a, palette);
       selectionHalo(b, palette);
     }
-    context.restore();
+    if (line.name && line.showName) labelPill(line.name, (a.x + b.x) / 2, (a.y + b.y) / 2 - 18, palette);
     if (selected) lineLabel(line, line.end, palette);
+    context.restore();
   }
 }
 
@@ -486,40 +502,60 @@ function drawPartialLines(palette, chart, layers) {
 
 // The navigator's dead reckoning in their fixes' colour, dashed because it is only where they think the boat sailed.
 function drawNavigatorTrack(palette, chart, layers) {
+  const legs = shownItems(chart, "leg", layers);
+  if (!legs.length) return;
+  const refs = selectedRefs();
   context.save();
   const start = (leg) => worldToScreen({ lat: leg.fromLat, lon: leg.fromLon });
-  context.strokeStyle = palette.select;
-  context.lineWidth = 5;
-  for (const leg of chart.navigatorTrack) {
-    if (!isSelected("leg", leg.id)) continue;
-    const from = start(leg);
-    const to = worldToScreen(leg);
-    context.beginPath();
-    context.moveTo(from.x, from.y);
-    context.lineTo(to.x, to.y);
-    context.stroke();
-  }
-  context.strokeStyle = palette.bearing;
-  context.lineWidth = 2;
-  let run = [];
-  let end = null;
-  const draw = () => { if (run.length) strokeDashed(run, [10, 5]); };
-  for (const leg of chart.navigatorTrack) {
-    // A leg that doesn't start where the last one ended begins again from a new fix or port.
-    if (!end || leg.fromLat !== end.lat || leg.fromLon !== end.lon) {
-      draw();
-      run = [start(leg)];
+  for (const wantSelected of [false, true]) {
+    if (wantSelected) {
+      context.strokeStyle = palette.select;
+      context.lineWidth = 5;
+      for (const leg of legs) {
+        if (!isSelected("leg", leg.id)) continue;
+        const from = start(leg);
+        const to = worldToScreen(leg);
+        context.beginPath();
+        context.moveTo(from.x, from.y);
+        context.lineTo(to.x, to.y);
+        context.stroke();
+      }
     }
-    run.push(worldToScreen(leg));
-    end = leg;
+    context.strokeStyle = palette.bearing;
+    context.lineWidth = 2;
+    let run = [];
+    let end = null;
+    let runAlpha = 1;
+    const draw = () => {
+      if (!run.length) return;
+      context.save();
+      context.globalAlpha *= runAlpha;
+      strokeDashed(run, [10, 5]);
+      context.restore();
+    };
+    for (const leg of legs) {
+      if (isSelected("leg", leg.id) !== wantSelected) { draw(); run = []; end = null; continue; }
+      const alpha = itemEmphasis(chart, "leg", leg, refs);
+      // A leg that doesn't start where the last one ended begins again from a new fix or port.
+      if (!end || leg.fromLat !== end.lat || leg.fromLon !== end.lon || alpha !== runAlpha) {
+        draw();
+        run = [start(leg)];
+        runAlpha = alpha;
+      }
+      run.push(worldToScreen(leg));
+      end = leg;
+    }
+    draw();
   }
-  draw();
   context.restore();
   if (!layers.labels) return;
-  for (const leg of chart.navigatorTrack) {
+  for (const leg of legs) {
     if (!leg.name) continue;
     const middle = worldToScreen(chartItemFocusPoint("leg", leg));
+    context.save();
+    context.globalAlpha *= itemEmphasis(chart, "leg", leg, refs);
     labelText(leg.name, middle.x, middle.y + 8, palette);
+    context.restore();
   }
 }
 
@@ -547,10 +583,13 @@ function drawNavigatorFixes(palette, chart, layers) {
     context.restore();
     if (overlap.x1 - overlap.x0 > 44) labelText("Overlap", Math.max(overlap.x0, 0) + 6, Math.max(overlap.y0, 0) + 4, palette, "left");
   }
-  for (const fix of fixes) {
+  const refs = selectedRefs();
+  for (const fix of selectedLast(fixes, (item) => isSelected("fix", item.id))) {
     const shape = fixShape(chart, fix, width, height);
     const selected = isSelected("fix", fix.id);
     const colour = selected ? palette.select : palette.bearing;
+    context.save();
+    context.globalAlpha *= itemEmphasis(chart, "fix", fix, refs);
     if (selected) {
       const { x0, y0, x1, y1 } = shape.box;
       context.save();
@@ -582,7 +621,7 @@ function drawNavigatorFixes(palette, chart, layers) {
       context.save();
       context.lineWidth = selected ? 2.6 : 2;
       if (!shape.anchored) context.setLineDash([7, 6]);
-      context.globalAlpha = shape.anchored ? 1 : 0.7;
+      context.globalAlpha *= shape.anchored ? 1 : 0.7;
       context.beginPath();
       if (shape.kind === "lat") { context.moveTo(shape.x0, shape.y); context.lineTo(shape.x1, shape.y); }
       else { context.moveTo(shape.x, shape.y0); context.lineTo(shape.x, shape.y1); }
@@ -595,6 +634,7 @@ function drawNavigatorFixes(palette, chart, layers) {
     const labelAt = fixLabelAt(shape);
     if (windColour) drawTrackWind(shape.kind === "point" ? { x: shape.x, y: shape.y + 20 } : shape.kind === "lat" ? { x: (Math.max(shape.x0, 0) + Math.min(shape.x1, width)) / 2, y: shape.y + 14 } : { x: shape.x + 16, y: (Math.max(shape.y0, 0) + Math.min(shape.y1, height)) / 2 }, (fix.windFrom + 180) % 360, palette, windColour);
     if (fix.showLabel !== false && (selected || (layers.labels && labelVisible("fix", fix.id)))) labelText(fixLabel(fix, chart), labelAt.x, labelAt.y, palette, "left");
+    context.restore();
   }
   context.restore();
 }
@@ -801,11 +841,13 @@ export function drawTrackWind(screen, degrees, palette, colour = palette.wind) {
 // Dead reckoning positions, each with a dashed line from where it was reckoned from. As on paper
 // charts, a DR position is a half circle round its dot, and its circle shows how far off it may be.
 function drawDrPositions(palette, chart, layers) {
-  for (const position of shownItems(chart, "dr", layers)) {
+  const refs = selectedRefs();
+  for (const position of selectedLast(shownItems(chart, "dr", layers), (item) => isSelected("dr", item.id))) {
     const selected = isSelected("dr", position.id);
     const colour = selected ? palette.select : palette.accent;
     const screen = worldToScreen(position);
     context.save();
+    context.globalAlpha *= itemEmphasis(chart, "dr", position, refs);
     context.strokeStyle = colour;
     context.lineWidth = 1.5;
     // A run across the chart's east or west edge is drawn the short way, off the edge.
@@ -829,16 +871,20 @@ function drawDrPositions(palette, chart, layers) {
     context.beginPath();
     context.arc(screen.x, screen.y, 1.8, 0, Math.PI * 2);
     context.fill();
-    context.restore();
     if (selected) selectionHalo(screen, palette);
     if (layers.labels && (selected || position.label)) labelText(position.label || ["DR", formatGameTime(position.t)].filter(Boolean).join(" · "), screen.x, screen.y + 10, palette);
+    context.restore();
   }
 }
 
 function drawAreas(palette, chart, layers) {
+  const refs = selectedRefs();
   context.save();
-  for (const feature of shownItems(chart, "feature", layers)) {
-    if (feature.rangeNm) drawAreaCircle(feature, feature.rangeNm, isSelected("feature", feature.id), palette);
+  for (const feature of selectedLast(shownItems(chart, "feature", layers).filter((item) => item.rangeNm), (item) => isSelected("feature", item.id))) {
+    context.save();
+    context.globalAlpha *= itemEmphasis(chart, "feature", feature, refs);
+    drawAreaCircle(feature, feature.rangeNm, isSelected("feature", feature.id), palette);
+    context.restore();
   }
   context.restore();
 }
@@ -847,9 +893,15 @@ export function drawAreaCircle(center, rangeNm, selected, palette) {
   const screen = worldToScreen(center);
   context.beginPath();
   context.arc(screen.x, screen.y, rangeNm / milesPerDegree * activeChart().view.zoom, 0, Math.PI * 2);
-  context.fillStyle = palette.areaFill;
-  context.fill();
-  context.strokeStyle = selected ? palette.select : palette.accent;
+  const color = palette.lines[center.areaColor];
+  if (center.areaFill !== false) {
+    context.save();
+    context.fillStyle = color || palette.areaFill;
+    if (color) context.globalAlpha *= 0.09;
+    context.fill();
+    context.restore();
+  }
+  context.strokeStyle = selected ? palette.select : color || palette.accent;
   context.lineWidth = selected ? 2 : 1.4;
   strokeDashedCircle(screen, rangeNm / milesPerDegree * activeChart().view.zoom, [6, 4]);
 }
@@ -862,12 +914,22 @@ function drawSearches(palette, chart, layers) {
     const island = group.map((search) => chartSearchIsland(search, layers)).find(Boolean) ?? null;
     return group.map((search) => [search.id, island]);
   }));
-  for (const group of groups) drawSearchOverlap(group, palette, layers.searchRedundantAreas);
-  for (const search of searches) {
+  const refs = selectedRefs();
+  for (const group of groups) {
+    context.save();
+    const alpha = Math.max(...group.map((search) => itemEmphasis(chart, "search", search, refs)));
+    context.globalAlpha *= alpha;
+    drawSearchOverlap(group, palette, layers.searchRedundantAreas);
+    context.restore();
+  }
+  for (const search of selectedLast(searches, (item) => isSelected("search", item.id))) {
     const selected = isSelected("search", search.id);
     const overlapping = overlapById.has(search.id);
     const hideOuter = overlapping && !layers.searchRedundantAreas && !selected;
+    context.save();
+    context.globalAlpha *= itemEmphasis(chart, "search", search, refs);
     drawSearchWedge(search, selected, palette, searchEvidenceOpacity(overlapping), namedLabels.has(search.id) || selected, labelVisible("search", search.id), anchors.get(search.id), sharedIslands.get(search.id), layers.searchLines, layers, !hideOuter, hideOuter ? overlapCentres.get(search.id) : null);
+    context.restore();
   }
 }
 
@@ -946,7 +1008,7 @@ export function drawSearchWedge(search, selected, palette, evidenceOpacity = .12
     previewScale = clamp(28 / nativeSpan, 1, 8);
     previewHeight = (previewIsland.bounds.maxLat - previewIsland.bounds.minLat) * activeChart().view.zoom * previewScale;
     context.save();
-    context.globalAlpha = .62;
+    context.globalAlpha *= .62;
     drawIslandSilhouette(iconAt ?? centre, previewIsland, false, palette, previewScale, layers);
     context.restore();
   }
@@ -977,7 +1039,13 @@ export function magnetRing(screen, palette) {
 }
 
 function drawWinds(palette, chart, layers) {
-  for (const wind of chart.winds) drawWindIndicator(wind, isSelected("wind", wind.id), palette, layers.labels);
+  const refs = selectedRefs();
+  for (const wind of selectedLast(shownItems(chart, "wind", layers), (item) => isSelected("wind", item.id))) {
+    context.save();
+    context.globalAlpha *= itemEmphasis(chart, "wind", wind, refs);
+    drawWindIndicator(wind, isSelected("wind", wind.id), palette, layers.labels);
+    context.restore();
+  }
 }
 
 const WIND_ARROW_PX = 34;
@@ -1052,11 +1120,12 @@ function lineLabel(from, to, palette) {
 
 // Saved routes sit back at reduced opacity until the route or one of its waypoints is selected.
 function drawSavedRoutes(palette, chart, layers) {
-  for (const route of shownItems(chart, "saved-route", layers)) {
+  const refs = selectedRefs();
+  for (const route of selectedLast(shownItems(chart, "saved-route", layers), (item) => isSelected("saved-route", item.id) || item.points.some((p) => isSelected("saved-point", p.id)))) {
     const routeSelected = isSelected("saved-route", route.id);
     const active = routeSelected || route.points.some((point) => isSelected("saved-point", point.id));
     context.save();
-    context.globalAlpha = active ? .95 : .55;
+    context.globalAlpha = (active ? .95 : .55) * itemEmphasis(chart, "saved-route", route, refs);
     context.strokeStyle = routeSelected ? palette.select : palette.route;
     context.fillStyle = palette.route;
     context.lineWidth = routeSelected ? 2.5 : 2;
@@ -1083,14 +1152,15 @@ function drawSavedRoutes(palette, chart, layers) {
 }
 
 function drawRoute(palette, chart, layers) {
-  const route = shownItems(chart, "route", layers);
-  if (!route.length) return;
+  if (!layers.routes || !chart.route.length) return;
+  const refs = selectedRefs();
   context.save();
   context.strokeStyle = palette.route;
   context.fillStyle = palette.route;
   context.lineWidth = 2.5;
   context.lineJoin = "round";
-  const summary = summarizeRoute(route, activeChart().circumnavigation);
+  // Route geometry and calculations always use every waypoint, even individually hidden ones.
+  const summary = summarizeRoute(chart.route, activeChart().circumnavigation);
   drawRouteLine(summary.legs);
   context.font = "bold 10px ui-sans-serif, system-ui";
   context.textAlign = "center";
@@ -1102,9 +1172,13 @@ function drawRoute(palette, chart, layers) {
       labelPill(routeLegLabel(leg), mid.x, mid.y - 12, palette);
     }
   });
-  route.forEach((point, index) => {
+  const routeEntries = chart.route.map((point, index) => ({ point, index }))
+    .filter(({ point }) => itemShown(chart, "route", point, layers));
+  for (const { point, index } of selectedLast(routeEntries, ({ point }) => isSelected("route", point.id))) {
     const screen = worldToScreen(point);
     const selected = isSelected("route", point.id);
+    context.save();
+    context.globalAlpha *= itemEmphasis(chart, "route", point, refs);
     if (selected) selectionHalo(screen, palette);
     context.fillStyle = palette.paperA;
     context.strokeStyle = palette.route;
@@ -1120,7 +1194,8 @@ function drawRoute(palette, chart, layers) {
       context.fillText(String(index + 1), screen.x, screen.y + .5);
     }
     if (point.name && layers.labels && labelVisible("route", point.id)) labelText(point.name, screen.x, screen.y + 12, palette);
-  });
+    context.restore();
+  }
   context.restore();
 }
 
@@ -1129,7 +1204,7 @@ function vanillaIslands(chart, layers) {
   const discoveryOutlines = layers.locations && layers.islands && layers.locationIslands ? new Set() : null;
   if (discoveryOutlines) {
     for (const feature of chart.features) {
-      if (!feature.discovery || feature.rangeNm > 0) continue;
+      if (!feature.discovery || feature.rangeNm > 0 || !itemShown(chart, "feature", feature, layers)) continue;
       const island = chartIsland(feature, layers);
       if (island?.sourceCenter?.lat === feature.lat && island.sourceCenter.lon === feature.lon) discoveryOutlines.add(island.id);
     }
@@ -1137,7 +1212,7 @@ function vanillaIslands(chart, layers) {
   // The interactive location already draws this outline at the vanilla position.
   // A Terra Incognita island the player landed on is drawn by its location.
   const landed = layers.locations && layers.islands && layers.locationIslands
-    ? new Set(chart.features.filter((feature) => feature.showIsland && feature.discovery?.source === "terra-incognita").map((feature) => feature.discovery.islandId)) : null;
+    ? new Set(chart.features.filter((feature) => feature.showIsland && feature.discovery?.source === "terra-incognita" && itemShown(chart, "feature", feature, layers)).map((feature) => feature.discovery.islandId)) : null;
   return mapIslands(chart, layers).filter(({ island, kind, rootName }) => kind === "vanilla" ? !discoveryOutlines?.has(island.id) : kind !== "terra" || !landed?.has(rootName));
 }
 
@@ -1206,11 +1281,13 @@ function drawTradeWinds(width, height, palette, borderExpander, skipClimateArea 
 }
 
 function drawFeatures(palette, chart, layers) {
-  for (const feature of shownItems(chart, "feature", layers)) {
+  const refs = selectedRefs();
+  for (const feature of selectedLast(shownItems(chart, "feature", layers), (item) => isSelected("feature", item.id))) {
     const screen = worldToScreen(feature);
     const selected = isSelected("feature", feature.id);
     const island = chartIsland(feature, layers);
     context.save();
+    context.globalAlpha *= itemEmphasis(chart, "feature", feature, refs);
     // The outline is the location's mark.
     if (island) {
       drawIslandSilhouette(feature, island, selected, palette, 1, layers);
@@ -1462,7 +1539,7 @@ export function fitData(exporting = false) {
   // Only what the chart shows; hidden layers stay out of the fit.
   const points = [...shownItems(chart, "route", layers), ...shownItems(chart, "saved-point", layers), ...shownItems(chart, "track", layers), ...shownItems(chart, "dr", layers),
     ...shownItems(chart, "measure", layers).flatMap((measure) => [measure, measure.end]), ...shownItems(chart, "wind", layers), ...shownItems(chart, "line", layers).flatMap((line) => [line, line.end])];
-  if (layers.track && layers.navigatorTrack) for (const leg of chart.navigatorTrack) points.push({ lat: leg.fromLat, lon: leg.fromLon }, leg);
+  if (layers.navigatorTrack) for (const leg of shownItems(chart, "leg", layers)) points.push({ lat: leg.fromLat, lon: leg.fromLon }, leg);
   addArtBounds(chart, layers, points);
   // A Scrambled Seas world's map counts while it is shown, so the whole world fits on screen.
   for (const { centre, kind } of vanillaIslands(chart, layers)) if (exporting === true || kind === "imported" || kind === "scrambled") points.push(centre);
@@ -1492,7 +1569,7 @@ export function fitData(exporting = false) {
   if (exporting === true) {
     for (const p of shownItems(chart, "note", layers)) points.push(p);
     for (const fix of shownItems(chart, "fix", layers)) if (Number.isFinite(fix.lat) && Number.isFinite(fix.lon)) points.push(fix);
-    if (layers.drawings) for (const s of chart.strokes) {
+    if (layers.drawings) for (const s of shownItems(chart, "stroke", layers)) {
       const pad = s.width/s.baseZoom;
       points.push({lat:s.lat-pad,lon:s.lon-pad},{lat:s.lat+pad,lon:s.lon+pad});
     }

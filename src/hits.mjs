@@ -42,7 +42,16 @@ function findHits(x, y) {
     const island = chartIsland(feature, layers);
     const inside = island && islandPixelSpan(island) >= 14 && islandContains(island, feature, world);
     const insideBoat = layers.boats && featureBoats(feature, layers).some(({ bounds }) => insideBounds(bounds, x, y));
-    consider("feature", feature.id, feature, inside || insideBoat ? 0 : null);
+    if (!feature.rangeNm || insideBoat) {
+      consider("feature", feature.id, feature, inside || insideBoat ? 0 : null);
+      continue;
+    }
+    const center = worldToScreen(feature);
+    const distance = Math.hypot(x - center.x, y - center.y);
+    const rim = Math.abs(distance - feature.rangeNm / milesPerDegree * chart.view.zoom);
+    if (distance > reach(13) && rim <= reach(6))
+      consider("feature", feature.id, feature, rim + 3, true);
+    else consider("feature", feature.id, feature, inside ? 0 : distance);
   }
   for (const point of shownItems(chart, "route", layers)) consider("route", point.id, point);
   for (const note of shownItems(chart, "note", layers)) consider("note", note.id, note);
@@ -215,7 +224,7 @@ function magnetLines() {
   const lines = [];
   const add = (a, b) => lines.push({ a: worldToScreen(a), b: worldToScreen(b) });
   if (layers.searchLines) for (const search of shownItems(chart, "search", layers)) add(search, destinationPoint(search, search.bearing, searchExtent(search).farNm));
-  for (const points of [shownItems(chart, "route", layers), ...shownItems(chart, "saved-route", layers).map((route) => route.points)]) {
+  for (const points of [layers.routes ? chart.route : [], ...shownItems(chart, "saved-route", layers).map((route) => route.points)]) {
     for (const [a, b] of summarizeRoute(points, chart.circumnavigation).legs.flatMap(legPieces)) add(a, b);
   }
   for (const line of shownItems(chart, "line", layers)) add(line, line.end);

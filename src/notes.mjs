@@ -2,9 +2,9 @@
 // Encounters open the same popout, for their name and notes.
 // The popout opens beside its icon, follows it as the chart pans and zooms, and flips to the icon's other
 // side near the chart's edge. It hides while its icon is out of view and shows again when it returns.
-import { MAX_ENCOUNTER_NOTES, MAX_NOTE_LENGTH, itemShown, iconScale } from "./model.mjs";
+import { MAX_ENCOUNTER_NOTES, MAX_NOTE_LENGTH, emphasisOpacity, itemShown, shownItems, iconScale } from "./model.mjs";
 import { canvas, context, elements, keysBelongTo } from "./dom.mjs";
-import { activeChart, commit, isSelected, viewLayers, workspace } from "./state.mjs";
+import { activeChart, commit, isSelected, selectedRefs, viewLayers, workspace } from "./state.mjs";
 import { symbolSize, worldToScreen } from "./viewport.mjs";
 import { LOCATION_ICONS, drawLocationIcon } from "./icons.mjs";
 import { mapPalette } from "./theme.mjs";
@@ -188,14 +188,23 @@ function showTypes(shown) {
 // A notepad: a page with a folded corner and ruled lines.
 export function drawNotes(palette) {
   const chart = activeChart();
-  if (!chart.layers.notes) return;
+  const layers = viewLayers(chart);
+  if (!layers.notes) return;
+  const refs = selectedRefs();
+  const dim = workspace.settings.dimUnselectedSameType;
   const base = Math.min(14, Math.max(9, symbolSize("mark") * 1.8));
-  for (const note of chart.notes) {
+  const notes = shownItems(chart, "note", layers);
+  const ordered = [
+    ...notes.filter((note) => !(isSelected("note", note.id) || (opened?.kind === "note" && note.id === opened.id))),
+    ...notes.filter((note) => isSelected("note", note.id) || (opened?.kind === "note" && note.id === opened.id))
+  ];
+  for (const note of ordered) {
     const size = base * iconScale(note, workspace.settings.iconSize);
     const { x, y } = worldToScreen(note);
     const selected = isSelected("note", note.id) || (opened?.kind === "note" && note.id === opened.id);
     const half = size;
     context.save();
+    context.globalAlpha *= emphasisOpacity(chart, "note", note, refs, dim, (workspace.settings.dimUnselectedOpacity ?? 35) / 100);
     context.translate(x, y);
     context.beginPath();
     context.moveTo(-half * 0.75, -half);

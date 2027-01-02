@@ -596,7 +596,9 @@ final class ChartWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKN
                 "sharpCorners": applied.sharpCorners,
                 "customColors": applied.customColors,
                 "iconSize": applied.iconSize,
-                "seasonCalendar": applied.seasonCalendar
+                "seasonCalendar": applied.seasonCalendar,
+                "dimUnselectedSameType": applied.dimUnselectedSameType,
+                "dimUnselectedOpacity": applied.dimUnselectedOpacity
             ] as [String: Any]])
         }
         sheet.window.appearance = window.appearance

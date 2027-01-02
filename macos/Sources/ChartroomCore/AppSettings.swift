@@ -57,6 +57,8 @@ public struct AppSettings: Equatable {
     public static let compassPoints = [8, 16, 32]
     public var searchPoints = 16
     public var clearReachedAreas = true
+    public var dimUnselectedSameType = true
+    public var dimUnselectedOpacity = 35
 
     public init(tools: [ToolShortcut], checkForUpdates: Bool, interfaceSize: Int, theme: String = "chartroom", appearance: String = "system") {
         self.tools = tools
@@ -102,6 +104,8 @@ public struct AppSettings: Equatable {
         settings.followDesktopChart = JSONValue.bool(object["followDesktopChart"]) != false
         if let number = JSONValue.number(object["searchPoints"]), let whole = Int(exactly: number), compassPoints.contains(whole) { settings.searchPoints = whole }
         settings.clearReachedAreas = JSONValue.bool(object["clearReachedAreas"]) != false
+        settings.dimUnselectedSameType = JSONValue.bool(object["dimUnselectedSameType"]) != false
+        if let number = JSONValue.number(object["dimUnselectedOpacity"]), let whole = Int(exactly: number) { settings.dimUnselectedOpacity = min(90, max(5, whole)) }
         return settings
     }
 

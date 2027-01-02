@@ -654,7 +654,7 @@ test("Settings opens the native window with the current keys and applies what it
   expect((await page.evaluate(() => window.__host.zooms)).at(-1)).toBe(1.5);
 });
 
-test("sharing View settings remembers both modes while Vanilla map follows its chart", async ({ chartroom, page }) => {
+test("sharing View settings remembers both modes while navigation and maps follow their charts", async ({ chartroom, page }) => {
   await chartroom.open({ activeChartId: "a", charts: [
     { id: "a", name: "First sea", layers: { grid: false, vanillaMap: true, trackVoyageManualLocations: false } },
     { id: "b", name: "Second sea", track: [{ id: "mark", lat: 10, lon: 0, t: 1, source: "voyage", event: "mark" }] }
@@ -684,17 +684,19 @@ test("sharing View settings remembers both modes while Vanilla map follows its c
   expect(await applySharing(true)).toBe(false);
   await selectChart("b");
   await expect(grid).not.toBeChecked();
-  await expect(manual).not.toBeChecked();
+  await expect(manual).toBeChecked();
   await expect(vanilla).not.toBeChecked();
   expect(await picture()).not.toBe(original);
   const { width, height } = await chartroom.canvas.boundingBox();
   await chartroom.clickChart(width / 2, height / 2);
-  await expect(page.locator("#track-inspector")).toBeHidden();
+  await expect(page.locator("#track-inspector")).toBeVisible();
+  await chartroom.press("Escape");
 
   await grid.evaluate((input) => input.click());
   await selectChart("a");
   await expect(grid).toBeChecked();
   await expect(vanilla).toBeChecked();
+  await expect(manual).not.toBeChecked();
   expect(await applySharing(false)).toBe(true);
   await expect(grid).not.toBeChecked();
   await selectChart("b");
@@ -705,7 +707,7 @@ test("sharing View settings remembers both modes while Vanilla map follows its c
   await chartroom.saved();
   await page.reload();
   await expect(grid).toBeChecked();
-  await expect(manual).not.toBeChecked();
+  await expect(manual).toBeChecked();
   await expect(vanilla).not.toBeChecked();
 });
 
@@ -1043,6 +1045,54 @@ test("View hides each tool's items, and its parts wait for them", async ({ chart
   await expect(page.locator('.app-menu[data-menu="view"]'), "checkboxes leave the menu open").toHaveAttribute("open", "");
 });
 
+test("a blind live session never centres on an earlier position", async ({ chartroom, page }) => {
+  const runs = [
+    '{"type":"position","lat":-11,"lon":42,"day":1,"hour":12}\n' +
+    '{"type":"navigation","preset":"NavigatorOnly","recording":true,"estimates":true,"navigator":false,"automatic":false,"manual":false}\n'
+  ];
+  const before = { lat: 20, lon: 0, zoom: 300 };
+  await chartroom.open(seaWith({ view: before, track: [] }), { recording: { name: "slot1.jsonl", runs } });
+  await page.locator('[data-menu="voyage"] summary').click();
+  await page.locator("#follow-track").click();
+  await expect(page.locator("#navigation-status")).toContainText("Navigator unavailable");
+  const after = await chartroom.chart();
+  expect(after.track).toHaveLength(0);
+  expect(after.view).toMatchObject(before);
+});
+
+test("overlapping rough circles cycle without moving their centres", async ({ chartroom, page }) => {
+  const features = ["Crab Beach", "Dead Cove"].map((name, i) => ({
+    id: "circle-" + i, name, lat: 20, lon: 0, rangeNm: 70
+  }));
+  await chartroom.open(seaWith({ view: { lat: 20, lon: 0, zoom: 300 }, features }));
+  const { width, height } = await chartroom.canvas.boundingBox();
+  for (const name of ["Crab Beach", "Dead Cove", "Crab Beach"]) {
+    await chartroom.clickChart(width / 2 + 150, height / 2);
+    await expect(page.locator("#feature-name")).toHaveValue(name);
+  }
+  await chartroom.clickChart(width / 2 + 80, height / 2);
+  await expect(page.locator("#feature-inspector")).toBeHidden();
+});
+
+test("rough circle selects from its rim and keeps its style", async ({ chartroom, page }) => {
+  await chartroom.open();
+  await chartroom.press("a");
+  await chartroom.dragChart({ x: 500, y: 400 }, { x: 650, y: 400 });
+  await page.locator("#feature-name").blur();
+  await chartroom.press("Escape");
+  await chartroom.press("v");
+  await chartroom.clickChart(500, 550);
+  await expect(page.locator("#feature-range")).toBeVisible({ timeout: 1500 });
+  const radius = (await chartroom.chart()).features[0].rangeNm;
+  await chartroom.dragChart({ x: 500, y: 550 }, { x: 500, y: 580 });
+  expect((await chartroom.chart()).features[0].rangeNm).toBeGreaterThan(radius);
+  await page.locator("#area-color").selectOption("blue");
+  await page.locator("#area-fill").uncheck();
+  await page.locator("#item-filter").selectOption("area");
+  await expect(page.locator("#feature-list .feature-row")).toHaveCount(1);
+  expect((await chartroom.chart()).features[0]).toMatchObject({ areaColor: "blue", areaFill: false });
+});
+
 test("a measure line can be kept as a coloured chart line", async ({ chartroom, page }) => {
   await chartroom.open();
   await chartroom.press("m");
@@ -1050,12 +1100,15 @@ test("a measure line can be kept as a coloured chart line", async ({ chartroom, 
   await page.locator("#keep-measure").click();
   await expect(page.locator("#line-colour-row")).toBeVisible();
   await page.locator("#line-colour").selectOption("green");
+  await page.locator("#line-name").fill("Crab Beach bearing", { timeout: 1500 });
+  await page.locator("#line-name").blur();
+  await expect(page.locator("#feature-list")).toContainText("Crab Beach bearing");
   await chartroom.press("m");
   await chartroom.dragChart({ x: 400, y: 300 }, { x: 600, y: 300 });
   const chart = await chartroom.chart();
   expect(chart.measures).toHaveLength(1);
   expect(chart.segments).toHaveLength(1);
-  expect(chart.segments[0].color).toBe("green");
+  expect(chart.segments[0]).toMatchObject({ color: "green", name: "Crab Beach bearing" });
 });
 
 test("a saved route takes new waypoints from its last one", async ({ chartroom, page }) => {
@@ -1206,6 +1259,8 @@ test("the navigator's track is drawn while following, hides with its layer and c
   await expect.poll(drawn).toBeGreaterThan(0);
   expect((await chartroom.chart()).view.lat).toBeCloseTo(30.3, 1);
   await menu("voyage").click();
+  await page.locator("#layer-track").uncheck();
+  await expect(page.locator("#layer-navigator-track")).toBeEnabled();
   await page.locator("#layer-navigator-track").uncheck();
   await page.keyboard.press("Escape");
   await redraw();
@@ -1340,6 +1395,12 @@ test("the Map menu holds the map layers, and mod islands are switched on by hand
   await capeMercy.check();
   await capeMercyIce.check();
   await expect.poll(async () => (await chartroom.chart()).layers.modCapeMercyIce).toBe(true);
+  const tartessianIsles = page.locator("#layer-mod-tartessian-isles");
+  await expect(tartessianIsles).toBeVisible();
+  await expect(tartessianIsles).toBeEnabled();
+  await expect(tartessianIsles).not.toBeChecked();
+  await tartessianIsles.check();
+  await expect.poll(async () => (await chartroom.chart()).layers.modTartessianIsles).toBe(true);
 });
 
 test("the macOS app offers live following too", async ({ chartroom, page }) => {
@@ -1757,4 +1818,68 @@ test("selecting overlapping navigator fixes offers Plot location, hides them, an
   const afterDelete = await chartroom.chart();
   expect(afterDelete.track).toHaveLength(0);
   expect(afterDelete.navigatorFixes.every((fix) => fix.hidden !== true)).toBe(true);
+});
+
+
+test("individual item visibility eye toggle, Restore All, and optional automatic centring", async ({ chartroom, page }) => {
+  await chartroom.open(seaWith({
+    view: { lat: 30, lon: 0, zoom: 20 },
+    features: [
+      { id: "loc-sage", name: "Sage Hills", lat: 36, lon: 15, rangeNm: 0, notes: "", day: "", time: "", showIsland: true },
+      { id: "area-np1", name: "New Port", lat: 36, lon: 15, rangeNm: 69, notes: "", day: "", time: "", showIsland: true },
+      { id: "area-s1", name: "Sanctuary", lat: 36, lon: 15, rangeNm: 97, notes: "", day: "", time: "", showIsland: true },
+      { id: "area-s2", name: "Sanctuary", lat: 37, lon: 16, rangeNm: 68, notes: "", day: "", time: "", showIsland: true }
+    ]
+  }));
+
+  // Clicking the eye toggles visibility without selecting or moving the chart.
+  const initialView = (await chartroom.chart()).view;
+  const npEye = page.locator("#feature-list .feature-row", { hasText: "New Port" }).locator(".feature-eye");
+  await npEye.click();
+  await expect(page.locator("#feature-list .feature-row.selected")).toHaveCount(0);
+  await expect(page.locator("#feature-list .feature-row", { hasText: "New Port" })).toHaveClass(/hidden-item/);
+  const afterEyeView = (await chartroom.chart()).view;
+  expect(afterEyeView.lat).toBe(initialView.lat);
+  expect(afterEyeView.lon).toBe(initialView.lon);
+
+  // Clicking the eye on a selected item applies to the whole selection.
+  const sancRows = page.locator("#feature-list .feature-row", { hasText: "Sanctuary" });
+  await sancRows.nth(0).locator(".feature-row-main").click();
+  await sancRows.nth(1).locator(".feature-row-main").click({ modifiers: ["Control"] });
+  await sancRows.nth(0).locator(".feature-eye").click();
+  const afterMultiHide = await chartroom.chart();
+  expect(afterMultiHide.features.find((f) => f.id === "area-s1").chartHidden).toBe(true);
+  expect(afterMultiHide.features.find((f) => f.id === "area-s2").chartHidden).toBe(true);
+
+  // Restore All restores all individually hidden items and supports undo.
+  await expect(page.locator("#show-all-on-chart")).toBeEnabled();
+  await page.locator("#show-all-on-chart").click();
+  await expect(page.locator("#show-all-on-chart")).toBeDisabled();
+  const afterShowAll = await chartroom.chart();
+  expect(afterShowAll.features.every((f) => !f.chartHidden)).toBe(true);
+
+  // Undo restores the hidden state.
+  await page.keyboard.press("Control+z");
+  const afterUndo = await chartroom.chart();
+  expect(afterUndo.features.find((f) => f.id === "area-s1").chartHidden).toBe(true);
+});
+
+test("single-clicking a list row selects without centering, and double-clicking centers the chart", async ({ chartroom, page }) => {
+  const ws = seaWith({
+    view: { lat: 20, lon: -10, zoom: 15 },
+    features: [
+      { id: "loc-far", name: "Far Port", lat: 40, lon: 25, rangeNm: 0, notes: "", day: "", time: "", showIsland: true }
+    ]
+  });
+  await chartroom.open(ws);
+  const rowMain = page.locator("#feature-list .feature-row", { hasText: "Far Port" }).locator(".feature-row-main");
+  await rowMain.click();
+  const afterSingle = (await chartroom.chart()).view;
+  expect(afterSingle.lat).toBe(20);
+  expect(afterSingle.lon).toBe(-10);
+
+  await rowMain.click();
+  const afterDouble = (await chartroom.chart()).view;
+  expect(afterDouble.lat).toBe(40);
+  expect(afterDouble.lon).toBe(25);
 });

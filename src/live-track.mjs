@@ -1,12 +1,12 @@
 // Follows Voyage Recorder or Coordinate Viewer as it records: the desktop host finds or asks for the file,
 // watches it and sends each new run of lines.
-import { isVoyageRecorderText, parseTrackText, readVoyageRecorder, useGameClock } from "./model.mjs";
+import { trackLayerShown, isVoyageRecorderText, parseTrackText, readVoyageRecorder, useGameClock } from "./model.mjs";
 import { addRecordingExtras, applyMarks, discoveredMarks, hasMarks } from "./discoveries.mjs";
 import { elements, showToast } from "./dom.mjs";
 import { activeChart, appendOutsideHistory, changeOutsideHistory, host, insertOutsideHistory, live, persist, revealLayer, workspace } from "./state.mjs";
 import { joinRecording } from "./track.mjs";
 import { centerOn, drawChart } from "./render.mjs";
-import { renderEverything } from "./panels.mjs";
+import { renderEverything, renderLayerControls } from "./panels.mjs";
 
 // The chart that receives the positions, kept when another chart is opened meanwhile.
 let followedChartId = null;
@@ -37,6 +37,7 @@ export function initLiveTrack() {
   host.on("track-following", ({ name, chartId, resumed }) => {
     followedChartId = String(chartId ?? "");
     live.following = true;
+    live.navigation = null;
     awaitingFirst = resumed !== true;
     wholeFile = resumed !== true;
     carry.newSession = false;
@@ -72,6 +73,8 @@ export function initLiveTrack() {
   host.on("track-stopped", () => {
     followedChartId = null;
     live.following = false;
+    live.navigation = null;
+    elements["navigation-status"].hidden = true;
     renderButton();
     showToast(stopReason ?? "Stopped following the recording.");
     stopReason = null;
@@ -102,6 +105,10 @@ function addPositions(text) {
     else points = parseTrackText(text, carry);
   } catch {
     return;
+  }
+  if (found.navigation) {
+    live.navigation = { chartId: chart.id, status: found.navigation };
+    if (chart === activeChart()) renderLayerControls();
   }
   if (found.stoppedAtNewGame) {
     stopReason = "A new game started in this save slot. Following stopped; choose Follow live (Voyage Recorder) again to chart it.";
@@ -145,7 +152,7 @@ function addPositions(text) {
   if (first) {
     awaitingFirst = false;
     // Reveal the first position when the chart's own layers are in use.
-    revealLayer(chart, "track", latest);
+    if (latest.source !== "voyage") revealLayer(chart, "track", latest);
     points = joinFirstRun(chart, points);
   }
   appendOutsideHistory(chart, "track", points);
@@ -155,7 +162,7 @@ function addPositions(text) {
   if (chart !== activeChart()) return;
   renderEverything();
   // The chart opens on where the boat is when following starts.
-  if (first) centerOn(latest);
+  if (first && trackLayerShown(chart, latest)) centerOn(latest);
 }
 
 // Automatic discoveries change the chart outside undo, like the positions.

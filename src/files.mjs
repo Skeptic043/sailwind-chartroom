@@ -15,7 +15,7 @@ export function importTrackText(text) {
   if (voyage?.keys) workspace.settings.recorderKeys = voyage.keys;
   commit((chart) => {
     for (const point of points) chart.track.push(point);
-    if (points.length) revealLayer(chart, "track", points[0]);
+    if (points.length && !voyage) revealLayer(chart, "track", points[0]);
     // Ports, landfalls and missions become marks too, as when following the recording.
     if (!voyage) return;
     // Its miles follow the game clock it was recorded at (TimeScale), so the chart counts the same miles.

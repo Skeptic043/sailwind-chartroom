@@ -1,6 +1,7 @@
 import { renderArtPanel } from "./art.mjs";
 // Renders the side panels: chart header, layers, route summary, inspectors and the chart item list.
-import { NAVIGATOR_TOOLS, navigatorToolLabel, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, isLocked, itemForRef, listedRefs, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
+import { NAVIGATOR_TOOLS, navigatorToolLabel, terraIncognitaRecorded, anchorTarget, anemometerWind, isEncounter, bearingDegrees, chartItemFocusPoint, distanceNm, formatCoordinate, formatDuration, hasChartHiddenItems, isChartHidden, isLocked, itemForRef, listedRefs, savedRouteForPoint, searchExtent, summarizeRoute, trackWindText } from "./model.mjs";
+import { toggleItemChartHidden } from "./edits.mjs";
 import { activeWindOptions, analyzeLegWind, analyzeRouteWind } from "./wind-analysis.mjs";
 import { assignedIsland, islandById, searchIsland, visibleIsland } from "./islands.mjs";
 import { assignedBoats } from "./boats.mjs";
@@ -125,8 +126,12 @@ export const LAYER_CONTROLS = Object.freeze([
   ["layer-track-voyage-automatic", "trackVoyageAutomaticLocations", ["track", "trackVoyageRecorder"]],
   ["layer-track-voyage-manual", "trackVoyageManualLocations", ["track", "trackVoyageRecorder"]],
   ["layer-track-winds", "trackWinds", ["track"]],
-  ["layer-navigator-fixes", "navigatorFixes", ["track"]],
-  ["layer-navigator-track", "navigatorTrack", ["track"]],
+  ["layer-race", "trackRaceMarkers", ["track", "trackVoyageRecorder"]],
+  ["plot-ports", "plotPorts", []],
+  ["plot-landfalls", "plotLandfalls", []],
+  ["plot-missions", "plotMissions", []],
+  ["layer-navigator-fixes", "navigatorFixes", []],
+  ["layer-navigator-track", "navigatorTrack", []],
   ["layer-vanilla", "vanillaMap", []],
   ["layer-secrets", "secretIslands", ["vanillaMap"]],
   ["layer-mod-bottleneck", "modBottleneck", []],
@@ -134,15 +139,25 @@ export const LAYER_CONTROLS = Object.freeze([
   ["layer-mod-cape-mercy-ice", "modCapeMercyIce", []],
   ["layer-mod-huelva", "modHuelva", []],
   ["layer-mod-tamarack", "modTamarack", []],
+  ["layer-mod-tartessian-isles", "modTartessianIsles", []],
   ["layer-terra-incognita", "terraIncognita", []],
   ["layer-trade-winds", "tradeWinds", []],
   ["layer-expanded-winds", "expandedWinds", ["tradeWinds"]],
   ["layer-climate-winds", "climateWinds", []]
 ]);
 
-function renderLayerControls() {
+export function renderLayerControls() {
   const chart = activeChart();
   const layers = viewLayers(chart);
+  const status = live.following && live.navigation?.chartId === chart.id ? live.navigation.status : null;
+  const heading = elements["navigation-status"];
+  heading.hidden = !status;
+  if (status) {
+    const mode = String(status.preset).replace(/([a-z])([A-Z])/g, "$1 $2");
+    const state = !status.recording ? "Stopped" : status.estimates && !status.navigator ? "Navigator unavailable" : "Recording";
+    heading.textContent = mode + " - " + state;
+    if (!status.recording) heading.textContent += " (automatic readings paused)";
+  }
   const shown = (key) => layers[key];
   for (const [elementId, key, parents] of LAYER_CONTROLS) {
     elements[elementId].checked = layers[key];
@@ -347,6 +362,9 @@ export function renderInspector() {
     elements["feature-lon"].value = item.lon.toFixed(4);
     elements["feature-day"].value = item.day;
     elements["feature-time"].value = item.time;
+    elements["area-style"].hidden = !isArea;
+    elements["area-color"].value = item.areaColor || "";
+    elements["area-fill"].checked = item.areaFill !== false;
     elements["feature-range"].value = item.rangeNm || "";
     elements["feature-range-row"].hidden = !isArea;
     elements["feature-icon-row"].hidden = !encounter;
@@ -491,6 +509,9 @@ function renderSavedRouteInspector(route) {
 
 function renderMeasureInspector(measure, kept) {
   elements["measure-kind"].textContent = kept ? "Chart line" : "Measure line";
+  elements["line-details"].hidden = !kept;
+  elements["line-name"].value = measure.name || "";
+  elements["line-label"].checked = !!measure.showName;
   elements["line-colour-row"].hidden = !kept;
   elements["line-colour"].value = measure.color ?? "";
   elements["keep-measure"].hidden = kept;
@@ -548,8 +569,9 @@ function withDayTime(detail, item) {
   return item.day || item.time ? `${detail} · ${[item.day && `Day ${item.day}`, item.time].filter(Boolean).join(" ")}` : detail;
 }
 
-// The row a Shift-click in the chart items list extends from.
+// The row a Shift-click in the chart items list extends from, and the last single-click for double-click centering.
 let listAnchor = null;
+let lastRowClick = { key: "", time: 0 };
 
 export function renderFeatureList() {
   const query = elements["feature-search"].value.trim().toLowerCase();
@@ -565,7 +587,9 @@ export function renderFeatureList() {
   const items = [
     ...chart.features.map((item) => {
       const boats = assignedBoats(item);
-      const location = item.rangeNm ? `Area · ${formatNm(item.rangeNm)} nm radius` : assignedIsland(item)?.name ?? (item.day ? `Day ${item.day}${item.time ? ` ${item.time}` : ""}` : LOCATION_ICONS[item.icon]?.label ?? "Location");
+      const centre = item.rangeNm && chart.features.find((other) => !other.rangeNm && other.name &&
+        other.lat === item.lat && other.lon === item.lon);
+      const location = item.rangeNm ? `Area · ${formatNm(item.rangeNm)} nm radius${centre ? " - " + centre.name : ""}` : assignedIsland(item)?.name ?? (item.day ? `Day ${item.day}${item.time ? ` ${item.time}` : ""}` : LOCATION_ICONS[item.icon]?.label ?? "Location");
       return { kind: "feature", item, name: item.name || (item.rangeNm ? "Rough area" : "Location"), detail: boats.length ? `${location} · ${boatNames(boats)}` : location, marker: boats.length ? "⛵" : visibleIsland(item) ? "◈" : item.rangeNm ? "◎" : "●" };
     }),
     ...chart.route.map((item, index) => ({ kind: "route", item, name: item.name || `Waypoint ${index + 1}`, detail: withDayTime("Route waypoint", item), marker: "◆" })),
@@ -579,7 +603,7 @@ export function renderFeatureList() {
     })),
     ...chart.searches.map((item) => ({ kind: "search", item, name: item.label || "Search area", detail: `${formatDirection(item.bearing)} · ${formatNm(item.distanceNm)} nm${assignedBoats(item).length ? ` · ${boatNames(assignedBoats(item))}` : ""}`, marker: "⌖" })),
     ...chart.measures.map((item) => ({ kind: "measure", item, name: "Measure line", detail: `${formatNm(distanceNm(item, item.end))} nm · ${formatBearing(bearingDegrees(item, item.end))}`, marker: "↔" })),
-    ...chart.segments.map((item) => ({ kind: "line", item, name: `Kept ${item.color} line`, detail: `${formatNm(distanceNm(item, item.end))} nm · ${formatBearing(bearingDegrees(item, item.end))}`, marker: "╱" })),
+    ...chart.segments.map((item) => ({ kind: "line", item, name: item.name || `Kept ${item.color} line`, detail: `${formatNm(distanceNm(item, item.end))} nm · ${formatBearing(bearingDegrees(item, item.end))}`, marker: "╱" })),
     ...chart.winds.map((item) => ({ kind: "wind", item, name: item.label || "Wind", detail: withDayTime(`Flows toward ${formatDirection(item.bearing)}`, item), marker: "➤" })),
     ...chart.artwork.map((item) => ({ kind: "art", item, name: item.name || "Artwork", detail: "Image", marker: "▧" })),
     ...drawings
@@ -589,25 +613,36 @@ export function renderFeatureList() {
     ...chart.drPositions.map((item) => ({ kind: "dr", item, name: item.label || "DR position", detail: [formatGameTime(item.t), item.sigmaNm > 0 ? `±${formatNm(item.sigmaNm)} nm` : ""].filter(Boolean).join(" · ") || "Dead reckoning", marker: "◓" })),
     ...chart.navigatorTrack.map((item) => ({ kind: "leg", item, name: item.name || "Dead reckoning leg", detail: [formatGameTime(item.t), `${formatBearing(item.heading)}, ${Number(item.knots.toFixed(1))} kn`].join(" · "), search: item.navigator, marker: "╌" }))
   ];
-  const shown = items.filter((entry) => (filter === "all" || entry.kind === filter)
+  const groupOf = (entry) => entry.kind === "feature" && entry.item.rangeNm ? "area" : entry.kind;
+  const shown = items.filter((entry) => (filter === "all" || groupOf(entry) === filter)
     && `${entry.name} ${entry.detail} ${assignedBoats(entry.item).map((boat) => boat.provider).join(" ")} ${entry.item.notes ?? ""} ${entry.search ?? ""}`.toLowerCase().includes(query));
   elements["feature-count"].textContent = chart.features.length + chart.route.length + chart.savedRoutes.length + chart.searches.length + chart.measures.length + chart.segments.length + chart.winds.length + chart.drPositions.length + chart.notes.length + chart.artwork.length + drawings.length + chart.navigatorFixes.length + chart.navigatorTrack.length;
   const refs = listedRefs(chart, selectedRefs());
   // A phone can't change a synced chart while the game is closed: only the PC keeps the change for it.
-  elements["hide-from-list"].disabled = !refs.length || (host.device && isReadOnly(chart));
+  const deviceLocked = host.device && isReadOnly(chart);
+  elements["hide-from-list"].disabled = !refs.length || deviceLocked;
   elements["hide-from-list"].textContent = refs.length && refs.every((ref) => itemForRef(chart, ref).unlisted) ? "Show in list" : "Hide from list";
+  elements["show-all-on-chart"].disabled = !hasChartHiddenItems(chart) || deviceLocked;
+  const eyeShownSvg = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.2 6.5-4.2S14.5 8 14.5 8s-2.5 4.2-6.5 4.2S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>`;
+  const eyeHiddenSvg = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.2 6.5-4.2S14.5 8 14.5 8s-2.5 4.2-6.5 4.2S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5L13.5 2.5"/></svg>`;
   const row = (entry) => {
     const { kind, item } = entry;
     const focus = kind === "fix" ? fixFocus(chart, item) : chartItemFocusPoint(kind, item);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `feature-row kind-${kind}${item.hidden ? " hidden-item" : ""}${isSelected(kind, item.id) ? " selected" : ""}${selection?.kind === kind && selection.id === item.id ? " is-primary" : ""}`;
-    button.innerHTML = `<span class="marker"></span><span><strong></strong><small></small></span><span class="coords"></span>`;
-    button.querySelector(".marker").textContent = entry.marker;
-    button.querySelector("strong").textContent = entry.name;
-    button.querySelector("small").textContent = isLocked(chart, { kind, id: item.id }) ? `${entry.detail} · Locked` : entry.detail;
-    button.querySelector(".coords").textContent = `${focus.lat.toFixed(1)}°, ${focus.lon.toFixed(1)}°`;
-    button.addEventListener("click", (event) => {
+    const hiddenOnChart = isChartHidden(kind, item);
+    const subdued = hiddenOnChart || item.hidden === true;
+    const wrapper = document.createElement("div");
+    wrapper.className = `feature-row kind-${kind}${subdued ? " hidden-item" : ""}${isSelected(kind, item.id) ? " selected" : ""}${selection?.kind === kind && selection.id === item.id ? " is-primary" : ""}`;
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "feature-row-main";
+    main.innerHTML = `<span class="marker"></span><span><strong></strong><small></small></span><span class="coords"></span>`;
+    const marker = main.querySelector(".marker");
+    marker.textContent = groupOf(entry) === "area" ? "\u25cc" : entry.marker;
+    if (item.areaColor) marker.style.color = mapPalette().lines[item.areaColor];
+    main.querySelector("strong").textContent = entry.name;
+    main.querySelector("small").textContent = isLocked(chart, { kind, id: item.id }) ? `${entry.detail} · Locked` : entry.detail;
+    main.querySelector(".coords").textContent = `${focus.lat.toFixed(1)}°, ${focus.lon.toFixed(1)}°`;
+    main.addEventListener("click", (event) => {
       const anchor = listAnchor && isSelected(listAnchor.kind, listAnchor.id) ? listAnchor : selection;
       // A grouped drawing's row stands for whichever of its strokes was picked on the chart.
       const group = anchor?.kind === "stroke" && itemForRef(chart, anchor)?.groupId;
@@ -616,18 +651,36 @@ export function renderFeatureList() {
         const to = rowsShown.indexOf(entry);
         selectItems(rowsShown.slice(Math.min(from, to), Math.max(from, to) + 1).map((shown) => ({ kind: shown.kind, id: shown.item.id })), { kind, id: item.id });
         listAnchor = { kind: anchor.kind, id: anchor.id };
+        lastRowClick = { key: "", time: 0 };
         return;
       }
       const additive = event.ctrlKey || event.metaKey;
+      const now = Date.now();
+      const rowKey = `${kind}:${item.id}`;
+      const isDouble = !additive && !event.shiftKey && lastRowClick.key === rowKey && now - lastRowClick.time <= 400;
+      lastRowClick = isDouble ? { key: "", time: 0 } : { key: rowKey, time: now };
       listAnchor = { kind, id: item.id };
       selectItem(kind, item.id, { additive });
-      if (!additive && !event.shiftKey && !(kind === "art" && item.fixed)) centerOn(focus);
+      if (isDouble && !(kind === "art" && item.fixed)) centerOn(focus);
     });
-    return button;
+    const eye = document.createElement("button");
+    eye.type = "button";
+    eye.className = `feature-eye${hiddenOnChart ? " is-hidden" : ""}`;
+    eye.disabled = deviceLocked;
+    eye.setAttribute("aria-pressed", String(hiddenOnChart));
+    eye.setAttribute("aria-label", hiddenOnChart ? `Show ${entry.name} on chart` : `Hide ${entry.name} on chart`);
+    eye.title = hiddenOnChart ? "Show on chart" : "Hide on chart";
+    eye.innerHTML = hiddenOnChart ? eyeHiddenSvg : eyeShownSvg;
+    eye.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleItemChartHidden(kind, item.id);
+    });
+    wrapper.append(main, eye);
+    return wrapper;
   };
   // The type filter's choices name the groups and set their order. The hidden group comes last.
   const groups = [...elements["item-filter"].options].filter((option) => option.value !== "all")
-    .map((option) => ({ id: option.value, label: option.textContent, entries: shown.filter((entry) => entry.kind === option.value && !entry.item.unlisted) }));
+    .map((option) => ({ id: option.value, label: option.textContent, entries: shown.filter((entry) => groupOf(entry) === option.value && !entry.item.unlisted) }));
   groups.push({ id: "hidden", label: "Hidden from list", entries: shown.filter((entry) => entry.item.unlisted) });
   // Items are kept in the order they were added.
   const { itemSort } = workspace.settings;

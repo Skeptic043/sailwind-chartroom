@@ -68,6 +68,10 @@ The Tamarack Island and Dalkey Barrier Reef outline is traced from the elevation
 
 The Cape Mercy outline is traced from the ground grid (`CapeMercy/cm_ground.bin`) shipped with [UnpaidNPC-SD/cape-mercy](https://github.com/UnpaidNPC-SD/cape-mercy) (`v0.8.3`), licensed under the MIT License (Copyright (c) 2026 UnpaidNPC-SD).
 
+## The Tartessian Isles
+
+The Puerto Monteblanco outline is traced from the `puerto_monteblanco_terrain` heightmap in the `tartessian_isles` AssetBundle shipped with [FluffyJesus/The-Tartessian-Isles](https://github.com/FluffyJesus/The-Tartessian-Isles) (`0.1.1`), licensed under the MIT License (Copyright (c) 2026 FluffyJesus).
+
 ## Sailwind theme paper and scroll
 
 The files in `assets/sailwind` were cropped, resized, rotated and darkened from these images, both

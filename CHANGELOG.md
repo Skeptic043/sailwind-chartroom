@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.20.0
+
+### New
+- Hide or show individual items on the chart with the new eye button in `Chart items`, with a `Restore All` button to show all hidden items (thanks Dixit on Discord for the suggestion)
+- Single-clicking an item in `Chart items` selects it without moving the chart, and double-clicking centers the chart on it (thanks Dixit on Discord for the suggestion)
+- Added `Dim unselected items of the same type` and a `Dimmed item opacity` slider under `Settings` -> `Navigation` (thanks Dixit on Discord for the suggestion)
+- Rough areas can be selected now by clicking the dotted edge. They can also be assigned a color, and the area fill can be disabled. Rough areas also now have their own group in `Chart items` (thanks Dixit on Discord)
+- Kept `Measure` lines can now be named (thanks Dixit on Discord)
+- Choose which ports, landfalls, and mission hints are plotted in the `Voyage` menu
+- Moved tools, route settings, and Voyage Recorder options to the `Navigation` tab in `Settings`
+- Added Puerto Monteblanco from [The Tartessian Isles](https://github.com/FluffyJesus/The-Tartessian-Isles) to the island library and `Map` menu
+
 ## 0.19.0
 
 ### New

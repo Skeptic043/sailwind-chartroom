@@ -180,7 +180,7 @@ export function drawAreaDraft(palette) {
   const center = worldToScreen(pointerState.center);
   const edge = worldToScreen(hoverTarget);
   context.save();
-  drawAreaCircle(pointerState.center, rangeNm, true, palette);
+  drawAreaCircle({ ...pointerState.center, ...workspace.settings.areaStyle }, rangeNm, true, palette);
   context.strokeStyle = palette.select;
   context.lineWidth = 1;
   drawLine(center, edge);
@@ -261,8 +261,10 @@ export function drawMeasure(palette) {
     if (hoverTarget) drawMeasureLine(measureStart, hoverTarget, true, palette);
     return;
   }
-  if (!viewLayers().measure) return;
-  for (const item of activeChart().measures) drawMeasureLine(item, item.end, isSelected("measure", item.id), palette);
+  const chart = activeChart();
+  const layers = viewLayers(chart);
+  if (!layers.measure) return;
+  for (const item of shownItems(chart, "measure", layers)) drawMeasureLine(item, item.end, isSelected("measure", item.id), palette);
 }
 
 // A new measurement replaces the last one and is selected so Delete removes it.
@@ -661,6 +663,10 @@ export function endPointer(event) {
     return;
   }
   if (pointerState.type === "art-handle" || pointerState.type === "move-items" || pointerState.type === "resize-area" || pointerState.type === "line-end") {
+    if (pointerState.type === "resize-area" && !pointerState.moved) {
+      const hit = findHit(pointerState.start.x, pointerState.start.y, { cycle: true });
+      if (hit) selectItem(hit.kind, hit.id);
+    }
     // Clicking a note without dragging it opens its popout. Clicking an encounter opens the same popout for its notes.
     if (pointerState.type === "move-items" && !pointerState.moved && selectedKeys.size === 1) {
       if (selection?.kind === "note") openNote(selection.id);

@@ -32,6 +32,8 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     private let interfaceSize = NSPopUpButton()
     private let checkUpdates = NSButton(checkboxWithTitle: "Check for updates when Chartroom starts", target: nil, action: nil)
     private let clearReachedAreas = NSButton(checkboxWithTitle: "Clear search areas and rough areas for places you reach", target: nil, action: nil)
+    private let dimUnselectedSameType = NSButton(checkboxWithTitle: "Dim unselected items of the same type", target: nil, action: nil)
+    private let dimUnselectedOpacity = NSSlider(value: 35, minValue: 5, maxValue: 90, target: nil, action: nil)
     private let shareViewSettings = NSButton(checkboxWithTitle: "Share View settings across charts", target: nil, action: nil)
     private let followGameChart = NSButton(checkboxWithTitle: "Automatically swap charts to follow Chartroom at Sea", target: nil, action: nil)
     private let followDesktopChart = NSButton(checkboxWithTitle: "Automatically swap mobile devices to follow desktop", target: nil, action: nil)
@@ -57,6 +59,9 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         fill(seasonCalendar, settings.seasonCalendars.map(\.label), selected: settings.seasonCalendars.firstIndex { $0.id == settings.seasonCalendar })
         checkUpdates.state = settings.checkForUpdates ? .on : .off
         clearReachedAreas.state = settings.clearReachedAreas ? .on : .off
+        dimUnselectedSameType.state = settings.dimUnselectedSameType ? .on : .off
+        dimUnselectedOpacity.integerValue = min(90, max(5, settings.dimUnselectedOpacity))
+        dimUnselectedOpacity.isEnabled = settings.dimUnselectedSameType
         shareViewSettings.state = settings.shareViewSettings ? .on : .off
         followGameChart.state = settings.followGameChart ? .on : .off
         followDesktopChart.state = settings.followDesktopChart ? .on : .off
@@ -70,6 +75,8 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             shareViewSettings, followGameChart, followDesktopChart,
             heading("Tools"),
             grid([[NSTextField(labelWithString: "Compass points"), searchPoints]]),
+            dimUnselectedSameType,
+            grid([[NSTextField(labelWithString: "Dimmed item opacity"), dimUnselectedOpacity]]),
             heading("Voyage Recorder"), clearReachedAreas,
             heading("Updates"), checkUpdates,
             heading("Mods"),
@@ -134,7 +141,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         tabView.addTabViewItem(makeTabItem("Theme", content: themeStack))
         tabView.addTabViewItem(makeTabItem("Shortcuts", content: shortcutsStack))
 
-        for control in [searchPoints, interfaceSize, iconSize, seasonCalendar, checkUpdates, clearReachedAreas, shareViewSettings, followGameChart, followDesktopChart] as [NSControl] {
+        for control in [searchPoints, interfaceSize, iconSize, seasonCalendar, checkUpdates, clearReachedAreas, dimUnselectedSameType, dimUnselectedOpacity, shareViewSettings, followGameChart, followDesktopChart] as [NSControl] {
             control.target = self
             control.action = #selector(settingChanged)
         }
@@ -352,6 +359,9 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         applied.customColors = customColors.filter { !$0.value.isEmpty }
         applied.searchPoints = AppSettings.compassPoints[max(0, searchPoints.indexOfSelectedItem)]
         applied.clearReachedAreas = clearReachedAreas.state == .on
+        applied.dimUnselectedSameType = dimUnselectedSameType.state == .on
+        dimUnselectedOpacity.isEnabled = applied.dimUnselectedSameType
+        applied.dimUnselectedOpacity = min(90, max(5, dimUnselectedOpacity.integerValue))
         applied.shareViewSettings = shareViewSettings.state == .on
         applied.followGameChart = followGameChart.state == .on
         applied.followDesktopChart = followDesktopChart.state == .on

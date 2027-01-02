@@ -125,7 +125,7 @@ export function setViewLayer(key, shown) {
   if (workspace.settings.shareViewSettings && !isChartOnlyLayer(key)) {
     workspace.settings.sharedViewLayers[key] = shown;
   } else {
-    activeChart().layers[key] = shown;
+    changeOutsideHistory(activeChart(), (chart) => { chart.layers[key] = shown; });
   }
   persist();
   views.everything();

@@ -90,7 +90,8 @@ test("import, style, duplicate and reload a single embedded image", async ({ cha
   expect((await chartroom.chart()).artwork[0].opacity).toBe(20);
   await chartroom.press("Control+z");
   expect((await chartroom.chart()).artwork[0].opacity).toBe(100);
-  await page.locator("#feature-list .kind-art").click();
+  await page.locator("#feature-list .kind-art .feature-row-main").click();
+  await page.locator("#feature-list .kind-art .feature-row-main").click();
   await page.locator('[data-art="style"]').selectOption("parchment");
   const fixed = page.getByLabel("Pin to view");
   const box = await fixed.boundingBox();

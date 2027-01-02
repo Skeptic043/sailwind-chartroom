@@ -27,6 +27,8 @@ internal sealed class SettingsWindow
     private readonly CheckButton followDesktopChart;
     private readonly CheckButton checkUpdates;
     private readonly CheckButton clearReachedAreas;
+    private readonly CheckButton dimUnselectedSameType;
+    private readonly SpinButton dimUnselectedOpacity;
     private readonly CheckButton limitNavigatorFixes;
     private readonly SpinButton navigatorFixLimit;
     private readonly Button resetThemeColors;
@@ -121,6 +123,17 @@ internal sealed class SettingsWindow
         clearReachedAreas = CheckButton.NewWithLabel("Clear search areas and rough areas for places you reach");
         clearReachedAreas.SetActive(current.ClearReachedAreas);
         navBox.Append(clearReachedAreas);
+        dimUnselectedSameType = CheckButton.NewWithLabel("Dim unselected items of the same type");
+        dimUnselectedSameType.SetActive(current.DimUnselectedSameType);
+        navBox.Append(dimUnselectedSameType);
+        var dimRow = Box.New(Orientation.Horizontal, 8);
+        dimRow.Append(Label.New("Dimmed item opacity (%)"));
+        dimUnselectedOpacity = SpinButton.NewWithRange(5, 90, 5);
+        dimUnselectedOpacity.SetValue(Math.Clamp(current.DimUnselectedOpacity, 5, 90));
+        dimUnselectedOpacity.SetSensitive(current.DimUnselectedSameType);
+        dimUnselectedSameType.OnToggled += (_, _) => dimUnselectedOpacity.SetSensitive(dimUnselectedSameType.GetActive());
+        dimRow.Append(dimUnselectedOpacity);
+        navBox.Append(dimRow);
 
         var fixRow = Box.New(Orientation.Horizontal, 8);
         limitNavigatorFixes = CheckButton.NewWithLabel("Only show this many navigator fixes per tool:");
@@ -273,6 +286,8 @@ internal sealed class SettingsWindow
         followGameChart.OnToggled += (_, _) => ApplyNow();
         followDesktopChart.OnToggled += (_, _) => ApplyNow();
         clearReachedAreas.OnToggled += (_, _) => ApplyNow();
+        dimUnselectedSameType.OnToggled += (_, _) => ApplyNow();
+        dimUnselectedOpacity.OnValueChanged += (_, _) => ApplyNow();
         limitNavigatorFixes.OnToggled += (_, _) => ApplyNow();
         navigatorFixLimit.OnValueChanged += (_, _) => ApplyNow();
         checkUpdates.OnToggled += (_, _) => ApplyNow();
@@ -497,6 +512,8 @@ internal sealed class SettingsWindow
             FollowDesktopChart = followDesktopChart.GetActive(),
             SearchPoints = AppSettings.CompassPoints[searchPoints.GetSelected()],
             ClearReachedAreas = clearReachedAreas.GetActive(),
+            DimUnselectedSameType = dimUnselectedSameType.GetActive(),
+            DimUnselectedOpacity = Math.Clamp(dimUnselectedOpacity.GetValueAsInt(), 5, 90),
             NavigatorFixLimitEnabled = limitNavigatorFixes.GetActive(),
             NavigatorFixLimit = Math.Clamp(navigatorFixLimit.GetValueAsInt(), 1, 50)
         };

@@ -1,8 +1,8 @@
 import { brushes, groups, loadTips, paintBrush } from "./brushes.mjs";
 import { oilPaint } from "./oil.mjs";
-import { makeId, pngSize, removeChartItems } from "./model.mjs";
+import { emphasisOpacity, itemShown, makeId, pngSize, removeChartItems } from "./model.mjs";
 import { canvas, context, showToast } from "./dom.mjs";
-import { activeChart, workspace, persist, commit, isSelected, replaceSelectionState, revealLayer, selectedItem, selection, selectItem, viewLayers } from "./state.mjs";
+import { activeChart, workspace, persist, commit, isSelected, replaceSelectionState, revealLayer, selectedItem, selectedRefs, selection, selectItem, viewLayers } from "./state.mjs";
 import { canvasSize, eventPoint, screenToWorld, worldToScreen } from "./viewport.mjs";
 import { scheduleDraw } from "./render.mjs";
 import { deleteSelected } from "./edits.mjs";
@@ -176,8 +176,8 @@ export function initArt() {
   byId("copy").onclick = () => {
     const item = selectedItem();
     if (item && selection.kind === "art") {
-      if (item.fixed) place({ ...item, locked: false, unlisted: false, screenX: Math.min(1, (item.screenX ?? 0.5) + 0.03) });
-      else place({ ...item, locked: false, unlisted: false, lon: Math.min(180, item.lon + 16 / activeChart().view.zoom) });
+      if (item.fixed) place({ ...item, locked: false, unlisted: false, chartHidden: false, screenX: Math.min(1, (item.screenX ?? 0.5) + 0.03) });
+      else place({ ...item, locked: false, unlisted: false, chartHidden: false, lon: Math.min(180, item.lon + 16 / activeChart().view.zoom) });
     }
   };
   // Preview without writing intermediate values to history, sync or disk.
@@ -488,7 +488,7 @@ function imageBox(chart, item) {
 export function imageHandle(screen) {
   if (mode !== "select" || selection?.kind !== "art" || !viewLayers().artwork) return null;
   const item = selectedItem();
-  if (!item || item.locked) return null;
+  if (!item || item.locked || !itemShown(activeChart(), "art", item, viewLayers())) return null;
   const box = imageBox(activeChart(), item);
   if (!box) return null;
   const center = artScreen(item);
@@ -512,9 +512,11 @@ export function transformImage(handle, screen) {
 
 export function addArtBounds(chart, layers, points) {
   if (layers.drawings) for (const s of chart.strokes) {
+    if (!itemShown(chart, "stroke", s, layers)) continue;
     for (let i = 0; i < s.points.length; i += 2) points.push({ lon: s.lon+s.points[i], lat: s.lat+s.points[i+1] });
   }
   if (layers.artwork) for (const a of chart.artwork) {
+    if (!itemShown(chart, "art", a, layers)) continue;
     const box = imageBox(chart, a);
     if (!box || a.fixed) continue;
     const c = Math.abs(Math.cos(box.angle)), s = Math.abs(Math.sin(box.angle));
@@ -526,7 +528,9 @@ export function addArtBounds(chart, layers, points) {
 export function* artHits(chart, layers, x, y, reach = 5) {
   const z = chart.view.zoom;
   if (layers.drawings) for (let i = chart.strokes.length-1; i >= 0; i--) {
-    const s = chart.strokes[i], p = s.points, o = worldToScreen(s);
+    const s = chart.strokes[i];
+    if (!itemShown(chart, "stroke", s, layers)) continue;
+    const p = s.points, o = worldToScreen(s);
     if (p.length === 2 && Math.hypot(x-o.x-p[0]*z,y-o.y+p[1]*z) <= span(s,z)/2+reach) yield ["stroke",s];
     for (let j = 2; j < p.length; j += 2) {
       const dx = (p[j]-p[j-2])*z, dy = (p[j-1]-p[j+1])*z;
@@ -536,7 +540,9 @@ export function* artHits(chart, layers, x, y, reach = 5) {
     }
   }
   if (layers.artwork) for (let i = chart.artwork.length-1; i >= 0; i--) {
-    const a = chart.artwork[i], box = imageBox(chart,a);
+    const a = chart.artwork[i];
+    if (!itemShown(chart, "art", a, layers)) continue;
+    const box = imageBox(chart,a);
     if (!box) continue;
     const o = artScreen(a), c = Math.cos(box.angle), s = Math.sin(box.angle);
     if (Math.abs((x-o.x)*c+(y-o.y)*s) <= box.w/2 && Math.abs((y-o.y)*c-(x-o.x)*s) <= box.h/2) yield ["art",a];
@@ -606,25 +612,32 @@ function previewed(item) {
 
 export function drawArt(chart, layers) {
   const z = chart.view.zoom;
-  if (layers.artwork) for (const placement of chart.artwork) {
-    const a = previewed(placement);
-    const box = imageBox(chart, a);
-    if (!box) continue;
-    const { asset, w, h, angle } = box;
-    const image = styledImage(asset, a.style, a.color);
-    const o = artScreen(a);
-    ctx.save();
-    ctx.translate(o.x, o.y);
-    ctx.rotate(angle);
-    ctx.globalAlpha = a.opacity / 100;
-    if (image) ctx.drawImage(image, -w/2, -h/2, w, h);
-    ctx.restore();
+  const refs = selectedRefs();
+  const dim = workspace.settings.dimUnselectedSameType;
+  if (layers.artwork) {
+    const shownArt = chart.artwork.filter((placement) => itemShown(chart, "art", placement, layers));
+    for (const placement of [...shownArt.filter((a) => !isSelected("art", a.id)), ...shownArt.filter((a) => isSelected("art", a.id))]) {
+      const a = previewed(placement);
+      const box = imageBox(chart, a);
+      if (!box) continue;
+      const { asset, w, h, angle } = box;
+      const image = styledImage(asset, a.style, a.color);
+      const o = artScreen(a);
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = (a.opacity / 100) * emphasisOpacity(chart, "art", placement, refs, dim, (workspace.settings.dimUnselectedOpacity ?? 35) / 100);
+      if (image) ctx.drawImage(image, -w/2, -h/2, w, h);
+      ctx.restore();
+    }
   }
   const refresh = { remaining: 8 };
   function stroke(item) {
+    if (item.id && !itemShown(chart, "stroke", item, layers)) return;
     const s = previewed(item);
     const o = worldToScreen(s), width = span(s,z);
     ctx.save();
+    if (s.id) ctx.globalAlpha *= emphasisOpacity(chart, "stroke", item, refs, dim, (workspace.settings.dimUnselectedOpacity ?? 35) / 100);
     if (s.id && isSelected("stroke", s.id)) {
       ctx.lineJoin = ctx.lineCap = "round";
       ctx.beginPath();
@@ -636,13 +649,16 @@ export function drawArt(chart, layers) {
     else paintBrush(ctx, s, o, z, Math.max(.5,width));
     ctx.restore();
   }
-  if (layers.drawings) chart.strokes.forEach(stroke);
+  if (layers.drawings) {
+    const shownStrokes = chart.strokes.filter((s) => itemShown(chart, "stroke", s, layers));
+    [...shownStrokes.filter((s) => !isSelected("stroke", s.id)), ...shownStrokes.filter((s) => isSelected("stroke", s.id))].forEach(stroke);
+  }
   if (pointerState?.type === "draw" && pointerState.chart === chart) stroke(pointerState.stroke);
 }
 
 export function drawArtOverlay(chart, layers) {
   if (layers.artwork) for (const placement of chart.artwork) {
-    if (!isSelected("art", placement.id)) continue;
+    if (!itemShown(chart, "art", placement, layers) || !isSelected("art", placement.id)) continue;
     const a = previewed(placement);
     const box = imageBox(chart, a);
     if (!box) continue;
